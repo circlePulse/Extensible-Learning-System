@@ -136,3 +136,29 @@ test("an answer sent for review stays listed after a reset", async () => {
   await s.reset();
   assert.deepEqual((await s.send("GET", "/reviews")).json, before);
 });
+
+test("an answer leaves Set aside and comes back, and its unit does not change", async () => {
+  const s = start(), listed = async () => (await s.send("GET", "/reviews")).json.map((r: any) => r.note), remove = (r: any, removed = true) => s.send("POST", "/reviews/remove", { unit: r.unit, at: r.at, removed });
+  for (const note of ["first", "second"]) await s.act("task", "dispute", { files: [{ path: "src/lib.rs", content: "mine" }], note });
+  const [second] = (await s.send("GET", "/reviews")).json, before = [await s.look("task"), await s.status()], rows = s.storage.attempts("demo", "task");
+  assert.equal(before[0].status, "review");
+  assert.equal((await remove(second)).status, 200);
+  assert.deepEqual(await listed(), ["first"]);
+  assert.deepEqual([await s.look("task"), await s.status()], before);
+  await remove(second, false);
+  assert.deepEqual(await listed(), ["second", "first"]);
+  assert.deepEqual(s.storage.attempts("demo", "task"), rows);
+
+  // it stays removed through a reset and its undo, and can also be removed while it waits after one
+  await remove(second);
+  const { at } = await s.reset(["task"]), [first] = (await s.send("GET", "/reviews")).json, fresh = await s.summary();
+  assert.deepEqual(await listed(), ["first"]);
+  await remove(first);
+  assert.deepEqual(await listed(), []);
+  assert.deepEqual(await s.summary(), fresh);
+  await s.putBack(at);
+  assert.deepEqual(await listed(), []);
+  assert.deepEqual([await s.look("task"), await s.status()], before);
+
+  assert.equal((await remove({ unit: "task", at: "2020-01-01T00:00:00.000Z" })).status, 404);
+});

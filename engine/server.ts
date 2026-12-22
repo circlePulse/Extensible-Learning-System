@@ -142,7 +142,14 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
 
   app.get("/api/courses/:course/reviews", c => {
     const loaded = course(c), names = new Map(allUnits(loaded.course).map(u => [u.id, u]));
-    return c.json(storage.byAction(loaded.course.id, "dispute").map(r => ({ unit: r.unit, title: names.get(r.unit)?.title ?? r.unit, prompt: names.get(r.unit)?.prompt, at: r.at, ...r.data })));
+    return c.json(storage.byAction(loaded.course.id, "dispute").filter(r => !r.data.removed).map(r => ({ unit: r.unit, title: names.get(r.unit)?.title ?? r.unit, prompt: names.get(r.unit)?.prompt, at: r.at, ...r.data })));
+  });
+
+  // The unit may be hidden or gone from the course by now, so it is not looked up.
+  app.post("/api/courses/:course/reviews/remove", async c => {
+    const { unit, at, removed } = z.strictObject({ unit: z.string(), at: z.string(), removed: z.boolean() }).parse(await c.req.json());
+    if (!storage.setRemoved(course(c).course.id, unit, "dispute", at, removed)) throw new Refused(404, "That answer is not there any more. Reload the page.");
+    return c.json({});
   });
 
   app.get("/api/courses/:course/units/:unit", async c => {
