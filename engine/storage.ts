@@ -7,9 +7,19 @@ import type { Attempt, CodeFile } from "./types.ts";
 // Everything that belongs to the learner lives here, outside the app, so replacing the app never touches it.
 export const dataFolder = process.env.ELS_DATA ?? join(homedir(), "els-data");
 
-export type Status = "started" | "review" | "done";
+// from the least to the most settled
+export const statuses = ["started", "review", "done"] as const;
+export type Status = typeof statuses[number];
 export type CheckResult = { what: string; ok: boolean; detail?: string };
 export type SavedCheck = { unit: string; hash: string; version: string; ok: boolean; results: CheckResult[]; at: string };
+// everything the learner did in one course, as it is stored. What the course check found is not part of it: that belongs to this computer.
+export type Rows = {
+  attempts: (Attempt & { unit: string })[];
+  progress: { unit: string; status: Status; at: string }[];
+  drafts: { unit: string; files: CodeFile[]; at: string }[];
+  last?: string; // the unit that was open last
+  resets: Omit<Reset, "id">[];
+};
 
 // Everything a learner had in one unit, set aside by a reset until it is put back. Units reset together share the same time.
 // If there was a project folder, it waits in resets/<id>.
@@ -38,6 +48,10 @@ export function openStorage(folder = dataFolder) {
     draft: db.prepare("SELECT files FROM drafts WHERE course = ? AND unit = ?"),
     setDraft: db.prepare("INSERT INTO drafts VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET files = excluded.files, at = excluded.at"),
     dropDraft: db.prepare("DELETE FROM drafts WHERE course = ? AND unit = ?"),
+    allAttempts: db.prepare("SELECT unit, action, data, at FROM attempts WHERE course = ? ORDER BY id"),
+    allDrafts: db.prepare("SELECT unit, files, at FROM drafts WHERE course = ? ORDER BY unit"),
+    clear: ["attempts", "progress", "drafts"].map(table => db.prepare(`DELETE FROM ${table} WHERE course = ?`)),
+    dropSetting: db.prepare("DELETE FROM settings WHERE name = ?"),
     setting: db.prepare("SELECT value FROM settings WHERE name = ?"),
     setSetting: db.prepare("INSERT INTO settings VALUES (?, ?) ON CONFLICT DO UPDATE SET value = excluded.value"),
     units: db.prepare("SELECT unit FROM attempts WHERE course = :c UNION SELECT unit FROM progress WHERE course = :c UNION SELECT unit FROM drafts WHERE course = :c"),
@@ -59,18 +73,19 @@ export function openStorage(folder = dataFolder) {
   const folders = (course: string) => existsSync(projects(course)) ? readdirSync(projects(course), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name) : [];
   const used = (course: string) => [...new Set([...q.units.all({ c: course }).map((r: any) => r.unit as string), ...folders(course)])];
 
-  // Rows and folders change together: if one step fails, everything is as it was.
+  // Rows and folders change together: if one step fails, everything is as it was. A step other than a move says how it is undone.
   type Move = (from: string, to: string) => void;
-  function together<T>(work: (move: Move) => T): T {
-    const moved: [string, string][] = [];
+  type Undo = (step: () => void) => void;
+  function together<T>(work: (move: Move, undo: Undo) => T): T {
+    const steps: (() => void)[] = [];
     db.exec("BEGIN IMMEDIATE");
     try {
-      const out = work((from, to) => { mkdirSync(dirname(to), { recursive: true }); renameSync(from, to); moved.push([from, to]); });
+      const out = work((from, to) => { mkdirSync(dirname(to), { recursive: true }); renameSync(from, to); steps.push(() => renameSync(to, from)); }, step => { steps.push(step); });
       db.exec("COMMIT");
       return out;
     } catch (e) {
       db.exec("ROLLBACK");
-      for (const [from, to] of moved.reverse()) renameSync(to, from);
+      for (const step of steps.reverse()) try { step(); } catch (failed) { console.error(failed); } // the others still have to be undone
       throw e;
     }
   }
@@ -125,6 +140,27 @@ export function openStorage(folder = dataFolder) {
     setSetting: (name: string, value: unknown) => { q.setSetting.run(name, JSON.stringify(value)); },
     checks: (course: string): SavedCheck[] => q.checks.all(course).map((r: any) => ({ unit: r.unit, hash: r.hash, version: r.version, ok: !!r.ok, results: JSON.parse(r.results), at: r.at })),
     setCheck: (course: string, c: Omit<SavedCheck, "at">) => { q.setCheck.run(course, c.unit, c.hash, c.version, +c.ok, JSON.stringify(c.results), now()); },
+    everything: (course: string): Rows => ({
+      attempts: q.allAttempts.all(course).map((r: any) => ({ unit: r.unit, action: r.action, data: JSON.parse(r.data), at: r.at })),
+      progress: q.progress.all(course).map((r: any) => ({ unit: r.unit, status: r.status, at: r.at })),
+      drafts: q.allDrafts.all(course).map((r: any) => ({ unit: r.unit, files: JSON.parse(r.files), at: r.at })),
+      last: (r => r && JSON.parse(r.value) || undefined)(q.setting.get(`last:${course}`) as any),
+      resets: resets(course).map(({ id, ...r }) => r),
+    }),
+    aside, // the folder where a project waits after a reset
+    // Puts these rows in the place of all that is stored for the course. A reset that is there already keeps its id. "folders" does the rest:
+    // it gets the resets as they are now, and if it fails, nothing has changed.
+    replace: (course: string, rows: Rows, folders: (now: Reset[], move: Move, undo: Undo) => void) => together((move, undo) => {
+      const same = (a: Omit<Reset, "id">, b: Omit<Reset, "id">) => a.unit === b.unit && a.at === b.at, had = resets(course);
+      for (const c of q.clear) c.run(course);
+      for (const a of rows.attempts) q.record.run(course, a.unit, a.action, JSON.stringify(a.data), a.at);
+      for (const p of rows.progress) q.setProgress.run(course, p.unit, p.status, p.at);
+      for (const d of rows.drafts) q.setDraft.run(course, d.unit, JSON.stringify(d.files), d.at);
+      if (rows.last === undefined) q.dropSetting.run(`last:${course}`); else q.setSetting.run(`last:${course}`, JSON.stringify(rows.last));
+      for (const r of had) if (!rows.resets.some(x => same(x, r))) q.dropReset.run(r.id);
+      for (const r of rows.resets) if (!had.some(x => same(x, r))) q.addReset.run(course, r.unit, JSON.stringify(r.saved), r.at);
+      folders(resets(course), move, undo);
+    }),
     close: () => db.close(),
   };
 }

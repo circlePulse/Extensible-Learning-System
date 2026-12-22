@@ -9,16 +9,17 @@
 
   let dialog = $state<HTMLDialogElement>()!, list = $state<HTMLUListElement>();
   let words = $state(""), at = $state(0);
-  const pages = $derived<Item[]>([{ to: "", text: "Course map", about: "Every module and unit" }, { to: "checks", text: "Setup and checks", about: "Your tools and the course check" }, { to: "reviews", text: "Set aside", about: "Answers you sent for review" }]);
+  const pages = $derived<Item[]>([{ to: "", text: "Course map", about: "Every module and unit" }, { to: "checks", text: "Setup and checks", about: "Your tools and the course check" }, { to: "reviews", text: "Set aside", about: "Answers you sent for review" }, { to: "progress", text: "Progress", about: "Save, bring in or go back" }]);
   const asItem = (u: UnitSummary, hint?: string): Item => { const m = homeOf(course, u.id)!; return { to: `unit/${u.id}`, text: u.title, about: m.title, unit: u, hint, cord: partOf(course, m).cord }; };
-  const everything = $derived<Item[]>([...course.modules.map(m => ({ to: `module/${m.id}`, text: m.title, about: m.part ?? "Module", cord: partOf(course, m).cord })), ...unitsOf(course).map(u => asItem(u)), ...pages]);
+  const courses: Item = { to: "/", text: "All courses", about: "Open or add a course" };
+  const everything = $derived<Item[]>([...course.modules.map(m => ({ to: `module/${m.id}`, text: m.title, about: m.part ?? "Module", cord: partOf(course, m).cord })), ...unitsOf(course).map(u => asItem(u)), ...pages, courses]);
 
   const start = $derived.by<Item[]>(() => {
     const units = unitsOf(course), here = units.findIndex(u => u.id === unit), go = nextUnit(course), first: Item[] = [];
     if (here >= 0 && units[here + 1]) first.push(asItem(units[here + 1], "Next"));
     if (here > 0) first.push(asItem(units[here - 1], "Previous"));
     if (go && go.id !== unit && !first.some(i => i.unit === go)) first.unshift(asItem(go, "Continue"));
-    return [...first, ...pages];
+    return [...first, ...pages, courses];
   });
   const found = $derived.by<Item[]>(() => {
     const parts = words.toLowerCase().split(/\s+/).filter(Boolean);
@@ -28,7 +29,7 @@
   });
 
   export function open() { if (dialog.open) return dialog.close(); words = ""; at = 0; dialog.showModal(); }
-  function go(i?: Item) { if (!i) return; dialog.close(); location.hash = `#/${course.id}${i.to && `/${i.to}`}`; }
+  function go(i?: Item) { if (!i) return; dialog.close(); location.hash = i === courses ? "#/" : `#/${course.id}${i.to && `/${i.to}`}`; }
   function keys(e: KeyboardEvent) {
     const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (move && found.length) { e.preventDefault(); at = (at + move + found.length) % found.length; requestAnimationFrame(() => list?.children[at]?.scrollIntoView({ block: "nearest" })); }

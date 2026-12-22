@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
+import { added } from "../engine/library.ts";
 import { findCourses, isBroken, loadCourse } from "../engine/load.ts";
 import { root } from "../engine/registry.ts";
 import { createApp } from "../engine/server.ts";
@@ -17,17 +18,14 @@ if (!existsSync(built) || ["engine/app", "units", "diagrams", "runners"].some(f 
   if (spawnSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], { cwd: root, stdio: "inherit" }).status) process.exit(1);
 }
 
-const folders = findCourses(args);
-if (!folders.length) {
-  console.error("No course found. Put a course folder beside this one, or name it: npm start -- path/to/course");
-  process.exit(1);
-}
-for (const f of folders) {
+const folders = findCourses(args), storage = openStorage(), all = [...folders, ...added(storage.folder)];
+if (!all.length) console.log("There is no course yet. You can add one in the app.");
+for (const f of all) {
   const c = loadCourse(f);
   console.log(isBroken(c) ? `Course with mistakes: ${f}\n  ${c.errors.join("\n  ")}` : `Course: ${c.course.title} (${f})`);
 }
 
-const storage = openStorage(), url = `http://localhost:${port}`;
+const url = `http://localhost:${port}`;
 const server = serve({ fetch: createApp({ folders, storage, port }).fetch, port, hostname: "127.0.0.1" }, () => {
   console.log(`\nOpen ${url}\nYour progress is saved in ${storage.folder}\nPress Ctrl+C to stop.`);
   if (!quiet && process.platform === "darwin") spawn("open", [url], { stdio: "ignore" }).on("error", () => {});
