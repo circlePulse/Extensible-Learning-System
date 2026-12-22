@@ -18,7 +18,7 @@
   type File = { path: string; content: string; disk?: string; theirs?: string }; // disk: what the folder held when last seen
   const seen = (files: { path: string; content: string }[]): File[] => files.map(f => ({ ...f, disk: f.content }));
   let files = $state.raw<File[]>(untrack(() => seen(unit.view.files)));
-  let verdict = $state.raw<Verdict & { milestones: Record<string, boolean> }>(), checked = $state(""), stale = $state(false), busy = $state(""), ran = $state.raw<any>();
+  let verdict = $state.raw<Verdict & { milestones: Record<string, boolean> }>(), checked = $state(""), judged = $state(""), busy = $state(""), ran = $state.raw<any>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const milestones = $derived(unit.view.milestones as any[]);
@@ -31,19 +31,22 @@
     ...files.map(f => ({ path: f.path, content: f.content, readonly: unit.view.readOnly.includes(f.path), note: unit.view.readOnly.includes(f.path) ? "given" : f.theirs !== undefined ? "changed elsewhere" : undefined })),
     ...milestone.tests.map((t: any) => ({ path: t.path, content: t.content, readonly: true, note: "tests" })),
   ]);
+  const now = $derived(JSON.stringify(files.map(f => [f.path, f.content]))), stale = $derived((!!verdict || !!ran) && judged !== now); // a result belongs to the code that was sent
   const clash = $derived(files.find(f => f.theirs !== undefined));
 
   async function save() {
     clearTimeout(timer); timer = undefined;
+    let ok = true;
     for (const f of files.filter(f => f.content !== f.disk && f.theirs === undefined)) {
       const r = await act("save", { path: f.path, content: f.content, was: f.disk });
       if (r?.saved) files = files.map(x => x.path === f.path ? { ...x, disk: f.content } : x);
+      if (!r) ok = false; // the page says why
       if (r?.conflict !== undefined) files = files.map(x => x.path === f.path ? { ...x, theirs: r.conflict } : x);
     }
-    return !files.some(f => f.theirs !== undefined);
+    return ok && !files.some(f => f.theirs !== undefined);
   }
   onDestroy(() => { if (timer) save(); });
-  function change(path: string, content: string) { files = files.map(f => f.path === path ? { ...f, content } : f); stale = true; clearTimeout(timer); timer = setTimeout(save, 500); }
+  function change(path: string, content: string) { files = files.map(f => f.path === path ? { ...f, content } : f); clearTimeout(timer); timer = setTimeout(save, 500); }
   function settle(f: File, mine: boolean) { files = files.map(x => x.path === f.path ? { path: x.path, content: mine ? x.content : f.theirs!, disk: f.theirs } : x); if (mine) save(); }
   function add(path: string) {
     if (!/^[A-Za-z0-9_][\w.-]*(\/[A-Za-z0-9_][\w.-]*)*$/.test(path)) return "Use a path such as src/name.";
@@ -58,17 +61,19 @@
   }
   async function begin() { if (await act("begin")) { await reload(); files = seen(unit.view.files); } }
   async function check() {
-    if (busy || !await save()) return;
-    busy = "check"; ran = undefined;
-    const id = milestone.id, r = await act("check", { milestone: id });
-    if (r) { verdict = r; checked = id; if (!r.problem) latest = { ...latest, ...r.milestones }; stale = false; if (r.passed) chosen = undefined; if (unit.status === "done" && !unit.view.solutions) await reload(); }
+    if (busy) return;
+    busy = "check";
+    if (!await save()) { busy = ""; return; }
+    const id = milestone.id, sent = now, r = await act("check", { milestone: id });
+    if (r) { ran = undefined; verdict = r; judged = sent; checked = id; if (!r.problem) latest = { ...latest, ...r.milestones }; if (r.passed) chosen = undefined; if (unit.status === "done" && !unit.view.solutions) await reload(); }
     busy = "";
   }
   async function run() {
-    if (busy || !await save()) return;
-    busy = "run"; verdict = undefined;
-    ran = await act("run"); stale = false;
-    if (!ran) stale = true;
+    if (busy) return;
+    busy = "run";
+    if (!await save()) { busy = ""; return; }
+    const sent = now, r = await act("run");
+    if (r) { verdict = undefined; ran = r; judged = sent; }
     busy = "";
   }
   async function dispute(note: string) { if (await act("dispute", { milestone: checked, note })) await reload(); }

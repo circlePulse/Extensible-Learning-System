@@ -40,7 +40,7 @@
           <li class={state}>
             {#if passed(u) && i < module.units.length - 1}<svg class="cord" viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true"><path class="edge" pathLength="1" d="M12 0C1 30 1 70 12 100" /><path class="core" pathLength="1" d="M12 0C1 30 1 70 12 100" /></svg>{/if}
             <a href="#/{course.id}/unit/{u.id}" aria-current={u.id === unit ? "page" : undefined}>
-              <span class={["jack", { plug: passed(u) || passed(module.units[i - 1]) }]}></span>
+              <span class={["jack", { plug: passed(u) || passed(module.units[i - 1]), tick: u.status === "done" }]}>{#if u.status === "done"}<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3.8 7.3 2.2 2.3 4.2-4.9" /></svg>{/if}</span>
               <span class="name">{u.title}<span class="hidden">, {u.label}, {{ done: "finished", review: "set aside", skipped: "skipped", started: "started", new: "new", held: "held back" }[state]}</span></span>
               <Glyph type={u.type} size={16} />
             </a>
@@ -76,7 +76,9 @@
   ol a:hover, .higher button:hover { background: var(--rack2); color: #fff } .name { flex: 1 } a :global(.glyph) { margin-top: 2px; color: #7f8a8e }
   [aria-current], .higher .here { background: var(--rack2); color: #fff; font-weight: 620; box-shadow: inset 0 1px #ffffff17, 0 1px 3px #0007 } a[aria-current] :global(.glyph) { color: #fff }
   .jack { position: relative; z-index: 1; flex: none; width: 24px; height: 24px; margin-top: -1px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.4px, #59646833 5px 5.4px, #59656a 6px 8.4px, #363f43 9px 11px, #0000 11.6px) }
-  .plug::after { content: ""; position: absolute; inset: 5.5px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #fff9 0 2px, var(--cord) 2.6px); box-shadow: 0 0 0 1.5px #0b0d0e; animation: plug .3s .45s var(--snap) both } @keyframes plug { from { scale: 0 } }
+  /* a finished unit carries a tick; a cable that only arrives from the unit before is a small plug */
+  .plug::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--cord); box-shadow: 0 0 0 1.5px #0b0d0e; animation: plug .3s .45s var(--snap) both } @keyframes plug { from { scale: 0 } }
+  .tick::after { inset: 4px } .tick svg { position: absolute; z-index: 1; inset: 4px; width: 16px; fill: none; stroke: #14181a; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round }
   [aria-current] .jack { box-shadow: 0 0 0 2.5px var(--own) } .review .jack { box-shadow: 0 0 0 2.5px #62a0ff } .held .jack { box-shadow: 0 0 0 2.5px #ff8a72 }
   .started .jack:not(.plug) { background: radial-gradient(circle, #ff8a50 0 3px, #050607 4px 4.6px, #59656a 6px 8.4px, #363f43 9px 11px, #0000 11.6px) }
   .cord { position: absolute; z-index: 1; left: 8px; top: 20px; width: 24px; height: 100%; overflow: visible; pointer-events: none } .cord path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: draw .6s var(--out) both } .edge { stroke: #0b0d0e; stroke-width: 7 } .core { stroke: var(--cord); stroke-width: 4 } .skipped .core { stroke-dasharray: none; stroke-width: 2; opacity: .6 } .skipped .name { opacity: .7 } @keyframes draw { from { stroke-dashoffset: 1 } }

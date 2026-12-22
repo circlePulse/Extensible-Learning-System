@@ -23,6 +23,15 @@ const play: Player = async (page, unit, t) => {
       t.expect(await page.locator(`[data-milestone="${m.id}"]`).getAttribute("data-done") === "true", `${m.id} is marked as reached`);
     }
   }
+  // code that cannot be saved must not be judged by the older version in the folder
+  await t.whileFailing("**/save", async () => {
+    await t.paste(unit.milestones[0].mustReject[0].files.find((f: any) => f.path === main).content);
+    await page.locator("[data-action=check]").click();
+    await page.getByText("no space left on device").first().waitFor();
+    await page.waitForTimeout(1500);
+    t.expect((await page.locator(".results").innerText()).includes("You changed the code since this result"), "no new result when the code could not be saved");
+  });
+  await t.paste(unit.solutions[0].files.find((f: any) => f.path === main).content);
   if (unit.run) {
     await page.locator("[data-action=run]").click();
     await page.locator("[data-verdict=ran]").waitFor({ timeout: 60_000 });

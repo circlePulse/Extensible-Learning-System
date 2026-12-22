@@ -3,8 +3,8 @@ import type { Question } from "./schema.ts";
 
 export const answerShape = z.strictObject({
   question: z.string(),
-  options: z.array(z.number().int()).optional(), // choice: positions in the course file
-  pairs: z.array(z.tuple([z.number().int(), z.number().int()])).optional(), // connect: [left, right] positions
+  options: z.array(z.number().int().min(0)).optional(), // choice: positions in the course file
+  pairs: z.array(z.tuple([z.number().int().min(0), z.number().int().min(0)])).optional(), // connect: [left, right] positions
 });
 export type Answer = z.infer<typeof answerShape>;
 
@@ -42,6 +42,24 @@ export function grade(q: Question, a: Answer): Grade {
   }
   const given = new Set(a.options ?? []);
   return { correct: q.options.every((o, at) => o.correct === given.has(at)), options: q.options.map((o, at) => ({ at, correct: o.correct, why: o.why })) };
+}
+
+// Answers are saved by their texts, because the author may change the order of the options later. (An older version
+// saved positions, which are still read.)
+export type Saved = { question: string; correct: boolean; chosen?: string[] | [string, string][]; options?: number[]; pairs?: [number, number][] };
+export function save(q: Question, a: Answer): Saved {
+  const chosen = q.kind === "connect" ? (a.pairs ?? []).map(([l, r]) => [q.left[l], q.right[r]] as [string, string]) : (a.options ?? []).map(at => q.options[at].text);
+  return { question: q.id, chosen, correct: grade(q, a).correct } as Saved;
+}
+// The saved answer in terms of the question as it is now, or nothing if it mentions something that is gone.
+export function recall(q: Question, s: Saved): Answer | undefined {
+  if (!s.chosen) return { question: q.id, options: s.options, pairs: s.pairs };
+  if (q.kind === "connect") {
+    const pairs = (s.chosen as [string, string][]).map(([l, r]) => [q.left.indexOf(l), q.right.indexOf(r)] as [number, number]);
+    return pairs.flat().includes(-1) ? undefined : { question: q.id, pairs };
+  }
+  const options = (s.chosen as string[]).map(text => q.options.findIndex(o => o.text === text));
+  return options.includes(-1) ? undefined : { question: q.id, options };
 }
 
 export function find(questions: Question[], id: string): Question {

@@ -9,7 +9,12 @@ export type Stage = {
   paste(text: string): Promise<void>; // replaces everything in the open editor, the way a person would
   answer(question: Question, right: boolean): Promise<void>;
   stepThrough(steps: number): Promise<void>;
+  whileFailing(address: string, then: () => Promise<void>): Promise<void>; // the app answers these requests with an error, as it does when the disk is full
+  failing: boolean;
 };
+
+// all pages of a browser share one clipboard, so units that are played side by side take turns
+let clipboard = Promise.resolve();
 
 export function stage(page: Page, expect: Stage["expect"]): Stage {
   const article = page.locator("article.panel");
@@ -50,12 +55,20 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
   });
   const t: Stage = {
     expect,
+    failing: false,
+    async whileFailing(address, then) {
+      t.failing = true;
+      await page.route(address, r => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "no space left on device" }) }));
+      try { await then(); } finally { await page.unroute(address); t.failing = false; }
+    },
     status: async () => await article.getAttribute("data-status") ?? "",
-    async paste(text) {
-      await page.evaluate(x => navigator.clipboard.writeText(x), text);
-      await page.locator(".cm-content").first().click();
-      await page.keyboard.press("ControlOrMeta+a");
-      await page.keyboard.press("ControlOrMeta+v");
+    paste(text) {
+      return clipboard = clipboard.catch(() => {}).then(async () => {
+        await page.evaluate(x => navigator.clipboard.writeText(x), text);
+        await page.locator(".cm-content").first().click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.press("ControlOrMeta+v");
+      });
     },
     async answer(q, right) {
       const b = box(q);

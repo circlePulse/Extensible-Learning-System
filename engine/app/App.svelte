@@ -62,7 +62,7 @@
 <a class="skip" href="#main" onclick={e => { e.preventDefault(); document.querySelector<HTMLElement>("main")?.focus(); }}>Skip to the content</a>
 <header class="bar">
   {#if inUnit}
-    <button class="menu" aria-label="Units" title="Units" aria-expanded={wide ? standing : false} onclick={() => { if (wide) standing = !standing; else drawer?.showModal(); }}><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M8 3.5v13" /></svg></button>
+    <button class="menu" aria-label="Units" title="Units" aria-expanded={wide ? standing : undefined} aria-haspopup={wide ? undefined : "dialog"} onclick={() => { if (wide) standing = !standing; else { drawer?.showModal(); drawer?.querySelector<HTMLElement>("[aria-current]")?.focus(); } }}><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M8 3.5v13" /></svg></button>
   {/if}
   <a class="brand" href="#/{course?.id ?? ''}"><svg viewBox="0 0 40 30" aria-hidden="true"><path class="edge" d="M8 8C9 31 31 31 32 8" /><path class="core" d="M8 8C9 31 31 31 32 8" /><circle cx="8" cy="8" r="5.5" /><circle cx="32" cy="8" r="5.5" /></svg>{course?.title ?? "Learning system"}</a>
   {#if course}
@@ -92,7 +92,7 @@
   </main>
 </div>
 {#if course && inUnit && !wide}
-  <dialog class="drawer" aria-label="Units" bind:this={drawer} onclick={e => { if (e.target === drawer) drawer?.close(); }}><Rack {course} unit={route.unit} /></dialog>
+  <dialog class="drawer" aria-label="Units" bind:this={drawer} onclick={e => { if (e.target === drawer) drawer?.close(); }}><Rack {course} unit={route.unit} /><button class="shut" aria-label="Close" onclick={() => drawer?.close()}><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8" /></svg></button></dialog>
 {/if}
 {#if course}<Jump bind:this={jump} {course} unit={inUnit ? route.unit : undefined} />{/if}
 
@@ -110,7 +110,7 @@
   .lights i { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(#59646a, #39424a); box-shadow: inset 0 1px #ffffff40, 0 2px 3px #000; transition: translate .22s var(--snap), background .2s } .lights[aria-checked=true] i { translate: 24px 0; background: linear-gradient(#ffe08a, #ffc21a); box-shadow: inset 0 1px #fff9, 0 0 14px #ffc21a88 }
   .split { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start } main:focus { outline: none }
   aside { position: sticky; top: var(--top); height: calc(100vh - var(--top)); display: grid; background: var(--rack); box-shadow: inset -1px 0 var(--rline); view-transition-name: rack }
-  .drawer { width: min(320px, 88vw); height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--rack); box-shadow: 0 0 60px #000 } .drawer[open] { display: grid; animation: slide .24s var(--out) } .drawer::backdrop { background: #0b1013a6 } @keyframes slide { from { translate: -100% 0 } }
+  .drawer { width: min(320px, 88vw); height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--rack); box-shadow: 0 0 60px #000 } .drawer[open] { display: grid; animation: slide .24s var(--out) } .shut { border: 0; background: none; position: absolute; top: 12px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 7px; color: var(--rmut) } .shut:hover { background: #ffffff14; color: var(--rink) } .shut svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round } .drawer::backdrop { background: #0b1013a6 } @keyframes slide { from { translate: -100% 0 } }
   @media (max-width: 860px) { .find span, .find kbd { display: none } .find { padding: 0 11px } nav a { font-size: 15px; padding-inline: 8px } }
   @media (max-width: 640px) { :global(:root) { --top: 100px } .bar { flex-wrap: wrap; align-content: center; gap: 0 4px } nav { order: 9; width: 100%; margin: 0 } nav [aria-current] { height: 40px; margin: 0 } }
 </style>

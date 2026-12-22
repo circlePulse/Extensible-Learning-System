@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { checkTask, judge, learnerFiles, merge, type Reject, type Solution } from "../../engine/code-task.ts";
-import { answerShape, find, grade, viewQuestion } from "../../engine/questions.ts";
+import { answerShape, find, grade, save, viewQuestion } from "../../engine/questions.ts";
 import { safePath, type Outcome, type Question } from "../../engine/schema.ts";
 import { codeBlocks, questionAnswer, whatTheAppShows } from "../../engine/sheet.ts";
-import type { SourceFile, UnitType } from "../../engine/types.ts";
+import type { SourceFile, Trials, UnitType } from "../../engine/types.ts";
 
 type Exercise = {
   id: string; title: string; mode: "write" | "fix" | "break"; prompt: string; files: SourceFile[]; learnerMayAddFiles: boolean;
-  tests: SourceFile[]; expect?: Outcome; hints: string[]; mustReject: Reject[]; solutions: Solution[]; followUp: Question[];
+  tests: SourceFile[]; expect?: Outcome; hints: string[]; mustReject: Reject[]; trials?: Trials; solutions: Solution[]; followUp: Question[];
 };
 
 const given = z.array(z.strictObject({ path: safePath, content: z.string().max(200_000) })).max(50);
@@ -45,7 +45,7 @@ const exercise: UnitType<Exercise> = {
     },
     answer: {
       input: answerShape,
-      run: async ({ unit }, a) => { const result = grade(find(unit.followUp, a.question), a); return { result, record: { ...a, correct: result.correct } }; },
+      run: async ({ unit }, a) => { const q = find(unit.followUp, a.question); return { result: grade(q, a), record: save(q, a) }; },
     },
     dispute: {
       input: z.strictObject({ files: given, note: z.string().max(2000) }),
@@ -57,7 +57,7 @@ const exercise: UnitType<Exercise> = {
   },
   finished: (_, attempts) => attempts.some(a => a.action === "check" && a.data.passed),
   async check(u, c) {
-    await checkTask(c, { label: "", starter: u.files, tests: u.tests, expect: u.expect, solutions: u.solutions, mustReject: u.mustReject });
+    await checkTask(c, { label: "", starter: u.files, tests: u.tests, expect: u.expect, solutions: u.solutions, mustReject: u.mustReject, trials: u.trials });
   },
   async answers(u, { runner }) {
     const says = async (files: SourceFile[]) => whatTheAppShows(await judge(runner, { files: merge(u.files, files), tests: u.tests, expect: u.expect }));

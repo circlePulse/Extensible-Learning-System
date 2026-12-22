@@ -11,6 +11,7 @@
 
   const { default: Picture, showsCode } = $derived(drawings[`../../../diagrams/${diagram.kind}/Drawing.svelte`]);
   const scenes = $derived(diagram.steps.map(s => s.scene));
+  let box = $state<HTMLElement>();
   let at = $state(0), timer = $state<ReturnType<typeof setTimeout>>();
   const step = $derived(diagram.steps[at]), last = $derived(diagram.steps.length - 1);
   const prints = $derived(diagram.steps.some(s => s.output));
@@ -26,13 +27,15 @@
   }
   onDestroy(stop);
   function keys(e: KeyboardEvent) {
-    if (!["ArrowRight", "ArrowLeft"].includes(e.key) || (e.target as HTMLElement).matches("input")) return;
+    if (!["ArrowRight", "ArrowLeft"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable=true], .cm-editor")) return;
+    // the keys belong to the diagram that has the focus, or else to the only one on the page
+    if (!box?.contains(document.activeElement) && document.querySelectorAll(".stepper").length > 1) return;
     e.preventDefault(); stop(); go(at + (e.key === "ArrowRight" ? 1 : -1));
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions (the arrow keys are a shortcut for the buttons inside) -->
-<section class={["stepper", { alone: !code || showsCode }]} aria-label="Step through the diagram" onkeydown={keys}>
+<svelte:window onkeydown={keys} />
+<section bind:this={box} class={["stepper", { alone: !code || showsCode }]} aria-label="Step through the diagram">
   {#if code && !showsCode}<div class="code"><CodeView {code} {language} line={step.line} label="Program" /></div>{/if}
   <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} {code} {language} line={step.line} /></div>
   <div class="controls">
@@ -70,5 +73,8 @@
   output { font: 500 13px/1 var(--fm); font-stretch: 85%; color: var(--mut); white-space: nowrap }
   .title { font: 640 16px/1.4 var(--f); font-stretch: 108%; margin-bottom: 3px }
   .out span { display: block; color: var(--com); font-size: 13px }
-  @container (max-width: 760px) { .stepper { grid-template-columns: minmax(0, 1fr); grid-template-rows: none } .stepper > * { grid-column: 1; grid-row: auto } }
+  /* in one column the buttons stay in view, so a step can be watched while it happens */
+  @container (max-width: 760px) {
+    .stepper { display: flex; flex-direction: column; align-items: stretch } .controls { order: 1; position: sticky; z-index: 3; bottom: 80px; padding: 10px 12px; border-radius: 10px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 8px 22px #0b101330 } .out { order: 2 }
+  }
 </style>
