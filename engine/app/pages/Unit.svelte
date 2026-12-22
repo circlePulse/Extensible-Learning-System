@@ -6,8 +6,8 @@
   import Notice from "../parts/Notice.svelte";
   import Patch from "../parts/Patch.svelte";
 
-  // each unit type brings its own screen
-  const screens = import.meta.glob<{ default: Component<ScreenProps> }>("../../../units/*/Screen.svelte", { eager: true });
+  // Each unit type brings its own screen. One that needs more than a column of text says so with "export const wide = true".
+  const screens = import.meta.glob<{ default: Component<ScreenProps>; wide?: boolean }>("../../../units/*/Screen.svelte", { eager: true });
   let { course, id, refresh, onready }: { course: CourseSummary; id: string; refresh: () => Promise<void>; onready?: () => void } = $props();
 
   let unit = $state.raw<UnitPage>();
@@ -15,7 +15,7 @@
   const units = $derived(unitsOf(course)), home = $derived(homeOf(course, id)), part = $derived(home && partOf(course, home));
   const at = $derived(units.findIndex(u => u.id === id)), before = $derived(units[at - 1]), after = $derived(units[at + 1]);
   const base = $derived(`courses/${course.id}/units/${id}`);
-  const Screen = $derived(unit && screens[`../../../units/${unit.type}/Screen.svelte`].default);
+  const screen = $derived(unit && screens[`../../../units/${unit.type}/Screen.svelte`]), Screen = $derived(screen?.default);
   const over = $derived(unit?.status === "done" || unit?.status === "review");
 
   async function reload() { try { unit = await api<UnitPage>(base); } catch (e) { missing = (e as Error).message; } }
@@ -36,7 +36,7 @@
 
 <div class="sheet">
   <Notice {course} urgent />
-  <article class="panel" data-unit={id} data-type={unit?.type} data-status={unit?.status ?? "new"}>
+  <article class={["panel", { broad: screen?.wide }]} data-unit={id} data-type={unit?.type} data-status={unit?.status ?? "new"}>
     {#if missing}<h1>This unit could not be opened</h1><p class="gap">{missing}</p>
     {:else if unit}
       <header>
@@ -71,12 +71,12 @@
 
 <style>
   .sheet { min-height: calc(100vh - var(--top) - 72px); background: var(--pn); padding: 30px clamp(18px, 3vw, 48px) 48px; view-transition-name: work }
-  article.panel { background: none; box-shadow: none; padding: 0; border-radius: 0; max-width: 1480px; margin-inline: auto }
+  article.panel { background: none; box-shadow: none; padding: 0; border-radius: 0; max-width: 800px; margin-inline: auto; container-type: inline-size } article.broad { max-width: 1480px }
   .path { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 15px; color: var(--mut) } .path a { color: inherit; text-underline-offset: 3px } .path svg { width: 7px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round } .path span { display: inline-flex; align-items: center; gap: 7px }
   .body { margin-top: 20px } .fault { margin-top: 20px }
-  .turn { position: sticky; z-index: 5; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 18px; min-height: 72px; padding: 8px clamp(14px, 3vw, 48px); background: linear-gradient(var(--key), var(--pn2)); box-shadow: 0 -1px var(--line), 0 -8px 22px #0b10131a; view-transition-name: turn }
-  .back { display: flex; justify-self: start; align-items: center; gap: 12px; max-width: 100%; min-height: 44px; padding: 0 12px 0 4px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.3; font-weight: 540 } .back:hover { background: light-dark(#0b10130f, #ffffff12) } .back svg { flex: none; width: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round } .back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } small { display: block; font-size: 13px; font-weight: 400; color: var(--mut) }
-  .turn p { display: flex; align-items: center; gap: 9px; font-weight: 620 } .turn p i { width: 12px; height: 12px; border-radius: 50%; background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 10px #27b566aa; animation: lamp .5s both } @keyframes lamp { 0%, 40% { background: #4a5458; box-shadow: none } 20%, 60% { background: #27b566 } }
+  .turn { position: sticky; z-index: 5; bottom: 0; display: flex; align-items: center; gap: 18px; min-height: 72px; padding: 8px clamp(14px, 3vw, 48px); background: linear-gradient(var(--key), var(--pn2)); box-shadow: 0 -1px var(--line), 0 -8px 22px #0b10131a; view-transition-name: turn }
+  .back { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px 0 4px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.3; font-weight: 540 } .back:hover { background: light-dark(#0b10130f, #ffffff12) } .back svg { flex: none; width: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round } .back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } small { display: block; font-size: 13px; font-weight: 400; color: var(--mut) }
+  .turn > :first-child { margin-right: auto } .turn .button { flex: none } .turn p { display: flex; align-items: center; gap: 9px; font-weight: 620 } .turn p i { width: 12px; height: 12px; border-radius: 50%; background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 10px #27b566aa; animation: lamp .5s both } @keyframes lamp { 0%, 40% { background: #4a5458; box-shadow: none } 20%, 60% { background: #27b566 } }
   .turn .button { max-width: 380px } .long { overflow: hidden; text-overflow: ellipsis }
-  @media (max-width: 760px) { .turn { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px } .turn :global(svg[width]) { display: none } .back span { display: none } .back { padding-right: 4px; min-width: 44px; justify-content: center } .turn .button { max-width: 58vw } }
+  @media (max-width: 760px) { .turn { gap: 10px } .turn :global(svg[width]) { display: none } .back span { display: none } .back { padding-right: 4px; min-width: 44px; justify-content: center } .turn .button { max-width: 58vw } }
 </style>

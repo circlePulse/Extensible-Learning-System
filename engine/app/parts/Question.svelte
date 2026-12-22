@@ -32,7 +32,7 @@
         <li>
           <button data-option={o.text} class={{ right: v?.correct, wrong: v && !v.correct && chosen(o.at), picked: !shown && chosen(o.at) }} aria-pressed={chosen(o.at)} disabled={!!shown || busy}
             onclick={() => question.kind === "choice" && question.many ? toggle(o.at) : send({ options: [o.at] })}>
-            {#if question.many}<i class="box">{chosen(o.at) ? "✓" : ""}</i>{/if}<span><Markdown inline text={o.text} /></span>
+            <i class={question.many ? "box" : "lamp"}>{question.many && chosen(o.at) ? "✓" : ""}</i><span><Markdown inline text={o.text} /></span>
             {#if v && (v.correct || chosen(o.at))}<b>{v.correct ? chosen(o.at) ? "Right" : "Right answer" : "Not this one"}</b>{/if}
           </button>
           {#if v && (v.correct || chosen(o.at))}<div class="because"><Markdown text={v.why} /></div>{/if}
@@ -53,16 +53,17 @@
 </div>
 
 <style>
-  .ask { font-weight: 600; max-width: 64ch; margin-bottom: 12px }
-  .options { display: grid; gap: 10px; margin-bottom: 12px }
-  .options button { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 50px; padding: 8px 16px; text-align: left; border: 1px solid #9ba199; border-radius: 6px; background: #f6f7f2; box-shadow: 0 3px 0 #9ba199; font-weight: 500; transition: transform .08s, box-shadow .08s }
-  .options button:active:not(:disabled), .options .picked { transform: translateY(3px); box-shadow: 0 0 0 #9ba199 }
-  .options button:disabled { cursor: default }
-  .options button b { margin-left: auto; font-size: 14px; white-space: nowrap }
-  .options .right { border-color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok) } .right b { color: var(--ok) }
-  .options .wrong { border-color: var(--err); box-shadow: inset 0 0 0 2px var(--err) } .wrong b { color: var(--err) }
-  .box { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; background: #1e2321; color: #d9efb0; font: 500 15px/1 var(--fm) }
-  .because { padding: 8px 16px 4px; font-size: 16px; color: var(--mut); max-width: 64ch }
+  .ask { font-weight: 620; max-width: 64ch; margin-bottom: 14px }
+  .options { display: grid; gap: 11px; margin-bottom: 14px }
+  .options button { display: flex; gap: 14px; align-items: center; width: 100%; min-height: 52px; padding: 9px 18px; text-align: left; border: 1px solid var(--edge); border-radius: 8px; background: linear-gradient(var(--key), var(--key2)); box-shadow: 0 3px 0 var(--edge); font-weight: 520; transition: transform .1s var(--out), box-shadow .1s var(--out), opacity .3s }
+  .options button:hover:not(:disabled) .lamp { background: #ff5f1f80 }
+  .options button:active:not(:disabled), .options .picked, .options button:disabled { transform: translateY(3px); box-shadow: 0 0 0 var(--edge) }
+  .options button:disabled:not(.right, .wrong) { opacity: .62 } .options button b { margin-left: auto; font-size: 14px; font-weight: 620; white-space: nowrap }
+  .lamp { flex: none; width: 13px; height: 13px; border-radius: 50%; background: light-dark(#0b10132e, #ffffff2b); box-shadow: inset 0 1px 2px #0006; transition: background .15s }
+  .options .right { border-color: #27b566; box-shadow: 0 0 0 2px #27b566 } .right b { color: var(--ok) } .right .lamp { background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 9px #27b566 }
+  .options .wrong { border-color: var(--err); box-shadow: 0 0 0 2px var(--err); animation: refuse .34s } .wrong b { color: var(--err) } .wrong .lamp { background: var(--err); box-shadow: inset 0 1px #fff6 } @keyframes refuse { 20% { translate: -7px 0 } 45% { translate: 6px 0 } 70% { translate: -3px 0 } }
+  .box { flex: none; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 5px; background: var(--code); color: var(--glow); font: 560 14px/1 var(--fm); box-shadow: inset 0 2px 3px #000 }
+  .because { padding: 11px 18px 5px 45px; font-size: 16px; color: var(--mut); max-width: 68ch; animation: rise .3s .1s var(--out) both }
   .result:empty { display: none }
   .result { display: flex; gap: 10px 20px; align-items: center; flex-wrap: wrap; min-height: 28px } .result p { max-width: 64ch }
 </style>

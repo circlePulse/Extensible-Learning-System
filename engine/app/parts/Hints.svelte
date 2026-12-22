@@ -14,5 +14,5 @@
 {/if}
 
 <style>
-  ol { margin-bottom: 12px; display: grid; gap: 8px } li { padding: 6px 0 6px 14px; border-left: 3px solid var(--own) }
+  ol { margin-bottom: 14px; display: grid; gap: 10px } li { padding: 11px 16px; border-radius: 8px; background: light-dark(#fff3cf, #3a311a); box-shadow: inset 0 0 0 1px light-dark(#d9a51466, #d9a51440); font-size: 16px; animation: rise .3s var(--out) } li :global(code) { background: light-dark(#0b101312, #ffffff1a) !important }
 </style>
