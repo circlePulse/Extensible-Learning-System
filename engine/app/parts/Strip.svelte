@@ -18,7 +18,7 @@
     {#each units as u, i (u.id)}
       {#if passed(u) && i < units.length - 1}<g class="patched" style:--i={i}><Cord d="M{x(i)},{Y}C{x(i) + 3},{Y + 25} {x(i + 1) - 3},{Y + 25} {x(i + 1)},{Y}" core="var(--cord)" width={5} dash={u.status === "skipped" ? "1 8" : undefined} /></g>{/if}
     {/each}
-    {#each units as u, i (u.id)}{#if plugged(i)}<circle cx={x(i)} cy={Y} r="6.5" /><circle class="tip" cx={x(i)} cy={Y - 1} r="2.4" />{/if}{/each}
+    {#each units as u, i (u.id)}{#if plugged(i)}<circle cx={x(i)} cy={Y} r={u.status === "done" ? 8.5 : 4} />{/if}{#if u.status === "done"}<path class="tick" d="m{x(i) - 3.7},{Y + .2} 2.6,2.8 4.8,-5.6" />{/if}{/each}
   </svg>
 </div>
 
@@ -29,6 +29,6 @@
   .next .jack { box-shadow: 0 0 0 3px var(--own); animation: wait 2.4s ease-in-out infinite } .review .jack { box-shadow: 0 0 0 3px var(--bor) } .held .jack { box-shadow: 0 0 0 3px var(--err) }
   @keyframes wait { 50% { box-shadow: 0 0 0 3px var(--own), 0 0 0 7px #ff5f1f2e } }
   svg { position: absolute; inset: 0; pointer-events: none; overflow: visible }
-  circle { fill: var(--cord); stroke: #14181a; stroke-width: 1.5 } .tip { fill: #fff9; stroke: none }
+  circle { fill: var(--cord); stroke: #14181a; stroke-width: 1.5 } .tick { fill: none; stroke: #14181a; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round }
   .patched { animation: hang .5s calc(var(--i) * 45ms) var(--out) both } @keyframes hang { from { opacity: 0; translate: 0 -6px } }
 </style>
