@@ -19,17 +19,34 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
     const s = document.querySelector(".drawing")!, o = s.getBoundingClientRect(), n = (v: number) => Math.round(v);
     // class names in a fixed order, without the ones that only scope styles
     const names = (e: Element) => [...e.classList].filter(c => !c.startsWith("svelte-")).sort().join(" ");
-    const parts = [...s.querySelectorAll("[data-slot],[data-block],[data-frame],[data-reading]")].map(e => `${names(e)} ${getComputedStyle(e).opacity} ${(e as HTMLElement).innerText}`);
+    const parts = [...s.querySelectorAll("[data-slot],[data-field],[data-block],[data-frame],[data-reading]")].map(e => `${names(e)} ${getComputedStyle(e).opacity} ${(e as HTMLElement).innerText}`);
     const cables = [...s.querySelectorAll("[data-cable]")].map(g => {
       const target = g.getAttribute("data-cable")!.split(">")[1], from = g.getAttribute("data-cable")!.split(">")[0];
       const plug = g.querySelector("[data-plug]")!.getBoundingClientRect(), start = g.querySelector("circle")!.getBoundingClientRect();
-      const to = s.querySelector(`[data-cells="${target}"],[data-slot="${target}"]`)!.getBoundingClientRect(), port = s.querySelector(`[data-port="${from}"]`)!.getBoundingClientRect();
-      const lands = Math.abs(plug.right - to.left) < 12 && plug.top > to.top - 8 && plug.bottom < to.bottom + 8;
+      const aim = s.querySelector(["cells", "slot", "field", "cell"].map(k => `[data-${k}="${target}"]`).join())!, to = (g.hasAttribute("data-range") ? aim : aim.querySelector(":scope > [data-cell]") ?? aim).getBoundingClientRect(), port = s.querySelector(`[data-port="${from}"]`)!.getBoundingClientRect();
+      const lands = Math.abs(plug.right - to.left) < 12 && plug.top > to.top - 8 && plug.bottom < (g.hasAttribute("data-range") ? aim : aim.closest("[data-cells]") ?? aim).getBoundingClientRect().bottom + 8;
       const leaves = Math.hypot(start.x + start.width / 2 - port.x - port.width / 2, start.y + start.height / 2 - port.y - port.height / 2) < 2;
-      return { name: g.getAttribute("data-cable")!, lands, leaves, at: [n(plug.x - o.x), n(plug.y - o.y), n(start.x - o.x), n(start.y - o.y)].join(",") };
+      // a pointer to part of a block frames exactly the cells it reaches
+      const [first, end] = (g.getAttribute("data-range") ?? "").split("-").map(Number), frames = [...g.querySelectorAll("[data-reach]")].map(e => e.getBoundingClientRect());
+      const framed = [...s.querySelectorAll(`[data-cells="${target}"] > *`)].every((c, i) => {
+        const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, inside = frames.some(f => f.left < x && x < f.right && f.top < y && y < f.bottom);
+        return !g.hasAttribute("data-range") || inside === (i >= first && i < end);
+      });
+      return { name: g.getAttribute("data-cable")!, lands: lands && framed, leaves, at: [n(plug.x - o.x), n(plug.y - o.y), n(start.x - o.x), n(start.y - o.y)].join(",") };
     });
+    // a cable that runs over somebody else's plug seems to go there
+    const plugs = [...s.querySelectorAll("[data-cable]")].map(g => ({ name: g.getAttribute("data-cable")!, r: g.querySelector("[data-plug]")!.getBoundingClientRect() }));
+    const crossed = [...s.querySelectorAll("[data-cord]")].flatMap(g => {
+      const line = g.querySelector("path")!, name = g.getAttribute("data-cord")!, own = plugs.find(p => p.name === name)!.r, o = line.ownerSVGElement!.getBoundingClientRect(), long = line.getTotalLength();
+      const over = plugs.filter(p => p.name.split(">")[1] !== name.split(">")[1] && Math.abs(p.r.y - own.y) > 20 && Array.from({ length: 60 }, (_, i) => line.getPointAtLength(long * i / 59)).some(q => q.x + o.x > p.r.left && q.x + o.x < p.r.right && q.y + o.y > p.r.top && q.y + o.y < p.r.bottom));
+      return over.map(p => `${name} runs over the plug of ${p.name}`);
+    });
+    const tags = [...s.querySelectorAll("[data-tag]")].map(e => e.getBoundingClientRect()), hidden = tags.flatMap((a, i) => [
+      ...(a.right > o.right || a.left < o.left ? ["a name tag sticks out"] : []),
+      ...tags.slice(i + 1).filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(() => "two name tags overlap"),
+    ]);
     const uncovered = [...s.querySelectorAll("[data-uncovered]")].map(e => getComputedStyle(e).clipPath);
-    return { text: JSON.stringify([parts, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name) };
+    return { text: JSON.stringify([parts, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name), unclear: [...crossed, ...hidden] };
   });
   const t: Stage = {
     expect,
@@ -65,6 +82,7 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
         await next.click(); await settle(); seen.push(await picture());
       }
       expect(seen.every(p => !p.loose.length), "every cable lands on its target", seen.map((p, i) => `${i + 1}: ${p.loose}`).join("; "));
+      expect(seen.every(p => !p.unclear.length), "nothing in the picture hides something else", seen.map((p, i) => `${i + 1}: ${p.unclear}`).join("; "));
       const differs: string[] = [];
       for (let i = steps - 2; i >= 0; i--) { await back.click(); await settle(); const now = await picture(); if (now.text !== seen[i].text) differs.push(`step ${i + 1}\n  was ${seen[i].text}\n  is  ${now.text}`); }
       expect(!differs.length, "stepping back gives the same pictures", differs.join("\n"));
