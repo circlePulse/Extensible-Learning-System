@@ -1,0 +1,16 @@
+{
+  "checkedWith": "1.97.0",
+  "units": {
+    "error-notes": "802b81bc442c03bd",
+    "loan-ends": "b1789678e624dc26",
+    "loan-refused": "807241aed8c8a03b",
+    "lesson-loan": "1a77c4a3df8c5d11",
+    "crash": "0d7d2b9da9b25f36",
+    "never-ends": "e953dd2f3fbe1c63",
+    "must-not-run": "426fcfb4fb992646",
+    "record": "5e22e29b37c88b63",
+    "room": "d6ecfa18f5b1b36d",
+    "parts": "0b2a380018ea7204",
+    "views": "83c5634f1589c820"
+  }
+}

@@ -52,7 +52,9 @@ Each course is also checked against itself before you see it:
 - Every listed wrong answer has to be rejected, by the test that was written to catch it.
 - At least 10 more right answers and 10 more wrong ones are tried on every coding task. They are best written by someone who knows the task and has not seen the tests.
 - The code in lessons has to do what the text says, and predictions have to match the real compiler.
-- Every step of a memory diagram has to follow the rules of the language.
+- Every step of a memory diagram has to follow the rules of the language. Two loans of the same part, a length that does not fit or a value that changes while it is only lent to look at is a mistake.
+- Every borrow in a borrow timeline is confirmed by the compiler. The check adds small probes between the lines of the program and compares what the compiler refuses with what the picture says.
+- A program that is shown as refused, crashing or never ending has to do exactly that.
 
 A unit that has not passed, or that was changed since, is held back.
 
@@ -89,6 +91,15 @@ Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A R
 | `quiz` | Answers questions, by choosing or by connecting |
 | `project` | Builds a program in milestones, in a real folder |
 
+A `trace`, and a diagram in a lesson, can show a program that does not run to its end. Say so with `"outcome": { "builds": false, "errorCode": "E0502" }`, or with `"crashes": true`. A program that nobody should run says `"notRun": { "because": "never-ends", "why": "..." }`, or `"must-not-run"`.
+
+| Diagram | What it shows |
+| --- | --- |
+| `memory` | Variables, what they own and what they borrow, step by step. A variable can have `fields`, and a pointer can aim at a field, at a cell or at a `range` of cells. |
+| `loans` | How long each value and each borrow lasts, next to the lines of the program, and where two of them clash |
+
+[tests/features](tests/features/course.json) uses each of these once, so it is a good place to copy from.
+
 | Command | What it does |
 | --- | --- |
 | `npm run check -- path/to/course` | Runs every check and records the result in `checked.json`. Add unit ids to check only those. |
@@ -101,13 +112,13 @@ Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A R
 New kinds are folders, and they are picked up without changing the engine.
 
 - **A unit type** is `units/<name>/`: `unit.ts` describes its JSON, grades it and checks it, and `Screen.svelte` shows it. An `icon.svg` beside them becomes its sign in the unit list and on the map. A screen that needs the whole width says `export const wide = true`.
-- **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
+- **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. It can also describe a `chart` that stays the same in every step, and list `problems` that make a picture meaningless. What a language guarantees belongs in its runner, as `diagramRules`, or as `evidence` that comes from its compiler. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
 - **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it.
 
 The interfaces are in `engine/types.ts`. Run `npm test` and `npm run types` after a change, and `npm run dev` to see changes at once.
 
 ## Not built yet
 
-- Timeline and flow diagrams. Only memory diagrams exist so far.
+- Flow diagrams, and diagrams of things that happen at the same time.
 - Rust exercises that use outside libraries.
 - Compiler messages while you type. They appear when you run or check.
