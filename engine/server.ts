@@ -140,9 +140,18 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
     });
   });
 
+  // Where a unit is in the course, for someone who has never seen it.
+  const origin = ({ course: k }: LoadedCourse, u: Unit) => {
+    const m = k.modules.find(m => m.units.some(x => x.id === u.id))!;
+    return { course: k.title, about: k.summary, part: k.parts.find(p => p.id === m.part)?.title, module: m.title, goal: m.goal, title: u.title, label: unitType(u.type).label };
+  };
   app.get("/api/courses/:course/reviews", c => {
     const loaded = course(c), names = new Map(allUnits(loaded.course).map(u => [u.id, u]));
-    return c.json(storage.byAction(loaded.course.id, "dispute").filter(r => !r.data.removed).map(r => ({ unit: r.unit, title: names.get(r.unit)?.title ?? r.unit, prompt: names.get(r.unit)?.prompt, at: r.at, ...r.data })));
+    return c.json(storage.byAction(loaded.course.id, "dispute").filter(r => !r.data.removed).map(r => {
+      // Answers from before the task was saved with them are explained with the course as it is now, if the unit is still in it.
+      const u = names.get(r.unit), now = u && { from: origin(loaded, u), task: unitType(u.type).task?.(u, r.data) };
+      return { ...now, today: !r.data.from && !!now?.task, ...r.data, unit: r.unit, at: r.at, here: !!u };
+    }));
   });
 
   // The unit may be hidden or gone from the course by now, so it is not looked up.
@@ -170,7 +179,8 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
     running.set(place, (running.get(place) ?? 0) + 1);
     try {
       const { result, record } = await action.run(contextFor(loaded, u), input);
-      if (record !== undefined) storage.record(k, u.id, name, record);
+      // the course may change or lose this unit later, so an answer that is set aside carries its task along
+      if (record !== undefined) storage.record(k, u.id, name, name === "dispute" ? { ...record, from: origin(loaded, u), task: type.task?.(u, record) } : record);
       const before = storage.progress(k)[u.id];
       const status: Status = before === "done" || type.finished(u, storage.attempts(k, u.id)) ? "done" : name === "dispute" || before === "review" ? "review" : "started";
       if (record !== undefined && status !== before) storage.setProgress(k, u.id, status);

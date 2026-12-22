@@ -24,6 +24,17 @@ export function questionAnswer(q: Question): string {
 
 export const testName = (name: string) => { const s = name.replaceAll("_", " "); return s[0].toUpperCase() + s.slice(1); };
 
+// The details behind a rejection: what each failed test saw, and what the compiler said. All of it was on the learner's screen.
+export function whyItSaysSo(v: Verdict): string {
+  const failed = v.tests?.tests.filter(t => t.state !== "passed") ?? [];
+  const errors = [...(v.tests?.diagnostics ?? []), ...(v.run?.diagnostics ?? [])].filter(d => d.level === "error").map(d => d.rendered.trimEnd());
+  const cut = (s: string) => s.length > 5000 ? `${s.slice(0, 5000)}\n… the rest is left out` : s;
+  return [
+    ...failed.map(t => [`${testName(t.name)}: ${t.state === "timed-out" ? "too slow" : t.state}`, t.called && `  Called: ${t.called}`, t.expected !== undefined && `  Expected: ${t.expected}\n  Got: ${t.got}`, t.message && `  ${t.message}`].filter(Boolean).join("\n")),
+    ...v.differences, ...new Set(errors),
+  ].map(cut).join("\n\n");
+}
+
 // Says what the app shows, taken from a real run and not from what the author hoped for.
 export function whatTheAppShows(v: Verdict): string {
   const failed = v.tests?.tests.filter(t => t.state !== "passed") ?? [], total = v.tests?.tests.length ?? 0;
