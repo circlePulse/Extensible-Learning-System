@@ -2,7 +2,7 @@
   // The course map: the whole course as one rack. Each module is a faceplate that opens to show its units.
   import { tick, untrack } from "svelte";
   import type { CourseSummary } from "../api.ts";
-  import { doneIn, homeOf, nextUnit, partOf, partsOf, unitsOf } from "../course.ts";
+  import { complete, doneIn, homeOf, nextUnit, partOf, partsOf, skippedIn, unitsOf } from "../course.ts";
   import Glyph from "../parts/Glyph.svelte";
   import Meter from "../parts/Meter.svelte";
   import Notice from "../parts/Notice.svelte";
@@ -38,15 +38,14 @@
         <header><i class="plug"></i><h2>{p.title}</h2>{#if p.optional}<span class="optional">optional</span>{/if}<span class="tally">{doneIn(all)} of {all.length} units</span></header>
       {/if}
       {#each p.modules as m (m.id)}
-        {const finished = $derived(doneIn(m.units))}
-        <section class={["plate", "module", { full: finished === m.units.length, open: open[m.id] }]} id="module-{m.id}">
+        <section class={["plate", "module", { full: complete(m.units), open: open[m.id] }]} id="module-{m.id}">
           <div class="face">
             <h3><button aria-expanded={!!open[m.id]} aria-controls="units-{m.id}" onclick={() => { open[m.id] = !open[m.id]; }}>
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.500 2.500 8 6 4.500 9.500" /></svg>
               <span>{m.title}<small>{m.goal}</small></span>
             </button></h3>
             <Strip units={m.units} course={course.id} next={next?.id} />
-            <p class="tally">{#if finished === m.units.length}<b>Finished</b>{:else}{finished}/{m.units.length}<span class="hidden"> units finished</span>{/if}</p>
+            <p class="tally">{#if complete(m.units)}<b>Finished</b>{:else}{doneIn(m.units)}/{m.units.length}<span class="hidden"> units finished</span>{/if}{#if skippedIn(m.units)}<br>{skippedIn(m.units)} skipped{/if}</p>
           </div>
           <div class="drawer" id="units-{m.id}" inert={!open[m.id]}><div>
             <ol style:--rows={Math.ceil(m.units.length / 2)}>

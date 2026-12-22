@@ -2,11 +2,12 @@
   // A module as a row of jacks, one for each unit. A finished unit is patched through to the next one.
   // It repeats what the list of units says, so it is a shortcut for the mouse and hidden from screen readers.
   import type { UnitSummary } from "../api.ts";
+  import { passed } from "../course.ts";
   import Cord from "./Cord.svelte";
   import Glyph from "./Glyph.svelte";
   let { units, course, next }: { units: UnitSummary[]; course: string; next?: string } = $props();
   const GAP = 38, Y = 13, x = (i: number) => i * GAP + 19;
-  const plugged = (i: number) => units[i].status === "done" || units[i - 1]?.status === "done";
+  const plugged = (i: number) => passed(units[i]) || passed(units[i - 1]);
 </script>
 
 <div class="strip" aria-hidden="true" style:--n={units.length}>
@@ -15,7 +16,7 @@
   {/each}
   <svg width={units.length * GAP} height="60">
     {#each units as u, i (u.id)}
-      {#if u.status === "done" && i < units.length - 1}<g class="patched" style:--i={i}><Cord d="M{x(i)},{Y}C{x(i) + 3},{Y + 25} {x(i + 1) - 3},{Y + 25} {x(i + 1)},{Y}" core="var(--cord)" width={5} /></g>{/if}
+      {#if passed(u) && i < units.length - 1}<g class="patched" style:--i={i}><Cord d="M{x(i)},{Y}C{x(i) + 3},{Y + 25} {x(i + 1) - 3},{Y + 25} {x(i + 1)},{Y}" core="var(--cord)" width={5} dash={u.status === "skipped" ? "1 8" : undefined} /></g>{/if}
     {/each}
     {#each units as u, i (u.id)}{#if plugged(i)}<circle cx={x(i)} cy={Y} r="6.5" /><circle class="tip" cx={x(i)} cy={Y - 1} r="2.4" />{/if}{/each}
   </svg>

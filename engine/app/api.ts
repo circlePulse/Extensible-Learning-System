@@ -21,7 +21,7 @@ export async function lines(path: string, body: unknown, each: (line: any) => vo
   }
 }
 
-export type UnitSummary = { id: string; type: string; label: string; title: string; status?: "started" | "review" | "done"; check: "passed" | "failed" | "unchecked" };
+export type UnitSummary = { id: string; type: string; label: string; title: string; status?: "started" | "review" | "done" | "skipped"; check: "passed" | "failed" | "unchecked" };
 export type CourseSummary = { id: string; title: string; summary: string; language: string; last?: string; parts: { id: string; title: string; optional: boolean }[]; modules: { id: string; title: string; goal: string; part?: string; units: UnitSummary[] }[] };
 export type UnitPage = { id: string; type: string; label: string; title: string; status?: UnitSummary["status"]; check: { state: UnitSummary["check"]; results?: { what: string; ok: boolean; detail?: string }[] }; view?: any; draft?: { path: string; content: string }[] };
 

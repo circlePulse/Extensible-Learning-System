@@ -16,7 +16,7 @@
   const at = $derived(units.findIndex(u => u.id === id)), before = $derived(units[at - 1]), after = $derived(units[at + 1]);
   const base = $derived(`courses/${course.id}/units/${id}`);
   const screen = $derived(unit && screens[`../../../units/${unit.type}/Screen.svelte`]), Screen = $derived(screen?.default);
-  const over = $derived(unit?.status === "done" || unit?.status === "review");
+  const over = $derived(["done", "review", "skipped"].includes(unit?.status ?? ""));
 
   async function reload() { try { unit = await api<UnitPage>(base); } catch (e) { missing = (e as Error).message; } }
   $effect(() => { void id; reload().then(tick).then(() => onready?.()); });
@@ -63,7 +63,7 @@
 </div>
 <nav class={["turn", { over }]} aria-label="Previous and next unit">
   {#if before}<a class="back" href="#/{course.id}/unit/{before.id}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M12 7H3M6.500 3 2.500 7l4 4" /></svg><span><small>Previous</small>{before.title}</span></a>{:else}<span></span>{/if}
-  <p role="status">{#if over}<i></i>{unit?.status === "done" ? "Finished" : "Set aside for review"}{/if}</p>
+  <p role="status">{#if over}<i class={unit?.status}></i>{{ done: "Finished", review: "Set aside for review", skipped: "Skipped" }[unit?.status as string]}{/if}</p>
   {#if after}<Patch done={over} cord={part?.cord ?? "var(--own)"} />{/if}
   {#if after}<a class={["button", { main: over }]} href="#/{course.id}/unit/{after.id}"><span class="long">Next: {after.title}</span></a>
   {:else}<a class={["button", { main: over }]} href="#/{course.id}">Course map</a>{/if}
@@ -76,7 +76,7 @@
   .body { margin-top: 20px } .fault { margin-top: 20px }
   .turn { position: sticky; z-index: 5; bottom: 0; display: flex; align-items: center; gap: 18px; min-height: 72px; padding: 8px clamp(14px, 3vw, 48px); background: linear-gradient(var(--key), var(--pn2)); box-shadow: 0 -1px var(--line), 0 -8px 22px #0b10131a; view-transition-name: turn }
   .back { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px 0 4px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.3; font-weight: 540 } .back:hover { background: light-dark(#0b10130f, #ffffff12) } .back svg { flex: none; width: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round } .back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } small { display: block; font-size: 13px; font-weight: 400; color: var(--mut) }
-  .turn > :first-child { margin-right: auto } .turn .button { flex: none } .turn p { display: flex; align-items: center; gap: 9px; font-weight: 620 } .turn p i { width: 12px; height: 12px; border-radius: 50%; background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 10px #27b566aa; animation: lamp .5s both } @keyframes lamp { 0%, 40% { background: #4a5458; box-shadow: none } 20%, 60% { background: #27b566 } }
+  .turn > :first-child { margin-right: auto } .turn .button { flex: none } .turn p { display: flex; align-items: center; gap: 9px; font-weight: 620 } .turn p i { width: 12px; height: 12px; border-radius: 50%; background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 10px #27b566aa; animation: lamp .5s both } @keyframes lamp { 0%, 40% { background: #4a5458; box-shadow: none } 20%, 60% { background: #27b566 } } .turn p .review { background: #4b8df5; box-shadow: inset 0 1px #fff8; animation: none } .turn p .skipped { background: none; box-shadow: inset 0 0 0 2px var(--mut); animation: none }
   .turn .button { max-width: 380px } .long { overflow: hidden; text-overflow: ellipsis }
   @media (max-width: 760px) { .turn { gap: 10px } .turn :global(svg[width]) { display: none } .back span { display: none } .back { padding-right: 4px; min-width: 44px; justify-content: center } .turn .button { max-width: 58vw } }
 </style>
