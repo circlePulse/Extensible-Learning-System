@@ -22,6 +22,11 @@ export const outcome = z.strictObject({
   .refine(o => !(o.builds && o.errorCode), "code that builds has no error code");
 export type Outcome = z.infer<typeof outcome>;
 
+// for a diagram of a program that can't be run to its end: it hangs, or running it could do anything
+export const notRun = z.strictObject({ because: z.enum(["never-ends", "must-not-run"]), why: md });
+const traced = { outcome: outcome.optional(), notRun: notRun.optional() };
+const oneFate = (t: any) => !(t.outcome && t.notRun);
+
 // ---- questions
 const option = z.strictObject({ text: md, correct: z.boolean().default(false), why: md });
 const choice = z.strictObject({ kind: z.literal("choice").default("choice"), id, ask: md, options: z.array(option).min(2) })
@@ -50,6 +55,7 @@ const task = {
 function kit(kinds: DiagramKind[]) {
   const diagram = z.discriminatedUnion("kind", kinds.map(k => z.strictObject({
     kind: z.literal(k.kind),
+    ...(k.chart ? { chart: k.chart } : {}), // what every step has in common
     proof: file.optional(), // a test that confirms what the diagram claims
     steps: z.array(z.strictObject({
       line: z.number().int().positive().optional(),
@@ -58,13 +64,13 @@ function kit(kinds: DiagramKind[]) {
       output: z.string().optional(), // everything printed up to this step
       scene: k.scene,
     })).min(1),
-  })) as any);
+  }).superRefine((d: any, ctx) => { for (const message of k.problems?.(d) ?? []) ctx.addIssue({ code: "custom", message }); })) as any);
   const base = { id, title: z.string().min(1), concepts: z.array(id).default([]) };
-  return { z, id, md, file, files, outcome, question, solutions, task, diagram, base };
+  return { z, id, md, file, files, outcome, traced, oneFate, question, solutions, task, diagram, base };
 }
 export type Kit = ReturnType<typeof kit>;
 
-export type Diagram = { kind: string; proof?: { path: string; content: string }; steps: { line?: number; title?: string; note: string; output?: string; scene: any }[] };
+export type Diagram = { kind: string; chart?: any; proof?: { path: string; content: string }; steps: { line?: number; title?: string; note: string; output?: string; scene: any }[] };
 export type Unit = { id: string; type: string; title: string; concepts: string[]; [field: string]: any };
 export type Module = { id: string; part?: string; title: string; goal: string; units: Unit[] };
 export type Course = {

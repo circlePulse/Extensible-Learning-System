@@ -14,12 +14,12 @@ export type Stage = {
 export function stage(page: Page, expect: Stage["expect"]): Stage {
   const article = page.locator("article.panel");
   const box = (q: Question) => page.locator(`[data-question="${q.id}"]`);
-  // everything that can be seen in a memory diagram, with cable ends in whole pixels
+  // everything that can be seen in a diagram, with cable ends in whole pixels
   const picture = () => page.evaluate(() => {
-    const s = document.querySelector(".stage")!, o = s.getBoundingClientRect(), n = (v: number) => Math.round(v);
+    const s = document.querySelector(".drawing")!, o = s.getBoundingClientRect(), n = (v: number) => Math.round(v);
     // class names in a fixed order, without the ones that only scope styles
     const names = (e: Element) => [...e.classList].filter(c => !c.startsWith("svelte-")).sort().join(" ");
-    const parts = [...s.querySelectorAll("[data-slot],[data-block],[data-frame]")].map(e => `${names(e)} ${getComputedStyle(e).opacity} ${(e as HTMLElement).innerText}`);
+    const parts = [...s.querySelectorAll("[data-slot],[data-block],[data-frame],[data-reading]")].map(e => `${names(e)} ${getComputedStyle(e).opacity} ${(e as HTMLElement).innerText}`);
     const cables = [...s.querySelectorAll("[data-cable]")].map(g => {
       const target = g.getAttribute("data-cable")!.split(">")[1], from = g.getAttribute("data-cable")!.split(">")[0];
       const plug = g.querySelector("[data-plug]")!.getBoundingClientRect(), start = g.querySelector("circle")!.getBoundingClientRect();
@@ -28,7 +28,8 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       const leaves = Math.hypot(start.x + start.width / 2 - port.x - port.width / 2, start.y + start.height / 2 - port.y - port.height / 2) < 2;
       return { name: g.getAttribute("data-cable")!, lands, leaves, at: [n(plug.x - o.x), n(plug.y - o.y), n(start.x - o.x), n(start.y - o.y)].join(",") };
     });
-    return { text: JSON.stringify([parts, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name) };
+    const uncovered = [...s.querySelectorAll("[data-uncovered]")].map(e => getComputedStyle(e).clipPath);
+    return { text: JSON.stringify([parts, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name) };
   });
   const t: Stage = {
     expect,

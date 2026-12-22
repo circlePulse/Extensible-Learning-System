@@ -5,9 +5,9 @@
   import type { Diagram } from "../../schema.ts";
 
   // Each diagram folder brings its own drawing. One that shows the program itself says so with "export const showsCode = true".
-  type Drawing = { default: Component<{ scenes: any[]; at: number; code?: string; language: string; line?: number }>; showsCode?: boolean };
+  type Drawing = { default: Component<{ chart?: any; scenes: any[]; at: number; code?: string; language: string; line?: number }>; showsCode?: boolean };
   const drawings = import.meta.glob<Drawing>("../../../diagrams/*/Drawing.svelte", { eager: true });
-  let { diagram, code, language, onstep }: { diagram: Pick<Diagram, "kind" | "steps">; code?: string; language: string; onstep?: (step: number) => void } = $props();
+  let { diagram, code, language, onstep }: { diagram: Pick<Diagram, "kind" | "chart" | "steps">; code?: string; language: string; onstep?: (step: number) => void } = $props();
 
   const { default: Picture, showsCode } = $derived(drawings[`../../../diagrams/${diagram.kind}/Drawing.svelte`]);
   const scenes = $derived(diagram.steps.map(s => s.scene));
@@ -34,7 +34,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the arrow keys are a shortcut for the buttons inside) -->
 <section class={["stepper", { alone: !code || showsCode }]} aria-label="Step through the diagram" onkeydown={keys}>
   {#if code && !showsCode}<div class="code"><CodeView {code} {language} line={step.line} label="Program" /></div>{/if}
-  <div class="drawing"><Picture {scenes} {at} {code} {language} line={step.line} /></div>
+  <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} {code} {language} line={step.line} /></div>
   <div class="controls">
     {#if last > 0}
       <button class="button" disabled={at === 0} onclick={() => { stop(); go(at - 1); }}>Back</button>
