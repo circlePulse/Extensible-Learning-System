@@ -1,12 +1,10 @@
-import "@fontsource/barlow/latin-400.css";
-import "@fontsource/barlow/latin-400-italic.css";
-import "@fontsource/barlow/latin-500.css";
-import "@fontsource/barlow/latin-600.css";
-import "@fontsource/barlow/latin-700.css";
-import "@fontsource/dm-mono/latin-400.css";
-import "@fontsource/dm-mono/latin-500.css";
+import "@fontsource-variable/archivo/standard.css";
+import "@fontsource-variable/archivo/standard-italic.css";
+import "@fontsource-variable/martian-mono/standard.css";
 import "./style.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { restore } from "./lights.ts";
 
+restore();
 mount(App, { target: document.getElementById("app")! });

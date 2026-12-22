@@ -1,7 +1,11 @@
+<script lang="ts" module>
+  export const wide = true; // needs the full width of the page
+</script>
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { ScreenProps } from "../../engine/app/api.ts";
   import Dispute from "../../engine/app/parts/Dispute.svelte";
+  import Display from "../../engine/app/parts/Display.svelte";
   import Files, { type Tab } from "../../engine/app/parts/Files.svelte";
   import Hints from "../../engine/app/parts/Hints.svelte";
   import Markdown from "../../engine/app/parts/Markdown.svelte";
@@ -80,46 +84,54 @@
 {#if unit.view.intro}<div class="intro"><Markdown text={unit.view.intro} /></div>{/if}
 <ol class="milestones" aria-label="Milestones">
   {#each milestones as m, i}
-    <li><button class={{ done: done(m.id) }} aria-pressed={m === milestone} data-milestone={m.id} data-done={done(m.id)} onclick={() => { chosen = m.id; }}><i>{done(m.id) ? "✓" : i + 1}</i>{m.title}</button></li>
+    <li class={{ done: done(m.id) }}><button aria-pressed={m === milestone} data-milestone={m.id} data-done={done(m.id)} onclick={() => { chosen = m.id; }}><i>{done(m.id) ? "✓" : i + 1}</i>{m.title}</button></li>
   {/each}
 </ol>
-<div class="prompt"><Markdown text={milestone.prompt} /></div>
 {#if !unit.view.begun}
+  <div class="prompt"><Markdown text={milestone.prompt} /></div>
   <div class="lcd start"><p>A project lives in an ordinary folder, so you can also open it in your own editor or terminal. It will be created here:<br><code>{unit.view.folder}</code></p><button class="button main" onclick={begin}>Start project</button></div>
 {:else}
   <div class="two">
+    <div class="brief">
+      {#key milestone.id}<Markdown text={milestone.prompt} />
+      <Hints total={milestone.hints.total} opened={milestone.hints.opened} onopen={async hint => (await act("hint", { milestone: milestone.id, hint }))?.text} />{/key}
+      <p class="small folder">Your files: <code>{unit.view.folder}</code></p>
+    </div>
     <div>
       {#if clash}<div class="lcd clash" role="alert"><p>{clash.path} was changed outside the app while you were editing it here.</p><p class="row"><button class="button" onclick={() => settle(clash, false)}>Use the other version</button><button class="button" onclick={() => settle(clash, true)}>Keep this version</button></p></div>{/if}
       <Files {tabs} {language} diagnostics={stale ? [] : report?.diagnostics ?? []} onchange={change} onrun={check} onadd={unit.view.learnerMayAddFiles ? add : undefined} />
       <p class="row"><button class="button main" disabled={!!busy} onclick={check} data-action="check">{busy === "check" ? "Checking…" : `Check milestone ${milestones.indexOf(milestone) + 1}`}</button>
         {#if unit.view.canRun}<button class="button" disabled={!!busy} onclick={run} data-action="run">{busy === "run" ? "Running…" : "Run"}</button>{/if}</p>
-      {#key milestone.id}<Hints total={milestone.hints.total} opened={milestone.hints.opened} onopen={async hint => (await act("hint", { milestone: milestone.id, hint }))?.text} />{/key}
-      <p class="small folder">Your files: <code>{unit.view.folder}</code></p>
-    </div>
-    <div class={["results", { stale }]} data-verdict={busy ? "busy" : ran ? "ran" : !verdict ? "none" : verdict.problem ? "problem" : verdict.passed ? "passed" : "failed"}>
-      <div role="status">
-        {#if verdict && !verdict.problem}<h2 class={verdict.passed ? "yes" : "no"}>{verdict.passed ? "Milestone reached" : "Not yet"}</h2>
-        {:else if !verdict && !ran}<p class="small">Checking a milestone also tests the ones before it.</p>{/if}
-        {#if (verdict || ran) && stale}<p class="small">You changed the code since this result.</p>{/if}
+      <div class={["results", { stale }]} data-verdict={busy ? "busy" : ran ? "ran" : !verdict ? "none" : verdict.problem ? "problem" : verdict.passed ? "passed" : "failed"}>
+        {#if busy || !(ran || verdict?.problem) || stale}
+          <Display verdict={busy ? "busy" : ran || verdict?.problem ? "old" : !verdict ? "none" : verdict.passed ? "passed" : "failed"} stale={stale && !busy} title={busy || !verdict || verdict.problem ? "" : verdict.passed ? "Milestone reached" : "Not yet"}>
+            {#if busy}<p>{busy === "run" ? "Compiling and running your program" : "Compiling and testing your code"}</p>
+            {:else if !verdict && !ran}<p>Checking a milestone also tests the ones before it.</p>
+            {:else if stale}<p>You changed the code since this result.</p>{/if}
+          </Display>
+        {/if}
+        <div class="detail">
+          {#if problem}<Report {problem} />
+          {:else if verdict?.tests}
+            <Tests report={verdict.tests} />
+            <Report report={{ ...verdict.tests, state: "build-failed", stdout: "", stderr: "" }} notes={verdict.notes} />
+            {#if !verdict.passed && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
+          {:else if ran}<Report report={ran.report} notes={ran.notes} />{/if}
+        </div>
       </div>
-      {#if problem}<Report {problem} />
-      {:else if verdict?.tests}
-        <div class="gap"><Tests report={verdict.tests} /></div>
-        <div class="gap"><Report report={{ ...verdict.tests, state: "build-failed", stdout: "", stderr: "" }} notes={verdict.notes} /></div>
-        {#if !verdict.passed && !stale && unit.status !== "done"}<div class="gap"><Dispute onsend={dispute} /></div>{/if}
-      {:else if ran}<Report report={ran.report} notes={ran.notes} />{/if}
     </div>
   </div>
 {/if}
 {#if unit.view.solutions}<Solutions solutions={unit.view.solutions} {language} />{/if}
 
 <style>
-  .intro, .prompt { margin-bottom: 20px } .milestones { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px }
-  .milestones button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 16px 0 10px; border: 1px solid #9ba199; border-radius: 6px; background: #f6f7f2; box-shadow: 0 3px 0 #9ba199; font-weight: 600 }
-  .milestones [aria-pressed=true] { background: #1e2321; color: #fff; transform: translateY(3px); box-shadow: none }
-  .milestones i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #cdd2ca; color: var(--ink); font: 500 14px/1 var(--fm) } .milestones .done i { background: #2c9a55; color: #fff }
+  .intro, .prompt { margin-bottom: 20px }
+  .milestones { display: flex; flex-wrap: wrap; gap: 12px 0; margin-bottom: 24px } .milestones li { display: flex; align-items: center } .milestones li + li::before { content: ""; width: 26px; height: 5px; background: var(--line) } .milestones .done + li::before { background: #27b566 }
+  .milestones button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 17px 0 10px; border: 1px solid var(--edge); border-radius: 8px; background: linear-gradient(var(--key), var(--key2)); box-shadow: 0 3px 0 var(--edge); font-weight: 620; transition: transform .09s, box-shadow .09s }
+  .milestones [aria-pressed=true] { background: light-dark(#1c2022, #edf0ef); color: light-dark(#fff, #14181a); transform: translateY(3px); box-shadow: none }
+  .milestones i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: light-dark(#dbe0e1, #14181a); color: light-dark(#14181a, #edf0ef); font: 560 13px/1 var(--fm) } .milestones .done i { background: #27b566; color: #04200f }
   .start { display: flex; justify-content: space-between; align-items: center; gap: 16px 28px; flex-wrap: wrap } .clash { margin-bottom: 12px } .clash .row { margin: 10px 0 0 }
-  .two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px 36px; align-items: start } .row { margin: 14px 0 } .folder { margin-top: 16px }
-  .stale > :not([role=status]) { opacity: .5 }
-  @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr) } }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 24px 40px; align-items: start } .brief { position: sticky; top: calc(var(--top) + 22px); display: grid; gap: 20px; max-height: calc(100vh - var(--top) - 130px); overflow: auto; scrollbar-width: thin; padding: 2px 4px 6px 2px } .row { margin: 14px 0 18px } .folder { margin: 0 }
+  .detail { display: grid; gap: 16px; margin-top: 16px } .detail :global(ul:empty) { display: none } .stale .detail { opacity: .5 }
+  @container (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr) } .brief { position: static; max-height: none } }
 </style>

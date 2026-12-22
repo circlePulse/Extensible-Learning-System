@@ -32,10 +32,10 @@
 {#if warnings.length}<details class="warnings"><summary>{warnings.length} compiler {warnings.length === 1 ? "warning" : "warnings"}</summary><ul class="diagnostics">{#each warnings as d}{@render entry(d)}{/each}</ul></details>{/if}
 
 <style>
-  .diagnostics { display: grid; gap: 18px }
-  li { border-left: 4px solid var(--err); padding-left: 14px } li.warning { border-color: #b08a1f }
-  .place { color: var(--mut); font-size: 15px; margin-left: 8px } .message { font-family: var(--fm); font-size: 15px; overflow-wrap: anywhere }
+  .diagnostics { display: grid; gap: 12px }
+  li { padding: 14px 18px; border-radius: 8px; background: light-dark(#ffe6de, #38201a); box-shadow: inset 0 0 0 1px light-dark(#b9240f3d, #ff8a723d); animation: rise .3s var(--out) both } li.warning { background: light-dark(#fff3cf, #3a311a); box-shadow: inset 0 0 0 1px light-dark(#d9a51466, #d9a51440) }
+  .place { color: var(--mut); font-size: 15px; margin-left: 8px } .message { font: 430 13.5px/1.75 var(--fm); font-stretch: 80%; margin-top: 2px; overflow-wrap: anywhere }
   .note { margin-top: 10px } details { margin-top: 10px } details pre { margin-top: 8px }
-  .output > span { display: block; color: var(--com); font-size: 13px } .output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 340px } .output em { font-style: normal; color: var(--errc) }
-  .said { font-weight: 600; margin: 10px 0 } .fault h3 { font: 500 17px/1.3 var(--fm); margin-bottom: 4px } .warnings { margin-top: 14px } .warnings ul { margin-top: 12px }
+  .output > span { display: block; color: var(--com); font-size: 12.5px } .output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 340px; animation: power .38s var(--out) } @keyframes power { from { clip-path: inset(0 0 100% 0 round 8px); filter: brightness(2.2) } } .output em { font-style: normal; color: var(--errc) }
+  .said { font-weight: 620; margin: 10px 0 } .fault h3 { margin-bottom: 4px } .warnings { margin-top: 14px } .warnings ul { margin-top: 12px }
 </style>

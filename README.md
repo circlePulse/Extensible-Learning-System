@@ -100,8 +100,8 @@ Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A R
 
 New kinds are folders, and they are picked up without changing the engine.
 
-- **A unit type** is `units/<name>/`: `unit.ts` describes its JSON, grades it and checks it, and `Screen.svelte` shows it.
-- **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it.
+- **A unit type** is `units/<name>/`: `unit.ts` describes its JSON, grades it and checks it, and `Screen.svelte` shows it. An `icon.svg` beside them becomes its sign in the unit list and on the map. A screen that needs the whole width says `export const wide = true`.
+- **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
 - **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it.
 
 The interfaces are in `engine/types.ts`. Run `npm test` and `npm run types` after a change, and `npm run dev` to see changes at once.

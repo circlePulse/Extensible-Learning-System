@@ -2,12 +2,14 @@
   import type { Setup } from "../../types.ts";
   import { api, lines, type CourseSummary } from "../api.ts";
   import Markdown from "../parts/Markdown.svelte";
-  import Status from "../parts/Status.svelte";
   type Row = { id: string; title: string; state: "passed" | "failed" | "unchecked"; version?: string; results?: { what: string; ok: boolean; detail?: string }[] };
   let { course, refresh }: { course: CourseSummary; refresh: () => Promise<void> } = $props();
   let setup = $state<Setup>(), rows = $state<Row[]>([]), waiting = $state<string[]>([]), fault = $state("");
   const word = { passed: "Passed", failed: "Failed", unchecked: "Not checked" };
   const total = $derived(rows.flatMap(r => r.results ?? [])), bad = $derived(total.filter(r => !r.ok).length);
+  // one group for each module, and the notes that belong to the whole course on their own
+  const groups = $derived([{ id: "", title: "", rows: rows.filter(r => !course.modules.some(m => m.units.some(u => u.id === r.id))) }, ...course.modules.map(m => ({ id: m.id, title: m.title, rows: rows.filter(r => m.units.some(u => u.id === r.id)) }))].filter(g => g.rows.length));
+  const count = (g: { rows: Row[] }, state: Row["state"]) => g.rows.filter(r => r.state === state).length;
 
   $effect(() => {
     api<Setup>(`courses/${course.id}/setup`).then(s => { setup = s; }, e => { fault = e.message; });
@@ -22,28 +24,12 @@
   }
 </script>
 
-<section class="panel">
-  <h1>Setup</h1>
-  <p class="gap">The app runs your code with the tools on this computer.</p>
-  {#if !setup}<p class="gap">{fault || "Looking at your tools…"}</p>
-  {:else}
-    <ul class="plain gap tools">
-      {#each setup.tools as t}
-        <li><span><b>{t.name}</b><br><span class="small">{t.found ?? `Needs ${t.needed}`}</span>{#if t.fix}<Markdown text={t.fix} />{/if}</span><b class={t.ok ? "yes" : "no"}>{t.ok ? "Ready" : "Missing"}</b></li>
-      {/each}
-    </ul>
-  {/if}
-</section>
-<section class="panel">
-  <div class="head"><h1>Course check</h1><button class="button main" disabled={!setup?.ok || waiting.length > 0} onclick={() => check()}>{waiting.length ? `Checking, ${waiting.length} to go…` : "Check everything"}</button></div>
-  <p class="gap md">Every unit is tested with the real compiler before you see it. Listed correct answers must be accepted, listed wrong answers must be rejected, and code must do what the lesson says. A unit that fails is held back. Coding tasks are tried with many answers, so checking everything takes several minutes.</p>
-  {#if total.length}<p class="gap" role="status"><b class={bad ? "no" : "yes"}>{total.length - bad} of {total.length} checks passed on this computer.</b></p>{/if}
-  {#if fault}<p class="lcd gap">{fault}</p>{/if}
-  <ul class="plain gap">
-    {#each rows as r (r.id)}
+{#snippet list(some: Row[])}
+  <ul class="plain">
+    {#each some as r (r.id)}
       <li data-check={r.id} data-state={r.state}>
         <details open={r.state === "failed"}>
-          <summary><span>{r.title}</span><span class={waiting.includes(r.id) ? "" : r.state === "passed" ? "yes" : "no"}>{waiting.includes(r.id) ? "Waiting" : word[r.state]}</span></summary>
+          <summary><span>{r.title}</span><span class={["state", waiting.includes(r.id) ? "wait" : r.state === "passed" ? "yes" : "no"]}><i></i>{waiting.includes(r.id) ? "Waiting" : word[r.state]}</span></summary>
           {#if r.results}
             <ul class="results">{#each r.results as x}<li class={x.ok ? "" : "no"}>{x.ok ? "✓" : "✗"} {x.what}{#if x.detail}<br><code>{x.detail}</code>{/if}</li>{/each}</ul>
             {#if !r.results.length}<p class="small">Nothing here needs the compiler.</p>{/if}
@@ -53,11 +39,42 @@
       </li>
     {/each}
   </ul>
+{/snippet}
+
+<section class="panel">
+  <h1>Setup</h1>
+  <p class="gap">The app runs your code with the tools on this computer.</p>
+  {#if !setup}<p class="gap">{fault || "Looking at your tools…"}</p>
+  {:else}
+    <ul class="plain gap tools">
+      {#each setup.tools as t}
+        <li><span><b>{t.name}</b><br><span class="small">{t.found ?? `Needs ${t.needed}`}</span>{#if t.fix}<Markdown text={t.fix} />{/if}</span><b class={["state", t.ok ? "yes" : "no"]}><i></i>{t.ok ? "Ready" : "Missing"}</b></li>
+      {/each}
+    </ul>
+  {/if}
+</section>
+<section class="panel">
+  <div class="head"><h1>Course check</h1><button class="button main" disabled={!setup?.ok || waiting.length > 0} onclick={() => check()}>{waiting.length ? `Checking, ${waiting.length} to go…` : "Check everything"}</button></div>
+  <p class="gap md">Every unit is tested with the real compiler before you see it. Listed correct answers must be accepted, listed wrong answers must be rejected, and code must do what the lesson says. A unit that fails is held back. Coding tasks are tried with many answers, so checking everything takes several minutes.</p>
+  {#if total.length}<p class="gap" role="status"><b class={bad ? "no" : "yes"}>{total.length - bad} of {total.length} checks passed on this computer.</b></p>{/if}
+  {#if fault}<p class="lcd gap">{fault}</p>{/if}
+  <div class="gap">
+    {#each groups as g (g.id)}
+      {#if g.title}
+        <details class="module" open={groups.length < 3 || count(g, "failed") > 0 || g.rows.some(r => waiting.includes(r.id))}>
+          <summary><span>{g.title}</span><span class={count(g, "passed") === g.rows.length ? "yes" : "no"}>{count(g, "passed")} of {g.rows.length} passed</span></summary>
+          {@render list(g.rows)}
+        </details>
+      {:else}{@render list(g.rows)}{/if}
+    {/each}
+  </div>
 </section>
 
 <style>
   .head { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap }
   .tools li { display: flex; justify-content: space-between; gap: 20px; align-items: start } .tools .small { margin: 0 }
-  summary { display: flex; justify-content: space-between; gap: 16px } summary::before { content: "▸"; margin-right: -6px } details[open] summary::before { content: "▾" } summary > :first-child { flex: 1 }
-  .results { padding: 0 0 6px 20px; font-size: 16px } .results li { border: 0; padding: 2px 0 } code { font-size: 14px; white-space: pre-wrap }
+  .state { display: inline-flex; align-items: center; gap: 9px } .state i { width: 11px; height: 11px; border-radius: 50%; background: var(--err); box-shadow: inset 0 1px #fff6 } .yes i { background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 8px #27b56688 } .wait i { background: var(--own); animation: wait 1s ease-in-out infinite alternate } @keyframes wait { from { opacity: .25 } }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; list-style: none } summary::-webkit-details-marker { display: none } summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 -4px 0 2px; border: solid var(--mut); border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate .2s var(--out) } details[open] > summary::before { rotate: 45deg } summary > :first-child { flex: 1 }
+  .module { margin-top: 10px; padding: 6px 18px; border-radius: 9px; background: var(--pn2); box-shadow: inset 0 2px 5px #0b101326 } .module > summary { min-height: 40px; font-weight: 640 } .module > :global(ul) { padding-bottom: 8px }
+  .results { padding: 0 0 6px 20px; font-size: 16px } .results li { border: 0; padding: 2px 0 } code { font-size: 13px; white-space: pre-wrap }
 </style>

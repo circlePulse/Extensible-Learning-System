@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from "../api.ts";
+  import Meter from "../parts/Meter.svelte";
   type Item = { id?: string; title?: string; summary?: string; units?: number; done?: number; folder?: string; errors?: string[] };
   let items = $state<Item[]>();
   let fault = $state("");
@@ -19,7 +20,11 @@
     {:else}
       <h1>{c.title}</h1>
       <p class="gap">{c.summary}</p>
-      <p class="gap row"><a class="button main" href="#/{c.id}">Open</a> {c.done} of {c.units} units finished</p>
+      <p class="progress"><a class="button main" href="#/{c.id}">Open</a><Meter value={c.done ?? 0} total={c.units ?? 0} label="{c.done} of {c.units} units finished" /><span aria-hidden="true">{c.done} of {c.units} units finished</span></p>
     {/if}
   </section>
 {/each}
+
+<style>
+  .progress { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px }
+</style>
