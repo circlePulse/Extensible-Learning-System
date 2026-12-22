@@ -9,7 +9,9 @@
 
   let local = $state<Standing | null>(); // null: started afresh
   let go = $state(0), busy = $state(false), result = $state<HTMLElement>();
-  const now = $derived(local === undefined ? standing : local ?? undefined), over = $derived(now?.over), last = $derived(now?.wrong.at(-1));
+  const known = $derived(local === undefined ? standing : local ?? undefined);
+  // before the first try there is nothing to say, also when the unit sends a standing without any tries
+  const now = $derived(known?.over || known?.wrong.length ? known : undefined), over = $derived(now?.over), last = $derived(now?.wrong.at(-1));
   let picked = $state<number[]>(untrack(() => last?.options ?? []));
   const many = $derived(question.kind === "choice" && question.many);
   const same = $derived(!!last?.options && last.options.length === picked.length && last.options.every(o => picked.includes(o)));

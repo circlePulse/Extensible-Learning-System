@@ -54,7 +54,7 @@
     <h2 id="{id}-{i}">{name(r)}</h2>
     <p class="small">Set aside on {new Date(r.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-    <div class="well about" tabindex="0" role="region" aria-labelledby="{id}-{i}">
+    <div class="well about" tabindex="0" role="group" aria-labelledby="{id}-{i}">
       {#if r.from}<div><h3>What this module teaches</h3><p>{r.from.goal}</p></div>{/if}
       <div><h3>The task</h3>{#if r.task}<Markdown text={r.task} />{:else}<p>{lost}</p>{/if}{#if r.today}<p class="small note">{today}</p>{/if}</div>
       <div><h3>Your answer</h3>{#each r.files as f}<p class="mono file">{f.path}</p><CodeView code={f.content} language={course.language} label={f.path} />{/each}</div>

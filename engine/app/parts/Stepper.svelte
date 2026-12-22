@@ -15,15 +15,18 @@
   let box = $state<HTMLElement>();
   let at = $state(0), timer = $state<ReturnType<typeof setTimeout>>();
   const step = $derived(diagram.steps[at]), last = $derived(diagram.steps.length - 1);
-  const prints = $derived(diagram.steps.some(s => s.output));
+  const prints = $derived(Math.max(...diagram.steps.map(s => s.output?.trimEnd().split("\n").length ?? 0))); // the most lines it ever shows
 
   function go(to: number) { at = Math.max(0, Math.min(last, to)); onstep?.(at); if (at === last) stop(); tick().then(reveal); }
-  // In a long program the panel or the header can cover the line that runs. The page then scrolls just far enough to show it.
-  // With everything in one column it stays where it is, because there the picture would scroll away.
+  // In a long program the panel, the header or the bar at the bottom can cover the line that runs. The page then scrolls just far enough to show it.
+  // It stays where it is when that would move the picture away from the program, or the buttons away from the pointer.
   function reveal() {
-    const find = (what: string) => box?.querySelector(what)?.getBoundingClientRect(), row = find(".code [aria-current]"), panel = find(".desk"), picture = find(".drawing");
-    if (!row || !panel || !picture || picture.left < row.right) return;
-    const below = row.bottom + 10 - panel.top, above = row.top - 76, by = below > 0 ? below : Math.min(above, 0);
+    const find = (what: string) => box?.querySelector(what), row = find(".listing [aria-current]")?.getBoundingClientRect(), desk = find(".desk"), picture = find(".drawing")?.getBoundingClientRect();
+    if (!row || !desk || !picture) return;
+    const panel = desk.getBoundingClientRect(), beside = (showsCode ? panel : picture).left >= row.right;
+    if (!beside && (!showsCode || getComputedStyle(desk).position !== "sticky")) return;
+    const note = find(".say > .on")!.getBoundingClientRect(), controls = find(".controls")?.getBoundingClientRect();
+    const below = showsCode && beside ? Math.max(row.bottom + 90 - innerHeight, controls ? note.bottom + 10 - controls.top : 0) : row.bottom + 10 - panel.top, above = row.top - 76, by = below > 0 ? below : Math.min(above, 0);
     if (by) scrollBy({ top: by, behavior: still() ? "auto" : "smooth" });
   }
   function stop() { clearTimeout(timer); timer = undefined; }
@@ -65,7 +68,7 @@
         </div>
       {/if}
     </div>
-    {#if prints}<div class="screen out"><span>Program output</span>{step.output ?? ""}</div>{/if}
+    {#if prints}<div class="screen out" style:--lines={prints + 1}><span>Program output</span>{step.output ?? ""}</div>{/if}
   </div>
   <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} {code} {language} line={step.line} /></div>
 </section>
@@ -73,7 +76,7 @@
 <style>
   /* The note and the buttons are one panel. It stays in view beside or below the picture, however long the program is. */
   .stepper { display: flex; flex-direction: column; gap: 18px } .side { display: contents }
-  .drawing { order: 1 } .desk { order: 2 } .out { order: 3; min-height: 76px }
+  .drawing { order: 1 } .desk { order: 2 } .out { order: 3; min-height: max(76px, calc(var(--lines) * 1lh + 26px)) }
   .desk:not(.still) { position: sticky; z-index: 3; bottom: 80px; display: grid; gap: 10px; padding: 10px; border-radius: 12px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0b101326 }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .play { min-width: 96px } .play svg { width: 12px; fill: currentColor }
   .say { display: grid } .say > div { grid-area: 1 / 1; visibility: hidden } .say > .on { visibility: visible; animation: tune .32s steps(5) } @keyframes tune { from { opacity: 0 } }
@@ -83,10 +86,18 @@
       .side { display: flex; flex-direction: column; gap: 18px } .drawing { align-self: start; position: sticky; top: calc(var(--top) + 18px) }
       .controls { flex-wrap: nowrap } .button { padding: 0 13px }
     }
+    /* a picture that shows the program itself, or has none, takes the wide side, and the panel never lies on top of it */
+    .stepper.alone {
+      display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(276px, 1fr); gap: 20px;
+      .side { order: 2; display: flex; flex-direction: column; gap: 18px }
+      /* the panel is as tall as the picture. When the page scrolls, the note keeps to its top and the buttons stay where they are. */
+      .desk { position: static; flex: 1; grid-template-rows: 1fr auto } .say > div { align-self: start; position: sticky; top: calc(var(--top) + 32px) }
+      .controls { position: sticky; bottom: 80px; margin: -10px; padding: 10px; border-radius: 12px; background: var(--key) } .button { flex: 1 1 auto; padding: 0 13px } .steps { flex-basis: 150px }
+    }
   }
   /* on a phone the panel would cover most of the picture, so it stays in its place under it */
   @container (max-width: 520px) { .desk:not(.still) { position: static } }
-  @media (max-height: 600px) { .desk:not(.still), .stepper .drawing { position: static } }
+  @media (max-height: 600px) { .desk:not(.still), .stepper .drawing, .stepper .controls { position: static } }
   /* the steps as a row of pads, with an ordinary slider on top to take the mouse and the keys */
   .steps { position: relative; flex: 1 1 60px; height: 44px } .steps > div { display: flex; gap: 4px; height: 100%; align-items: center }
   .steps i { flex: 1; max-width: 46px; height: 18px; border-radius: 5px; background: var(--pn2); box-shadow: inset 0 1px 3px #0b101340, inset 0 0 0 1px #0b10131f; transition: background .2s, height .2s var(--snap) } .steps .past { background: light-dark(#ffb592, #8c4526) } .steps .on { height: 28px; background: var(--own); box-shadow: inset 0 1px #fff9, 0 0 12px #ff5f1f66 }

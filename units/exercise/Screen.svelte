@@ -93,7 +93,7 @@
 {#if unit.view.solutions}<Solutions solutions={unit.view.solutions} {language} />{/if}
 
 <style>
-  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 24px 40px; align-items: start } .brief { position: sticky; top: calc(var(--top) + 22px); display: grid; gap: 22px; max-height: calc(100vh - var(--top) - 130px); overflow: auto; scrollbar-width: thin; padding: 2px 4px 6px 2px }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 24px 36px; align-items: start } .brief { position: sticky; top: calc(var(--top) + 22px); display: grid; gap: 22px; max-height: calc(100vh - var(--top) - 130px); overflow: auto; scrollbar-width: thin; padding: 2px 4px 6px 2px }
   .row { margin: 14px 0 18px } .detail { display: grid; gap: 16px; margin-top: 16px } .detail :global(ul:empty) { display: none } .stale .detail { opacity: .5 }
   .after { margin-top: 34px; padding: 22px 26px; display: grid; gap: 14px; max-width: 840px }
   @container (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr) } .brief { position: static; max-height: none } }
