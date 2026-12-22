@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import Cord from "../../engine/app/parts/Cord.svelte";
-  import { path, Ropes, type Point } from "../../engine/app/ropes.svelte.ts";
+  import { path, Ropes, type End, type Point } from "../../engine/app/ropes.svelte.ts";
   import { links, match, type Cable, type Link } from "./cables.ts";
   import type { Scene } from "./diagram.ts";
   let { scenes, at }: { scenes: Scene[]; at: number } = $props();
@@ -11,20 +11,25 @@
   // Everything that ever appears gets its place from the start, so nothing jumps while stepping.
   const plan = $derived.by(() => {
     const frames = new Map<string, { title: string; slots: Map<string, Slot> }>(), heap = new Map<string, Block>(), fixed = new Map<string, Block>();
-    const ported = new Set<string>(), toSlot = new Set<string>(), long = new Set<string>(), kinds = new Set<Link["kind"]>();
+    const rooms = new Map<string, number>(), ported = new Set<string>(), toSlot = new Set<string>(), long = new Set<string>(), kinds = new Set<Link["kind"]>(), crowded = new Set<string>();
     for (const s of scenes) {
       const count = new Map<string, number>();
       for (const f of s.stack) {
         const name = `${f.thread ?? ""}/${f.frame}`, n = (count.get(name) ?? 0) + 1, key = `${name}/${n}`;
         count.set(name, n);
         if (!frames.has(key)) frames.set(key, { title: f.thread ? `${f.frame} (${f.thread})` : f.frame, slots: new Map() });
-        for (const v of f.slots) if (!frames.get(key)!.slots.has(v.id)) frames.get(key)!.slots.set(v.id, v);
+        for (const v of f.slots) {
+          if (!frames.get(key)!.slots.has(v.id)) frames.get(key)!.slots.set(v.id, v);
+          if (v.fields) rooms.set(v.id, Math.max(rooms.get(v.id) ?? 0, v.fields.length));
+        }
       }
       for (const b of s.heap) if (!heap.has(b.id) || (b.value?.length ?? 0) > (heap.get(b.id)!.value?.length ?? 0)) heap.set(b.id, b);
       for (const b of s.static) if (!fixed.has(b.id)) fixed.set(b.id, b);
+      const parts = links(s).filter(l => l.range).map(l => l.to);
+      for (const to of parts) if (parts.indexOf(to) !== parts.lastIndexOf(to)) crowded.add(to);
       for (const l of links(s)) { ported.add(l.from); kinds.add(l.kind); if (l.toSlot) toSlot.add(l.from); if (l.kind === "exclusive" || l.kind === "raw") long.add(l.from); }
     }
-    return { frames, heap, fixed, ported, toSlot, long, kinds };
+    return { frames, heap, fixed, rooms, ported, toSlot, long, kinds, crowded };
   });
   function look(s: Scene) {
     const count = new Map<string, number>(), frames = new Set<string>(), slots = new Map<string, Slot>();
@@ -36,7 +41,8 @@
     return { frames, slots, blocks: new Map([...s.heap, ...s.static].map(b => [b.id, b])), links: links(s) };
   }
   const now = $derived(look(scenes[at]));
-  const kindOf = (id: string) => now.links.find(l => l.from === id)?.kind;
+  // a variable with fields is known by the strongest pointer in it
+  const kindOf = (id: string) => { const parts = [id, ...(now.slots.get(id)?.fields ?? []).map(f => f.id)], mine = now.links.filter(l => parts.includes(l.from)); return (["owns", "exclusive", "shared", "weak", "raw"] as const).find(k => mine.some(l => l.kind === k)); };
   const said = { owns: "owner", shared: "borrows", exclusive: "borrows to change", weak: "watches", raw: "raw pointer", none: "" };
   const tag = (v: Slot) => v.state === "moved" ? "moved" : v.state === "dropped" ? "ended" : said[kindOf(v.id) ?? "none"];
 
@@ -62,13 +68,46 @@
     for (let p: HTMLElement | null = e; p && p !== stage; p = p.offsetParent as HTMLElement | null) { x += p.offsetLeft; y += p.offsetTop; }
     return { x, y, w: e.offsetWidth, h: e.offsetHeight };
   }
+  // A pointer to part of a block lands beside the row where its part begins, and a frame shows how far it reaches.
+  function part(l: Link, left: number) {
+    const [from, to] = l.range!, cells = Array.from({ length: to - from }, (_, i) => box(`[data-cells="${l.to}"] > :nth-child(${from + i + 1})`));
+    const rows: { x: number; y: number; w: number; h: number }[] = [];
+    for (const c of cells) {
+      const last = rows.at(-1);
+      if (last && last.y === c.y) last.w = c.x + c.w - last.x;
+      else if (last && last.x === c.x && last.w === c.w && c.w > 100) last.h = c.y + c.h - last.y; // named cells are one below the other
+      else rows.push({ ...c });
+    }
+    // views that overlap are framed one inside the other
+    const others = now.links.filter(x => x.to === l.to && x.range && x.range[0] < to && from < x.range[1]), inset = others.indexOf(l) * 4 - 2, first = rows[0];
+    const frames = rows.map(r => ({ x: r.x + inset, y: r.y + inset, w: r.w - 2 * inset, h: r.h - 2 * inset }));
+    const y = first.y + first.h / 2 + (others.indexOf(l) - (others.length - 1) / 2) * 17;
+    // the lead runs under the cells before the part, so that it does not cross them out
+    const lead = first.x > left + 1 ? `M${left - 3} ${y}V${first.y + first.h + 3 + others.indexOf(l) * 3}H${first.x + 8}V${first.y + first.h - inset}` : undefined;
+    return { frames, lead, row: first.y, b: [left - 9, y] as Point };
+  }
+  // what the learner calls a pointer: a variable, or a field of one
+  const called = (id: string) => { for (const s of now.slots.values()) { if (s.id === id) return s.name; const f = s.fields?.find(f => f.id === id); if (f) return `${s.name}.${f.name ?? id}`; } return id; };
   function measure() {
-    return now.links.map(l => {
+    const all = now.links.map((l): Link & End & Partial<Cable> => {
       // cables that share a target land next to each other
-      const p = box(`[data-port="${l.from}"]`), t = box(l.toSlot ? `[data-slot="${l.to}"]` : `[data-cells="${l.to}"]`), same = now.links.filter(x => x.to === l.to);
+      const p = box(`[data-port="${l.from}"]`), t = box(`[data-slot="${l.to}"],[data-field="${l.to}"],[data-cell="${l.to}"],[data-cells="${l.to}"]`), same = now.links.filter(x => x.to === l.to);
+      if (l.range) return { ...l, side: false, a: [p.x + p.w / 2, p.y + p.h / 2] as Point, ...part(l, t.x) };
       const spread = (same.indexOf(l) - (same.length - 1) / 2) * Math.min(17, (t.h - 14) / same.length);
-      return { ...l, side: l.toSlot, a: [p.x + p.w / 2, p.y + p.h / 2] as Point, b: [t.x - 9, t.y + (l.toSlot ? t.h / 2 : Math.min(t.h / 2, 20 + (same.length - 1) * 6)) + spread] as Point };
+      return { ...l, side: l.toSlot, a: [p.x + p.w / 2, p.y + p.h / 2] as Point, b: [t.x - 9, t.y + (l.toSlot || t.h < 60 ? t.h / 2 : Math.min(t.h / 2, 20 + (same.length - 1) * 6)) + spread] as Point };
     });
+    // Views of the same block get name tags, side by side where two of them begin in the same row.
+    const tags: { x: number; y: number; w: number }[] = [];
+    for (const l of all.filter(l => l.frames && plan.crowded.has(l.to)).sort((p, q) => p.frames![0].x - q.frames![0].x || p.range![1] - q.range![1])) {
+      const name = called(l.from), whole = box(`[data-cells="${l.to}"]`), t = { name, x: l.frames![0].x - 1, y: l.row! - 17, w: name.length * 6.6 + 10 };
+      t.x = Math.min(t.x, whole.x + whole.w + 3 - t.w);
+      for (const o of tags) if (o.y === t.y && t.x < o.x + o.w + 3) t.x = o.x + o.w + 3;
+      tags.push(t);
+      l.tag = t;
+    }
+    // A long cable keeps to the lane between the two columns when it would otherwise run over somebody else's plug.
+    for (const l of all) if (!l.side && all.some(o => o !== l && !o.side && Math.abs(o.b[1] - l.b[1]) > 20 && Math.abs(o.b[0] - l.b[0]) < 20 && (o.b[1] - l.b[1]) * (o.b[1] - l.a[1]) < 0)) l.lane = l.b[0] - 17;
+    return all;
   }
   function place(glide: boolean) {
     const before = ropes.all.filter(r => !r.leaving), wanted = match(before, measure());
@@ -87,15 +126,14 @@
 
   // pointing at a variable or a block shows only the cables that belong to it
   let over = $state<string>();
-  const owner = (id: string) => [...now.blocks.values()].find(b => b.cells.some(c => c.id === id))?.id ?? id;
-  const dim = (l: Link) => over !== undefined && over !== owner(l.from) && over !== l.to && now.links.some(x => owner(x.from) === over || x.to === over);
-  const reach = (id: string, i: number) => now.links.find(l => l.to === id && l.range && i >= l.range[0] && i < l.range[1])?.kind;
+  const owner = (id: string) => [...now.blocks.values()].find(b => b.cells.some(c => c.id === id))?.id ?? [...now.slots.values()].find(s => s.fields?.some(f => f.id === id))?.id ?? id;
+  const dim = (l: Link) => over !== undefined && over !== owner(l.from) && over !== owner(l.to) && now.links.some(x => owner(x.from) === over || owner(x.to) === over);
 
   // the same picture in words, for screen readers
   const words = $derived([
-    ...[...now.slots.values()].map(v => `${v.name}: ${[v.value, tag(v)].filter(Boolean).join(", ")}`),
-    ...[...now.blocks.values()].map(b => `${b.id} on the heap: ${b.state === "freed" ? "freed" : b.value ?? b.cells.map(c => c.value).join(", ")}`),
-    ...now.links.map(l => `${l.from} ${l.kind === "owns" ? "owns" : "points to"} ${l.to}`),
+    ...[...now.slots.values()].map(v => `${v.name}: ${[v.value, ...(v.fields ?? []).map(f => `${f.name ?? "field"} ${f.state ?? f.value ?? ""}`.trim()), tag(v)].filter(Boolean).join(", ")}`),
+    ...[...now.blocks.values()].map(b => `${b.id} ${plan.fixed.has(b.id) ? "in the program data" : "on the heap"}: ${b.state === "freed" ? "freed" : b.value ?? b.cells.map(c => c.value).join(", ")}`),
+    ...now.links.map(l => `${called(l.from)} ${l.kind === "owns" ? "owns" : "points to"} ${l.range ? `cells ${l.range[0] + 1} to ${l.range[1]} of ` : ""}${called(l.to)}`),
   ].join(". ") || "Nothing is in memory yet.");
   const cable = { owns: ["var(--own)", 8], shared: ["#4b8df5", 5], exclusive: ["#4b8df5", 8.5], weak: ["#ffab85", 4], raw: ["#a7b1b4", 4] } as const;
 </script>
@@ -106,9 +144,9 @@
     {const shown = $derived(b ?? first)}
     <div class="block {b ? b.state : 'none'}" data-block={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
       <small>{b?.state === "freed" ? "freed" : shown.label ?? ""}{#each Object.entries(b?.counts ?? {}) as [n, c]}{#key c}<b class="count">{n} {c}</b>{/key}{/each}</small>
-      <div class="cells" data-cells={id}>
-        {#if shown.value !== undefined}{#each shown.value as ch, i}<i class={reach(id, i)} style:--i={i}><u>{ch === " " ? "␣" : ch}</u></i>{/each}
-        {:else}{#each shown.cells as c, i}<i class={["wide", reach(id, i)]} style:--i={i}>{#if c.name}<em>{c.name}</em>{/if}<u>{c.value ?? ""}</u>{#if plan.ported.has(c.id)}<s class="port" data-port={c.id}></s>{/if}</i>{/each}{/if}
+      <div class={["cells", { crowded: plan.crowded.has(id) }]} data-cells={id}>
+        {#if shown.value !== undefined}{#each shown.value as ch, i}<i style:--i={i}><u>{ch === " " ? "␣" : ch}</u></i>{/each}
+        {:else}{#each shown.cells as c, i}<i class="named" data-cell={c.id} style:--i={i}>{#if c.name}<em>{c.name}</em>{/if}<u>{c.value ?? ""}</u>{#if plan.ported.has(c.id)}<s class="port" data-port={c.id}></s>{/if}</i>{/each}{/if}
       </div>
     </div>
   {/each}
@@ -126,11 +164,25 @@
           <div class="slot {v ? v.state : 'none'} {v ? kindOf(id) ?? '' : ''}" data-slot={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
             <div class={["plate", { long: plan.long.has(id) }]}>
               <div class={["top", { wired: plan.ported.has(id) && !plan.toSlot.has(id) }]}><b>{shown.name}</b>{#if shown.type}<span>{shown.type}</span>{/if}<em>{v ? tag(v) : ""}</em></div>
-              <div class="value">
+              {#if !plan.rooms.has(id) || shown.value !== undefined}<div class="value">
                 {#if plan.toSlot.has(id)}<s class="port" data-port={id}></s>{/if}
                 {#key shown.value}<span class="reading">{shown.value ?? ""}</span>{/key}
                 {#if plan.ported.has(id) && !plan.toSlot.has(id)}<span class="ptr">ptr<s class="port" data-port={id}></s></span>{/if}
-              </div>
+              </div>{/if}
+              {#if plan.rooms.has(id)}
+                {const wired = $derived((shown.fields ?? []).some(f => plan.ported.has(f.id) && !plan.toSlot.has(f.id)))}
+                <div class="fields" style:--rooms={plan.rooms.get(id)}>
+                  {#each shown.fields ?? [] as f (f.id)}
+                    {const side = $derived(plan.toSlot.has(f.id))}
+                    <div class={["field", f.state]} data-field={f.id}>
+                      {#if side}<s class="port" data-port={f.id}></s>{/if}
+                      {#if f.name}<em>{f.name}</em>{/if}
+                      {#if f.state}<small>{f.state === "moved" ? "moved" : "not used"}</small>{:else}{#key f.value}<span class="reading">{f.value ?? ""}</span>{/key}{/if}
+                      {#if plan.ported.has(f.id) && !side}<s class="port" data-port={f.id}></s>{:else if wired}<s class="gap"></s>{/if}
+                    </div>
+                  {/each}
+                </div>
+              {/if}
             </div>
           </div>
         {/each}
@@ -144,10 +196,17 @@
   <svg aria-hidden="true">
     {#each ropes.all as c (`${c.key}${c.leaving ? "-out" : ""}`)}
       {const [core, width] = $derived(cable[c.kind])}
-      {const { a, b } = $derived(c)}
-      <g data-cable={c.leaving ? undefined : `${c.from}>${c.to}`} data-kind={c.kind} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
+      <g data-cord={c.leaving ? undefined : `${c.from}>${c.to}`} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
         <Cord d={path(c)} {core} {width} dash={c.kind === "weak" || c.kind === "raw" ? "1 9" : undefined} pulse={c.leaving ? 0 : sent.get(c.key)} />
         {#if c.kind === "exclusive"}<path class="stripe" d={path(c)} />{/if}
+      </g>
+    {/each}
+    <!-- the ends lie on top of every cable, so that a cable that passes by never hides where another one is plugged in -->
+    {#each ropes.all as c (`${c.key}${c.leaving ? "-out" : ""}`)}
+      {const [core] = $derived(cable[c.kind])}
+      {const { a, b } = $derived(c)}
+      <g data-cable={c.leaving ? undefined : `${c.from}>${c.to}`} data-range={c.leaving || !c.range ? undefined : c.range.join("-")} data-kind={c.kind} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
+        {#if c.frames && !c.leaving}<g class="reach" style:--c={core}>{#if c.lead}<path d={c.lead} />{/if}{#each c.frames as f}<rect data-reach x={f.x} y={f.y} width={f.w} height={f.h} rx="6" />{/each}{#if c.tag}<g data-tag><rect class="tag" x={c.tag.x} y={c.tag.y} width={c.tag.w} height="15" rx="3" /><text x={c.tag.x + c.tag.w / 2} y={c.tag.y + 11.5}>{c.tag.name}</text></g>{/if}</g>{/if}
         <circle cx={a[0]} cy={a[1]} r={c.kind === "owns" ? 7.5 : 6.5} fill={core} stroke="#14181a" stroke-width="1.6" /><circle cx={a[0] - 1} cy={a[1] - 2} r="2.2" fill="#fff" opacity=".6" />
         <rect x={b[0] + 5} y={b[1] - 3.5} width="8" height="7" rx="1" fill="#c9d1d3" stroke="#14181a" stroke-width="1" /><rect data-plug x={b[0] - 9} y={b[1] - 8} width="15" height="16" rx="4" fill={core} stroke="#14181a" stroke-width="1.6" /><path class="grip" d="M{b[0] - 4} {b[1] - 4}v8M{b[0]} {b[1] - 4}v8" />
       </g>
@@ -188,8 +247,16 @@
   .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-width: 216px }
   .cells i { position: relative; font: 560 17px/1 var(--fm); min-height: 42px; display: grid; place-items: center; border-radius: 5px; background: linear-gradient(#191e20, #0f1214); color: var(--glow); box-shadow: inset 0 0 0 1px #000, inset 0 2px 4px #000, 0 1px light-dark(#fff, #ffffff14); transition: background .3s calc(var(--i) * 40ms), box-shadow .3s calc(var(--i) * 40ms) }
   .cells u { text-decoration: none; text-shadow: 0 0 10px #dff2b080; transition: opacity .22s calc(.12s + var(--i) * 45ms), scale .3s calc(.12s + var(--i) * 45ms) var(--snap) }
-  .cells .wide { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; font-stretch: 82% } .wide u { margin-left: auto } .cells em { font-style: normal; color: var(--com) } .wide .port { margin: 0 -4px 0 0 }
-  .cells .shared, .cells .exclusive { box-shadow: inset 0 0 0 2.5px #4b8df5 } .cells .owns { box-shadow: inset 0 0 0 2.5px var(--own) }
+  .cells .named { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; font-stretch: 82% } .named u { margin-left: auto } .cells em { font-style: normal; color: var(--com) } .named .port { margin: 0 -4px 0 0 }
+  .crowded { row-gap: 22px; padding-top: 14px } /* room for name tags */
+  .reach path, .reach rect { fill: none; stroke: var(--c); stroke-width: 2.6; stroke-linejoin: round; animation: found .3s .45s both } @keyframes found { from { opacity: 0 } }
+  .reach .tag { fill: var(--c); stroke: none } .reach text { font: 640 12px/1 var(--fm); font-stretch: 80%; text-anchor: middle; fill: #0b1013 }
+
+  /* the parts of one variable sit side by side in its plate */
+  .fields { min-height: calc(var(--rooms) * 34px); margin: 3px -11px -8px; border-top: 1px solid var(--line); border-radius: 0 0 7px 7px; background: light-dark(#0b101308, #0000001f) }
+  .field { display: flex; gap: 10px; align-items: center; height: 34px; padding: 0 11px; font: 430 13px/1.3 var(--fm); font-stretch: 80% } .field + .field { border-top: 1px solid var(--line) }
+  .field em { font-style: normal; color: var(--mut) } .field .reading, .field small { margin-left: auto; white-space: nowrap } .field small { font: 13px/1 var(--f); color: var(--mut) } .field .port, .gap { margin-left: 0 } .gap { flex: none; width: 21px } .field .port:first-child { margin-left: -2px }
+  .field.unused { background: repeating-linear-gradient(-45deg, #0000 0 5px, light-dark(#0b101310, #ffffff0d) 5px 6.5px); box-shadow: inset 0 1px 3px light-dark(#0b101326, #0008) } .field.moved em { text-decoration: line-through; opacity: .62 }
   .block.none { opacity: 0 } .none u, .freed u { opacity: 0; scale: .3 }
   .freed i { background: light-dark(#0b10131a, #0000004d); box-shadow: inset 0 1px 3px light-dark(#0b101340, #000a) } .freed em { opacity: 0 } .freed .port { opacity: .3 }
 

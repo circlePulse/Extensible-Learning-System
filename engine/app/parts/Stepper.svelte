@@ -6,9 +6,9 @@
   import type { Diagram } from "../../schema.ts";
 
   // Each diagram folder brings its own drawing. One that shows the program itself says so with "export const showsCode = true".
-  type Drawing = { default: Component<{ scenes: any[]; at: number; code?: string; language: string; line?: number }>; showsCode?: boolean };
+  type Drawing = { default: Component<{ chart?: any; scenes: any[]; at: number; code?: string; language: string; line?: number }>; showsCode?: boolean };
   const drawings = import.meta.glob<Drawing>("../../../diagrams/*/Drawing.svelte", { eager: true });
-  let { diagram, code, language, onstep }: { diagram: Pick<Diagram, "kind" | "steps">; code?: string; language: string; onstep?: (step: number) => void } = $props();
+  let { diagram, code, language, onstep }: { diagram: Pick<Diagram, "kind" | "chart" | "steps">; code?: string; language: string; onstep?: (step: number) => void } = $props();
 
   const { default: Picture, showsCode } = $derived(drawings[`../../../diagrams/${diagram.kind}/Drawing.svelte`]);
   const scenes = $derived(diagram.steps.map(s => s.scene));
@@ -50,7 +50,7 @@
     <div class={["desk", { still: last === 0 }]}>
       <div class="lcd say">
         <!-- every note is laid out, so the display is as tall as the longest and nothing moves between steps -->
-        {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title">{s.title}</p>{/if}<Markdown text={s.note} /></div>{/each}
+        {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title"><Markdown inline text={s.title} /></p>{/if}<Markdown text={s.note} /></div>{/each}
       </div>
       {#if last > 0}
         <div class="controls">
@@ -67,7 +67,7 @@
     </div>
     {#if prints}<div class="screen out"><span>Program output</span>{step.output ?? ""}</div>{/if}
   </div>
-  <div class="drawing"><Picture {scenes} {at} {code} {language} line={step.line} /></div>
+  <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} {code} {language} line={step.line} /></div>
 </section>
 
 <style>

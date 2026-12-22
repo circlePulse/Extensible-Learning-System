@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Kit } from "./schema.ts";
+import type { Diagram, Kit } from "./schema.ts";
 
 export type SourceFile = { path: string; content: string; editable: boolean };
 export type CodeFile = { path: string; content: string };
@@ -50,6 +50,7 @@ export type Job = {
   args?: string[];
   stdin?: string;
   seconds?: number;
+  buildOnly?: boolean; // for a program that must not be started
   signal?: AbortSignal;
   onOutput?: (text: string) => void;
 };
@@ -66,12 +67,18 @@ export interface Runner {
   projectFiles?(name: string, options: unknown): CodeFile[];
   // rules of the language that a diagram has to obey; returns what is wrong
   sceneRules?: Record<string, (scenes: any[]) => string[]>;
+  // the same for a diagram as a whole, together with the program it describes
+  diagramRules?: Record<string, (diagram: any, code?: string) => string[]>;
+  // Asks the real tools whether a diagram tells the truth about its program. "compile" builds a changed copy without running it.
+  evidence?: Record<string, (diagram: any, code: string, compile: (code: string) => Promise<RunReport>) => Promise<string[]>>;
 }
 
 // ---- diagrams and units plug in here
 export interface DiagramKind {
   kind: string;
   scene: z.ZodType;
+  chart?: z.ZodType; // what every step has in common, for a picture that is uncovered bit by bit
+  problems?(diagram: any): string[]; // mistakes that only show when all steps are seen together
 }
 
 export type Attempt = { action: string; data: any; at: string };
@@ -81,8 +88,9 @@ export type BoundRunner = {
   run(job: Job): Promise<RunReport>;
   test(job: Job & { tests: CodeFile[] }): Promise<TestReport>;
   projectFiles(name: string): CodeFile[];
+  diagramProblems(diagram: Diagram, code?: string): string[];
+  evidence(diagram: Diagram, program?: CodeFile): Promise<string[] | undefined>; // nothing when this language can't confirm this kind of diagram
   testProblems(tests: CodeFile[]): string[];
-  sceneProblems(kind: string, scenes: unknown[]): string[];
 };
 
 export type ActionContext<U> = {

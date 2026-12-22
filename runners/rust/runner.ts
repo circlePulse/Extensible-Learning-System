@@ -4,6 +4,8 @@ import { dirname, join, relative, sep } from "node:path";
 import { z } from "zod";
 import { run as start, type Finished } from "../../engine/process.ts";
 import type { CodeFile, Diagnostic, Job, Problem, Runner, RunReport, Setup, TestCase, TestReport, Tool } from "../../engine/types.ts";
+import { loanEvidence } from "./loan-probe.ts";
+import { loanRules } from "./loan-rules.ts";
 import { memoryRules } from "./memory-rules.ts";
 import { readTestOutput } from "./test-output.ts";
 
@@ -167,7 +169,7 @@ async function runJob(job: Job, o: Options, workFolder: string): Promise<RunRepo
   if (built.problem) return { ...report, state: "problem", problem: built.problem };
   if (!built.ok) return { ...report, state: "build-failed" };
   const all = built.programs.filter(p => p.kind === "bin"), program = all.find(p => p.source.endsWith(join("package", "src", "main.rs"))) ?? all[0];
-  if (!program) return { ...report, state: "ok" }; // a library has nothing to run; building it is the result
+  if (!program || job.buildOnly) return { ...report, state: "ok" }; // a library has nothing to run; building it is the result
   const once = () => start(program.path, job.args ?? [], { cwd: folder, env: forRunning(slot.name, folder), seconds: job.seconds ?? 10, megabytes, stdin: job.stdin, signal: job.signal, onOutput: job.onOutput });
   let done = await once();
   if (outside(done) && !job.onOutput) done = await once();
@@ -268,5 +270,7 @@ const runner: Runner = {
   projectFiles: (name, o) => [{ path: "Cargo.toml", content: manifest(packageName(name), o as Options) }, { path: ".gitignore", content: "target/\n" }],
   testProblems,
   sceneRules: { memory: memoryRules },
+  diagramRules: { loans: loanRules },
+  evidence: { loans: loanEvidence },
 };
 export default runner;
