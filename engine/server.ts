@@ -77,14 +77,29 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
   })));
 
   app.get("/api/courses/:course", c => {
-    const loaded = course(c), { course: k } = loaded, state = standing(loaded), progress = storage.progress(k.id);
+    const loaded = course(c), { course: k } = loaded, state = standing(loaded), progress = storage.progress(k.id), used = storage.used(k.id), folders = storage.folders(k.id), resets = Map.groupBy(storage.resets(k.id), r => r.at);
     return c.json({
-      id: k.id, title: k.title, summary: k.summary, language: k.runner.id, parts: k.parts, last: storage.setting(`last:${k.id}`),
+      id: k.id, title: k.title, summary: k.summary, language: k.runner.id, parts: k.parts, last: storage.setting(`last:${k.id}`) ?? undefined,
+      resets: [...resets].map(([at, rs]) => ({ at, units: rs.map(r => r.unit) })),
       modules: k.modules.map(m => ({
         id: m.id, title: m.title, goal: m.goal, part: k.parts.find(p => p.id === m.part)?.title,
-        units: m.units.map(u => ({ id: u.id, type: u.type, label: unitType(u.type).label, title: u.title, status: progress[u.id], check: state(u.id).state })),
+        units: m.units.map(u => ({ id: u.id, type: u.type, label: unitType(u.type).label, title: u.title, status: progress[u.id], used: used.includes(u.id), folder: folders.includes(u.id), check: state(u.id).state })),
       })),
     });
+  });
+
+  // Both take the units to act on, or the whole course if none are named.
+  const some = z.array(z.string()).min(1).optional();
+  app.post("/api/courses/:course/reset", async c => {
+    const { id } = course(c).course, { units } = z.strictObject({ units: some }).parse(await c.req.json());
+    const done = storage.reset(id, units);
+    if (units?.length !== 1 && done?.units.includes(storage.setting(`last:${id}`))) storage.setSetting(`last:${id}`, null); // start from the front again
+    return c.json(done ?? { units: [] });
+  });
+  app.post("/api/courses/:course/put-back", async c => {
+    const { at, units } = z.strictObject({ at: z.string(), units: some }).parse(await c.req.json()), back = storage.putBack(course(c).course.id, at, units);
+    if (!back.length) throw new Refused(404, "That work has been put back already.");
+    return c.json({ units: back });
   });
 
   app.get("/api/courses/:course/setup", async c => c.json(await bindRunner(course(c).course, workFolder).setup()));
