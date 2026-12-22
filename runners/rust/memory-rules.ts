@@ -42,6 +42,7 @@ export function memoryRules(scenes: Scene[]): string[] {
     }
     for (const [id, b] of was?.heap ?? []) if (b.state === "live" && !heap.has(id)) say(`"${id}" disappeared without being freed`);
     for (const l of links) if (l.kind === "owns" && l.range) say(`"${l.from}" owns only part of "${l.to}". An owner has all of it`);
+    for (const b of scene.heap) if (b.cells.length > 1) for (const l of links) if (l.kind === "owns" && b.cells.some(c => c.id === l.to)) say(`"${l.from}" owns only one cell of "${b.id}". An owner has all of it`);
     for (const s of slots) {
       const inside = [s, ...(s.fields ?? [])], dead = s.state !== "live";
       if (dead && inside.some(c => c.pointsTo)) say(`"${s.id}" is ${s.state}, but still points somewhere`);

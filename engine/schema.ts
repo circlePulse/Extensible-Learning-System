@@ -59,6 +59,8 @@ function kit(kinds: DiagramKind[]) {
     kind: z.literal(k.kind),
     ...(k.chart ? { chart: k.chart } : {}), // what every step has in common
     proof: file.optional(), // a test that confirms what the diagram claims
+    program: file.optional(), // for a diagram without code beside it: a program that really goes through these steps. Only the check uses it
+    leavesOut: z.array(z.string()).min(1).optional(), // variables, fields and functions of the program that the picture leaves out on purpose
     steps: z.array(z.strictObject({
       line: z.number().int().positive().optional(),
       title: z.string().optional(),
@@ -72,7 +74,7 @@ function kit(kinds: DiagramKind[]) {
 }
 export type Kit = ReturnType<typeof kit>;
 
-export type Diagram = { kind: string; chart?: any; proof?: { path: string; content: string }; steps: { line?: number; title?: string; note: string; output?: string; scene: any }[] };
+export type Diagram = { kind: string; chart?: any; proof?: { path: string; content: string }; program?: { path: string; content: string }; leavesOut?: string[]; steps: { line?: number; title?: string; note: string; output?: string; scene: any }[] };
 export type Unit = { id: string; type: string; title: string; concepts: string[]; [field: string]: any };
 export type Module = { id: string; part?: string; title: string; goal: string; units: Unit[] };
 export type Course = {

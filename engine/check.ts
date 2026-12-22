@@ -24,7 +24,7 @@ export async function checkCourse(loaded: LoadedCourse, workFolder: string, o: {
         shared.add(join);
         try { await join(runner); } finally { shared.delete(join); await Promise.all(helpers); }
       };
-      const context: CheckContext = { runner, many, expect: (ok, what, detail) => { results.push(ok ? { ok, what } : { ok, what, detail }); } };
+      const context: CheckContext = { runner, many, expect: (ok, what, detail) => { results.push(ok ? { ok, what } : { ok, what, detail }); }, note: what => { results.push({ ok: true, what, note: true }); } };
       try {
         const unit = allUnits(course).find(u => u.id === id);
         if (unit) await unitType(unit.type).check(unit, context);

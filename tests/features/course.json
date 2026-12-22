@@ -298,6 +298,10 @@
        "type": "diagram",
        "diagram": {
         "kind": "memory",
+        "program": {
+         "path": "src/main.rs",
+         "content": "fn main() {\n    let word = String::from(\"hi\");\n    let other = word;\n    println!(\"{other}\");\n}\n"
+        },
         "steps": [
          {
           "title": "`word` owns it",
@@ -398,6 +402,10 @@
          "stack": [
           {
            "frame": "main",
+           "slots": []
+          },
+          {
+           "frame": "half",
            "slots": [
             {
              "id": "n",

@@ -6,6 +6,7 @@ import { run as start, type Finished } from "../../engine/process.ts";
 import type { CodeFile, Diagnostic, Job, Problem, Runner, RunReport, Setup, TestCase, TestReport, Tool } from "../../engine/types.ts";
 import { loanEvidence } from "./loan-probe.ts";
 import { loanRules } from "./loan-rules.ts";
+import { memoryEvidence } from "./memory-evidence.ts";
 import { memoryRules } from "./memory-rules.ts";
 import { readTestOutput } from "./test-output.ts";
 
@@ -271,6 +272,9 @@ const runner: Runner = {
   testProblems,
   sceneRules: { memory: memoryRules },
   diagramRules: { loans: loanRules },
-  evidence: { loans: loanEvidence },
+  evidence: {
+    loans: { ask: async (d, code, tools) => ({ doubts: await loanEvidence(d, code, tools.compile) }) },
+    memory: { ask: memoryEvidence, optional: true, runs: true },
+  },
 };
 export default runner;

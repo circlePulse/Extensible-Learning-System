@@ -10,7 +10,7 @@ export const dataFolder = process.env.ELS_DATA ?? join(homedir(), "els-data");
 // from the least to the most settled
 export const statuses = ["started", "review", "done"] as const;
 export type Status = typeof statuses[number];
-export type CheckResult = { what: string; ok: boolean; detail?: string };
+export type CheckResult = { what: string; ok: boolean; detail?: string; note?: boolean }; // note = something for the author, and not a check
 export type SavedCheck = { unit: string; hash: string; version: string; ok: boolean; results: CheckResult[]; at: string };
 // everything the learner did in one course, as it is stored. What the course check found is not part of it: that belongs to this computer.
 export type Rows = {

@@ -29,7 +29,11 @@ export function bindRunner(course: Pick<Course, "runner">, sharedFolder: string,
     diagramProblems: (d, code) => [...runner.sceneRules?.[d.kind]?.(d.steps.map(s => s.scene)) ?? [], ...runner.diagramRules?.[d.kind]?.(d, code) ?? []],
     evidence: async (d, program) => {
       const ask = runner.evidence?.[d.kind];
-      return !ask ? undefined : !program ? ["this kind of diagram has to come with the program it describes"] : ask(d, program.content, content => bound.run({ files: [{ ...program, content }], buildOnly: true }));
+      if (!ask) return undefined;
+      if (!program) return ask.optional ? { doubts: [], unsure: ["the picture, because it comes without a program"] } : { doubts: ["this kind of diagram has to come with the program it describes"] };
+      const { path, content, fate } = program, files = (code: string) => [{ path, content: code }];
+      if (ask.runs && fate === "cannot-run") return { doubts: [], unsure: ["the picture, because its program is not run"] };
+      return ask.ask(d, content, { compile: code => bound.run({ files: files(code), buildOnly: true }), run: code => bound.run({ files: files(code), seconds: fate === "never-ends" ? 3 : undefined }) });
     },
     testProblems: tests => runner.testProblems?.(tests) ?? [],
   };
