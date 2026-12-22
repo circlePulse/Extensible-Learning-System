@@ -12,14 +12,14 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls sideways, so the keyboard has to reach it) -->
 <div class="listing" tabindex="0" role="region" aria-label={label}>
   <ol>
+    {#if line}<div class="bar" style:translate="0 {(line - 1) * 28}px"></div>{/if}
     {#each rows as row, i}<li class={{ on: line === i + 1 }} aria-current={line === i + 1 ? "step" : undefined}><i>{i + 1}</i><span>{#each row as p}<span class={p.style}>{p.text}</span>{/each}</span></li>{/each}
   </ol>
 </div>
 
 <style>
-  .listing { background: var(--code); color: var(--cink); font: 15px/1.4 var(--fm); overflow-x: auto; padding: 12px 0; border-radius: 7px; box-shadow: inset 0 3px 6px #000a, 0 1px #fff }
-  ol { width: max-content; min-width: 100% }
-  li { display: flex; min-height: 28px; align-items: center; padding-right: 16px; white-space: pre; transition: background .2s }
-  li > i { flex: none; width: 40px; padding-right: 13px; text-align: right; font-style: normal; font-size: 13px; color: var(--com) }
-  .on { background: var(--hl) }
+  .listing { background: var(--code); color: var(--cink); font: 400 14px/1.4 var(--fm); font-stretch: 80%; overflow-x: auto; padding: 12px 0; border-radius: 8px; box-shadow: inset 0 3px 7px #000a, 0 1px var(--shine) }
+  ol { position: relative; width: max-content; min-width: 100% } .bar { position: absolute; inset: 0 0 auto; height: 28px; background: linear-gradient(90deg, #ff5f1f 0 4px, var(--hl) 4px); transition: translate .32s var(--out) }
+  li { position: relative; display: flex; min-height: 28px; align-items: center; padding-right: 16px; white-space: pre }
+  li > i { flex: none; width: 46px; padding-right: 15px; text-align: right; font-style: normal; font-size: 12.5px; color: var(--com) } .on > i { color: #fff }
 </style>

@@ -1,23 +1,25 @@
 <script lang="ts">
-  import type { Component } from "svelte";
+  import { tick, type Component } from "svelte";
   import { api, type CourseSummary, type ScreenProps, type UnitPage } from "../api.ts";
+  import { homeOf, partOf, unitsOf } from "../course.ts";
+  import Glyph from "../parts/Glyph.svelte";
   import Notice from "../parts/Notice.svelte";
-  import Status from "../parts/Status.svelte";
+  import Patch from "../parts/Patch.svelte";
 
   // each unit type brings its own screen
   const screens = import.meta.glob<{ default: Component<ScreenProps> }>("../../../units/*/Screen.svelte", { eager: true });
-  let { course, id, refresh }: { course: CourseSummary; id: string; refresh: () => Promise<void> } = $props();
+  let { course, id, refresh, onready }: { course: CourseSummary; id: string; refresh: () => Promise<void>; onready?: () => void } = $props();
 
   let unit = $state.raw<UnitPage>();
   let fault = $state(""), missing = $state("");
-  const units = $derived(course.modules.flatMap(m => m.units));
-  const home = $derived(course.modules.find(m => m.units.some(u => u.id === id)));
-  const at = $derived(units.findIndex(u => u.id === id));
+  const units = $derived(unitsOf(course)), home = $derived(homeOf(course, id)), part = $derived(home && partOf(course, home));
+  const at = $derived(units.findIndex(u => u.id === id)), before = $derived(units[at - 1]), after = $derived(units[at + 1]);
   const base = $derived(`courses/${course.id}/units/${id}`);
   const Screen = $derived(unit && screens[`../../../units/${unit.type}/Screen.svelte`].default);
+  const over = $derived(unit?.status === "done" || unit?.status === "review");
 
   async function reload() { try { unit = await api<UnitPage>(base); } catch (e) { missing = (e as Error).message; } }
-  $effect(() => { void id; reload(); });
+  $effect(() => { void id; reload().then(tick).then(() => onready?.()); });
 
   const act: ScreenProps["act"] = async (action, input = {}) => {
     fault = "";
@@ -32,53 +34,49 @@
   };
 </script>
 
-<Notice {course} />
-<div class="split">
-  <nav class="rail" aria-label="Units in this module">
-    <h2>{home?.title}</h2>
-    <ol>
-      {#each home?.units ?? [] as u}
-        <li><a href="#/{course.id}/unit/{u.id}" aria-current={u.id === id ? "page" : undefined}><Status unit={u} short /><span>{u.title}<small>{u.label}</small></span></a></li>
-      {/each}
-    </ol>
-  </nav>
-  <div>
-    <article class="panel" data-unit={id} data-type={unit?.type} data-status={unit?.status ?? "new"}>
-      {#if missing}<h1>This unit could not be opened</h1><p class="gap">{missing}</p>
-      {:else if unit}
-        <p class="kind">{unit.label}</p>
+<div class="sheet">
+  <Notice {course} urgent />
+  <article class="panel" data-unit={id} data-type={unit?.type} data-status={unit?.status ?? "new"}>
+    {#if missing}<h1>This unit could not be opened</h1><p class="gap">{missing}</p>
+    {:else if unit}
+      <header>
+        <p class="path">
+          {#if home}<a href="#/{course.id}/module/{home.id}">{home.title}</a><svg viewBox="0 0 8 12" aria-hidden="true"><path d="m2 2 4 4-4 4" /></svg>{/if}
+          <span><Glyph type={unit.type} size={16} />{unit.label}</span>
+        </p>
         <h1>{unit.title}</h1>
-        {#if unit.check.state !== "passed"}
-          <div class="gap md">
-            {#if unit.check.state === "failed"}
-              <p>This unit is held back because it failed the course check. The mistake is in the course, not in anything you did.</p>
-              <ul>{#each unit.check.results?.filter(r => !r.ok) ?? [] as r}<li>{r.what}. {r.detail}</li>{/each}</ul>
-            {:else}<p>This unit changed since it was last checked, so it is closed until the course check has confirmed it.</p>{/if}
-            <p><a class="button main" href="#/{course.id}/checks">Open Setup and checks</a></p>
-          </div>
-        {:else if Screen}
-          <div class="body"><Screen {unit} language={course.language} {act} {saveDraft} {reload} /></div>
-        {/if}
-        {#if fault}<div class="lcd fault" role="alert">{fault}<br>This is a problem with the app, not with your answer.</div>{/if}
+      </header>
+      {#if unit.check.state !== "passed"}
+        <div class="gap md">
+          {#if unit.check.state === "failed"}
+            <p>This unit is held back because it failed the course check. The mistake is in the course, not in anything you did.</p>
+            <ul>{#each unit.check.results?.filter(r => !r.ok) ?? [] as r}<li>{r.what}. {r.detail}</li>{/each}</ul>
+          {:else}<p>This unit changed since it was last checked, so it is closed until the course check has confirmed it.</p>{/if}
+          <p><a class="button main" href="#/{course.id}/checks">Open Setup and checks</a></p>
+        </div>
+      {:else if Screen}
+        <div class="body"><Screen {unit} language={course.language} {act} {saveDraft} {reload} /></div>
       {/if}
-    </article>
-    <div class="turn">
-      {#if at > 0}<a class="button" href="#/{course.id}/unit/{units[at - 1].id}">Previous</a>{:else}<span></span>{/if}
-      <span role="status">{unit?.status === "done" ? "Finished" : unit?.status === "review" ? "Set aside for review" : ""}</span>
-      {#if at < units.length - 1}<a class={["button", { main: unit?.status === "done" || unit?.status === "review" }]} href="#/{course.id}/unit/{units[at + 1].id}">Next: {units[at + 1].title}</a>
-      {:else}<a class="button" href="#/{course.id}">All units</a>{/if}
-    </div>
-  </div>
+      {#if fault}<div class="lcd fault" role="alert">{fault}<br>This is a problem with the app, not with your answer.</div>{/if}
+    {/if}
+  </article>
 </div>
+<nav class={["turn", { over }]} aria-label="Previous and next unit">
+  {#if before}<a class="back" href="#/{course.id}/unit/{before.id}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M12 7H3M6.500 3 2.500 7l4 4" /></svg><span><small>Previous</small>{before.title}</span></a>{:else}<span></span>{/if}
+  <p role="status">{#if over}<i></i>{unit?.status === "done" ? "Finished" : "Set aside for review"}{/if}</p>
+  {#if after}<Patch done={over} cord={part?.cord ?? "var(--own)"} />{/if}
+  {#if after}<a class={["button", { main: over }]} href="#/{course.id}/unit/{after.id}"><span class="long">Next: {after.title}</span></a>
+  {:else}<a class={["button", { main: over }]} href="#/{course.id}">Course map</a>{/if}
+</nav>
 
 <style>
-  .split { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 28px; align-items: start }
-  .rail { position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow: auto } .rail h2 { font-size: 19px; margin-bottom: 10px }
-  .rail a { display: flex; gap: 11px; align-items: baseline; padding: 7px 10px; border-radius: 6px; color: inherit; text-decoration: none; font-size: 16px; line-height: 1.3 }
-  .rail a:hover { background: #d3d7cf } .rail [aria-current] { background: var(--pn); font-weight: 600; box-shadow: 0 2px 0 #8d938c }
-  .rail small { display: block; font-size: 14px; font-weight: 400; color: var(--mut) }
-  .body { margin-top: 18px } .fault { margin-top: 20px }
-  .turn { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; margin-top: 26px; font-weight: 600 }
-  .turn .button { white-space: normal; min-height: 44px; padding-block: 8px }
-  @media (max-width: 1080px) { .split { grid-template-columns: minmax(0, 1fr) } .rail { display: none } }
+  .sheet { min-height: calc(100vh - var(--top) - 72px); background: var(--pn); padding: 30px clamp(18px, 3vw, 48px) 48px; view-transition-name: work }
+  article.panel { background: none; box-shadow: none; padding: 0; border-radius: 0; max-width: 1480px; margin-inline: auto }
+  .path { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 15px; color: var(--mut) } .path a { color: inherit; text-underline-offset: 3px } .path svg { width: 7px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round } .path span { display: inline-flex; align-items: center; gap: 7px }
+  .body { margin-top: 20px } .fault { margin-top: 20px }
+  .turn { position: sticky; z-index: 5; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 18px; min-height: 72px; padding: 8px clamp(14px, 3vw, 48px); background: linear-gradient(var(--key), var(--pn2)); box-shadow: 0 -1px var(--line), 0 -8px 22px #0b10131a; view-transition-name: turn }
+  .back { display: flex; justify-self: start; align-items: center; gap: 12px; max-width: 100%; min-height: 44px; padding: 0 12px 0 4px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.3; font-weight: 540 } .back:hover { background: light-dark(#0b10130f, #ffffff12) } .back svg { flex: none; width: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round } .back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } small { display: block; font-size: 13px; font-weight: 400; color: var(--mut) }
+  .turn p { display: flex; align-items: center; gap: 9px; font-weight: 620 } .turn p i { width: 12px; height: 12px; border-radius: 50%; background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 10px #27b566aa; animation: lamp .5s both } @keyframes lamp { 0%, 40% { background: #4a5458; box-shadow: none } 20%, 60% { background: #27b566 } }
+  .turn .button { max-width: 380px } .long { overflow: hidden; text-overflow: ellipsis }
+  @media (max-width: 760px) { .turn { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px } .turn :global(svg[width]) { display: none } .back span { display: none } .back { padding-right: 4px; min-width: 44px; justify-content: center } .turn .button { max-width: 58vw } }
 </style>
