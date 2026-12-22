@@ -73,5 +73,8 @@
   output { font: 500 13px/1 var(--fm); font-stretch: 85%; color: var(--mut); white-space: nowrap }
   .title { font: 640 16px/1.4 var(--f); font-stretch: 108%; margin-bottom: 3px }
   .out span { display: block; color: var(--com); font-size: 13px }
-  @container (max-width: 760px) { .stepper { grid-template-columns: minmax(0, 1fr); grid-template-rows: none } .stepper > * { grid-column: 1; grid-row: auto } }
+  /* in one column the buttons stay in view, so a step can be watched while it happens */
+  @container (max-width: 760px) {
+    .stepper { display: flex; flex-direction: column; align-items: stretch } .controls { order: 1; position: sticky; z-index: 3; bottom: 80px; padding: 10px 12px; border-radius: 10px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 8px 22px #0b101330 } .out { order: 2 }
+  }
 </style>
