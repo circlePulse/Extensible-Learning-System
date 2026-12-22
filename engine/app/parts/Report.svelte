@@ -1,0 +1,40 @@
+<script lang="ts">
+  import type { Diagnostic, Problem, RunReport } from "../../types.ts";
+  import Markdown from "./Markdown.svelte";
+  let { report, notes = [], problem }: { report?: Pick<RunReport, "state" | "diagnostics" | "stdout" | "stderr" | "seconds">; notes?: { code: string; note: string }[]; problem?: Problem } = $props();
+  const errors = $derived(report?.diagnostics.filter(d => d.level === "error") ?? []);
+  const warnings = $derived(report?.diagnostics.filter(d => d.level === "warning") ?? []);
+  const place = (d: Diagnostic) => { const s = d.spans.find(s => s.primary); return s ? `${s.path}, line ${s.line}` : ""; };
+  const said = $derived(report && {
+    "crashed": "It compiled, then crashed.", "timed-out": "It was still running when the time ran out, so it was stopped. Look for a loop that never ends.",
+    "too-much-output": "It printed without stopping, so it was stopped. Look for a loop that never ends.", "stopped": "It was stopped.", "ok": "", "build-failed": "", "problem": "",
+  }[report.state]);
+</script>
+
+{#if problem}
+  <div class="lcd fault" role="alert"><h3>{problem.title}</h3><p>This is a problem with the app or its setup. Your code was not judged.</p><div class="gap"><Markdown text={problem.detail} /></div></div>
+{/if}
+{#snippet entry(d: Diagnostic)}
+  {const note = $derived(notes.find(n => n.code === d.code))}
+  <li class={d.level}>
+    <p><b>{d.level === "error" ? "Compiler error" : "Compiler warning"}{d.code ? ` ${d.code}` : ""}</b> {#if place(d)}<span class="place">{place(d)}</span>{/if}</p>
+    <p class="message">{d.message}</p>
+    {#if note}<div class="lcd note"><Markdown text={note.note} /></div>{/if}
+    <details><summary>Full compiler message</summary><pre class="screen">{d.rendered.trimEnd()}</pre></details>
+  </li>
+{/snippet}
+{#if errors.length}<ul class="diagnostics">{#each errors as d}{@render entry(d)}{/each}</ul>{/if}
+{#if said}<p class="said">{said}</p>{/if}
+{#if report && report.state !== "build-failed" && report.state !== "problem" && (report.stdout || report.stderr || report.state === "ok")}
+  <pre class="screen output"><span>Program output</span>{report.stdout}{#if report.stderr}<em>{report.stderr}</em>{/if}</pre>
+{/if}
+{#if warnings.length}<details class="warnings"><summary>{warnings.length} compiler {warnings.length === 1 ? "warning" : "warnings"}</summary><ul class="diagnostics">{#each warnings as d}{@render entry(d)}{/each}</ul></details>{/if}
+
+<style>
+  .diagnostics { display: grid; gap: 18px }
+  li { border-left: 4px solid var(--err); padding-left: 14px } li.warning { border-color: #b08a1f }
+  .place { color: var(--mut); font-size: 15px; margin-left: 8px } .message { font-family: var(--fm); font-size: 15px; overflow-wrap: anywhere }
+  .note { margin-top: 10px } details { margin-top: 10px } details pre { margin-top: 8px }
+  .output > span { display: block; color: var(--com); font-size: 13px } .output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 340px } .output em { font-style: normal; color: var(--errc) }
+  .said { font-weight: 600; margin: 10px 0 } .fault h3 { font: 500 17px/1.3 var(--fm); margin-bottom: 4px } .warnings { margin-top: 14px } .warnings ul { margin-top: 12px }
+</style>

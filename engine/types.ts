@@ -1,0 +1,111 @@
+import type { z } from "zod";
+import type { Kit } from "./schema.ts";
+
+export type SourceFile = { path: string; content: string; editable: boolean };
+export type CodeFile = { path: string; content: string };
+
+// ---- what a runner reports back. "problem" always means the app or the setup is at fault, never the learner.
+export type Span = { path: string; line: number; column: number; endLine: number; endColumn: number; label?: string; primary: boolean };
+export type Diagnostic = { level: "error" | "warning"; code?: string; message: string; rendered: string; spans: Span[] };
+export type Problem = { title: string; detail: string };
+
+export type RunReport = {
+  state: "ok" | "build-failed" | "crashed" | "timed-out" | "too-much-output" | "stopped" | "problem";
+  diagnostics: Diagnostic[];
+  stdout: string;
+  stderr: string;
+  exitCode?: number;
+  seconds?: number;
+  problem?: Problem;
+};
+
+export type TestCase = {
+  file: string;
+  name: string;
+  state: "passed" | "failed" | "crashed" | "timed-out";
+  called?: string; // what the test did, in the learner's language
+  expected?: string;
+  got?: string;
+  message?: string; // when the failure is not a simple comparison
+  at?: { path: string; line: number };
+  output?: string; // what the learner's code printed during the test
+};
+
+export type TestReport = {
+  state: "passed" | "failed" | "build-failed" | "tests-do-not-fit" | "problem";
+  diagnostics: Diagnostic[];
+  tests: TestCase[];
+  problem?: Problem;
+};
+
+export type Tool = { name: string; ok: boolean; found?: string; needed: string; fix?: string };
+export type Setup = { ok: boolean; version: string; tools: Tool[] };
+
+export type Job = {
+  name?: string; // package name; defaults to "exercise"
+  files: CodeFile[];
+  slot?: string; // jobs in different slots can run side by side
+  args?: string[];
+  stdin?: string;
+  seconds?: number;
+  signal?: AbortSignal;
+  onOutput?: (text: string) => void;
+};
+
+export interface Runner {
+  id: string;
+  options: z.ZodType;
+  setup(options: unknown, workFolder: string): Promise<Setup>;
+  run(job: Job, options: unknown, workFolder: string): Promise<RunReport>;
+  test(job: Job & { tests: CodeFile[] }, options: unknown, workFolder: string): Promise<TestReport>;
+  // files a learner needs to open a project on its own, outside the app
+  projectFiles?(name: string, options: unknown): CodeFile[];
+  // rules of the language that a diagram has to obey; returns what is wrong
+  sceneRules?: Record<string, (scenes: any[]) => string[]>;
+}
+
+// ---- diagrams and units plug in here
+export interface DiagramKind {
+  kind: string;
+  scene: z.ZodType;
+}
+
+export type Attempt = { action: string; data: any; at: string };
+
+export type BoundRunner = {
+  setup(): Promise<Setup>;
+  run(job: Job): Promise<RunReport>;
+  test(job: Job & { tests: CodeFile[] }): Promise<TestReport>;
+  projectFiles(name: string): CodeFile[];
+  sceneProblems(kind: string, scenes: unknown[]): string[];
+};
+
+export type ActionContext<U> = {
+  unit: U;
+  attempts: Attempt[];
+  runner: BoundRunner;
+  projectFolder: string; // a real folder the learner owns; only created when a unit writes to it
+  errorNotes: Record<string, string>;
+};
+
+export type Action<U> = {
+  input: z.ZodType;
+  // "record" is saved as an attempt. Leave it out when nothing about the learner was judged.
+  run(context: ActionContext<U>, input: any): Promise<{ result: unknown; record?: unknown }>;
+};
+
+export type CheckContext = {
+  runner: BoundRunner;
+  expect(ok: boolean, what: string, detail?: string): void;
+};
+
+export interface UnitType<U = any> {
+  type: string;
+  label: string;
+  shape(kit: Kit): z.ZodType;
+  view(unit: U, context: ActionContext<U>): Promise<unknown> | unknown; // what the browser may see: no answers
+  actions: Record<string, Action<U>>;
+  finished(unit: U, attempts: Attempt[]): boolean;
+  check(unit: U, context: CheckContext): Promise<void>;
+  answers(unit: U, context: { runner: BoundRunner }): Promise<string>; // this unit's part of the answer sheet, as Markdown
+}

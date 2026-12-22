@@ -1,0 +1,89 @@
+# Extensible Learning System
+
+A course player that runs on your own computer. It reads one JSON file and builds a whole interactive course from it: lessons, animated memory diagrams, exercises that run real code, quizzes and projects. Your progress is saved on your computer.
+
+This repository holds the player and no course. The first course is [Rust](https://github.com/circlePulse/ELS-Rust-courss).
+
+## Set it up on a Mac
+
+You need three things:
+
+1. **Apple's command line tools.** Run `xcode-select --install`. If it says they are already installed, you are done.
+2. **Node 22.18 or newer.** Run `node --version` to see what you have. Get it from [nodejs.org](https://nodejs.org), or run `brew install node`.
+3. **Rust 1.85 or newer**, for the Rust course. If `rustc --version` answers, run `rustup update stable`. If not, install Rust and then open a new Terminal window:
+
+   ```sh
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   ```
+
+Then download the player and the course next to each other, and start:
+
+```sh
+git clone https://github.com/circlePulse/Extensible-Learning-System.git
+git clone https://github.com/circlePulse/ELS-Rust-courss.git
+cd Extensible-Learning-System
+npm install
+npm start
+```
+
+Your browser opens <http://localhost:4747>. Press Ctrl+C in Terminal to stop the app, and run `npm start` to start it again. The page **Setup and checks** tells you if something is missing.
+
+To update, run `git pull` in both folders, then `npm install` and `npm start`.
+
+## Where things are kept
+
+Progress, drafts and projects are in `els-data` in your home folder. Updating or deleting the player does not touch them. To start over, stop the app and move that folder away. Set `ELS_DATA` to use another folder and `PORT` to use another port.
+
+The app only answers pages on your own computer. The code you write in it runs as you, with the same rights as any program you start in Terminal, so do not paste in code you do not trust.
+
+## How it decides what is right
+
+A wrong verdict is worse than none, so nothing is graded by comparing your code with a model answer. Your code is compiled and tested, and only the result counts.
+
+Each course is also checked against itself:
+
+- The starting code of every exercise has to fail.
+- Every listed correct answer has to pass, without compiler warnings.
+- Every listed wrong answer has to be rejected, by the test that was written to catch it.
+- The code in lessons has to do what the text says, and predictions have to match the real compiler.
+- Every step of a memory diagram has to follow the rules of the language.
+
+A unit that has not passed, or that was changed since, is held back. If something goes wrong with the app or your setup, it says so and does not count it as a wrong answer. If you still think your answer is right, **I think my answer is right** saves it under **Set aside** and lets you move on.
+
+These checks catch mistakes that an author thought of. They cannot prove that no unusual correct answer is ever rejected.
+
+## Write a course
+
+A course is a folder with a `course.json`. Long pieces of code can live in files beside it, as `"from": "code/start.rs"`. The player finds courses in the folders next to its own and in `courses/`, or you can name one: `npm start -- path/to/course`.
+
+| Unit | What the learner does |
+| --- | --- |
+| `lesson` | Reads, with code to run, diagrams and short questions in between |
+| `trace` | Steps through a program and watches memory change |
+| `predict` | Says what a program will do, then sees it happen |
+| `exercise` | Writes code, fixes it, or breaks it on purpose |
+| `quiz` | Answers questions, by choosing or by connecting |
+| `project` | Builds a program in milestones, in a real folder |
+
+| Command | What it does |
+| --- | --- |
+| `npm run check -- path/to/course` | Runs every check and records the result in `checked.json`. Add unit ids to check only those. |
+| `npm run answers -- path/to/course` | Writes `ANSWERS.md`, with what the app really says to each right and wrong answer |
+| `npm run play -- path/to/course` | Plays every unit in a real browser. Run `npm run build` first. Needs Chrome; set `CHROME` if it is not found. |
+| `npm run schema` | Writes `course.schema.json`, so an editor can complete and check `course.json` while you type |
+
+## Extend the player
+
+New kinds are folders, and they are picked up without changing the engine.
+
+- **A unit type** is `units/<name>/`: `unit.ts` describes its JSON, grades it and checks it, and `Screen.svelte` shows it.
+- **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it.
+- **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it.
+
+The interfaces are in `engine/types.ts`. Run `npm test` and `npm run types` after a change, and `npm run dev` to see changes at once.
+
+## Not built yet
+
+- Timeline and flow diagrams. Only memory diagrams exist so far.
+- Rust exercises that use outside libraries.
+- Compiler messages while you type. They appear when you run or check.
