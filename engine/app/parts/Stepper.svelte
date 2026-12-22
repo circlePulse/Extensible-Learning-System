@@ -63,7 +63,7 @@
   .controls { order: 1; position: sticky; z-index: 3; bottom: 80px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0b101326 }
   .controls:empty { display: none } .play { min-width: 104px } .play svg { width: 12px; fill: currentColor }
   .say { display: grid } .say > div { grid-area: 1 / 1; visibility: hidden } .say > .on { visibility: visible; animation: tune .32s steps(5) } @keyframes tune { from { opacity: 0 } }
-  .out { order: 2; min-height: 76px } .alone { max-width: 760px }
+  .out { order: 2; min-height: 76px } .alone .say { order: -1 }
   @container (min-width: 861px) {
     .stepper:not(.alone) {
       display: grid; grid-template: auto 64px 1fr / minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 32px; align-items: start;

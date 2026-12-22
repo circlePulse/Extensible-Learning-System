@@ -132,9 +132,9 @@
   // the same picture in words, for screen readers
   const words = $derived([
     ...[...now.slots.values()].map(v => `${v.name}: ${[v.value, ...(v.fields ?? []).map(f => `${f.name ?? "field"} ${f.state ?? f.value ?? ""}`.trim()), tag(v)].filter(Boolean).join(", ")}`),
-    ...[...now.blocks.values()].map(b => `${b.id} on the heap: ${b.state === "freed" ? "freed" : b.value ?? b.cells.map(c => c.value).join(", ")}`),
-    ...now.links.map(l => `${l.from} ${l.kind === "owns" ? "owns" : "points to"} ${l.range ? `cells ${l.range[0] + 1} to ${l.range[1]} of ` : ""}${l.to}`),
-  ].join(". "));
+    ...[...now.blocks.values()].map(b => `${b.id} ${plan.fixed.has(b.id) ? "in the program data" : "on the heap"}: ${b.state === "freed" ? "freed" : b.value ?? b.cells.map(c => c.value).join(", ")}`),
+    ...now.links.map(l => `${called(l.from)} ${l.kind === "owns" ? "owns" : "points to"} ${l.range ? `cells ${l.range[0] + 1} to ${l.range[1]} of ` : ""}${called(l.to)}`),
+  ].join(". ") || "Nothing is in memory yet.");
   const cable = { owns: ["var(--own)", 8], shared: ["#4b8df5", 5], exclusive: ["#4b8df5", 8.5], weak: ["#ffab85", 4], raw: ["#a7b1b4", 4] } as const;
 </script>
 
