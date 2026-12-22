@@ -42,9 +42,19 @@ for (const folder of findCourses(given ? [given] : [])) {
       try {
         await page.goto(`http://localhost:${port}/#/${loaded.course.id}/unit/${u.id}`);
         await page.locator(`article[data-type="${u.type}"]`).waitFor();
+        const shown = async () => { await page.waitForTimeout(400); return page.locator("article .body").innerText(); }, fresh = await shown();
         await ((await import(pathToFileURL(join(root, "units", u.type, "play.ts")).href)).default as Player)(page, u, t);
         t.expect(await t.status() === "done", "finished at the end");
         t.expect(openStorage(data).progress(loaded.course.id)[u.id] === "done", "the progress is saved");
+        await page.reload();
+        const finished = await shown(), button = page.locator("[data-reset=unit] button");
+        await button.click();
+        await page.locator("dialog[open]").getByRole("button", { name: "Reset unit" }).click();
+        await page.locator("[data-reset=unit] .undo:enabled").waitFor();
+        t.expect(await shown() === fresh && await t.status() === "new", "a reset shows the unit as it was at first", `${fresh}\n---\n${await shown()}`);
+        await button.click();
+        await page.locator("[data-reset=unit] button:not(.undo):enabled").waitFor();
+        t.expect(await shown() === finished && await t.status() === "done", "undo brings the finished unit back", `${finished}\n---\n${await shown()}`);
       } catch (e) {
         check(false, "plays to the end", (e as Error).message);
         if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${u.id}.png`), fullPage: true });

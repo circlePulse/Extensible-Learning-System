@@ -77,14 +77,38 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
   })));
 
   app.get("/api/courses/:course", c => {
-    const loaded = course(c), { course: k } = loaded, state = standing(loaded), progress = storage.progress(k.id);
+    const loaded = course(c), { course: k } = loaded, state = standing(loaded), progress = storage.progress(k.id), used = storage.used(k.id), folders = storage.folders(k.id), resets = Map.groupBy(storage.resets(k.id), r => r.at);
     return c.json({
-      id: k.id, title: k.title, summary: k.summary, language: k.runner.id, parts: k.parts, last: storage.setting(`last:${k.id}`),
+      id: k.id, title: k.title, summary: k.summary, language: k.runner.id, parts: k.parts, last: storage.setting(`last:${k.id}`) ?? undefined,
+      resets: [...resets].map(([at, rs]) => ({ at, units: rs.map(r => r.unit) })),
       modules: k.modules.map(m => ({
         id: m.id, title: m.title, goal: m.goal, part: k.parts.find(p => p.id === m.part)?.title,
-        units: m.units.map(u => ({ id: u.id, type: u.type, label: unitType(u.type).label, title: u.title, status: progress[u.id], check: state(u.id).state })),
+        units: m.units.map(u => ({ id: u.id, type: u.type, label: unitType(u.type).label, title: u.title, status: progress[u.id], used: used.includes(u.id), folder: folders.includes(u.id), check: state(u.id).state })),
       })),
     });
+  });
+
+  // A result that arrives after a reset would belong to work that is gone, so a unit that is still busy cannot be reset.
+  const running = new Map<string, number>();
+  const idle = ({ course: k }: LoadedCourse, units?: string[]) => {
+    const busy = allUnits(k).find(u => (!units || units.includes(u.id)) && running.get(`${k.id}/${u.id}`));
+    if (busy) throw new Refused(409, `Your code is still running in “${busy.title}”. Try again when it is done.`);
+  };
+  // Both take the units to act on, or the whole course if none are named.
+  const some = z.array(z.string()).min(1).optional();
+  app.post("/api/courses/:course/reset", async c => {
+    const { units } = z.strictObject({ units: some }).parse(await c.req.json()), loaded = course(c), { id } = loaded.course;
+    idle(loaded, units);
+    const done = storage.reset(id, units);
+    if (units?.length !== 1 && done?.units.includes(storage.setting(`last:${id}`))) storage.setSetting(`last:${id}`, null); // start from the front again
+    return c.json(done ?? { units: [] });
+  });
+  app.post("/api/courses/:course/put-back", async c => {
+    const { at, units } = z.strictObject({ at: z.string(), units: some }).parse(await c.req.json()), loaded = course(c), { id } = loaded.course;
+    idle(loaded, units);
+    const back = storage.putBack(id, at, units);
+    if (!back.length) throw new Refused(404, "That work has been put back already.");
+    return c.json({ units: back });
   });
 
   app.get("/api/courses/:course/setup", async c => c.json(await bindRunner(course(c).course, workFolder).setup()));
@@ -129,12 +153,16 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
     if (!action) throw new Refused(404, `A ${u.type} unit has no action called "${name}".`);
     if (standing(loaded)(u.id).state !== "passed") throw new Refused(409, "This unit has not passed the course check.");
     const input = action.input.parse(await c.req.json());
-    const { result, record } = await action.run(contextFor(loaded, u), input);
-    if (record !== undefined) storage.record(k, u.id, name, record);
-    const before = storage.progress(k)[u.id];
-    const status: Status = before === "done" || type.finished(u, storage.attempts(k, u.id)) ? "done" : name === "dispute" || before === "review" ? "review" : "started";
-    if (record !== undefined && status !== before) storage.setProgress(k, u.id, status);
-    return c.json({ result, status: record !== undefined ? status : before });
+    const place = `${k}/${u.id}`;
+    running.set(place, (running.get(place) ?? 0) + 1);
+    try {
+      const { result, record } = await action.run(contextFor(loaded, u), input);
+      if (record !== undefined) storage.record(k, u.id, name, record);
+      const before = storage.progress(k)[u.id];
+      const status: Status = before === "done" || type.finished(u, storage.attempts(k, u.id)) ? "done" : name === "dispute" || before === "review" ? "review" : "started";
+      if (record !== undefined && status !== before) storage.setProgress(k, u.id, status);
+      return c.json({ result, status: record !== undefined ? status : before, used: storage.used(k).includes(u.id) });
+    } finally { running.set(place, running.get(place)! - 1); }
   });
 
   app.put("/api/courses/:course/units/:unit/draft", async c => {

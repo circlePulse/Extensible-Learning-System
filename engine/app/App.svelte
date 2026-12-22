@@ -87,7 +87,7 @@
       {#if route.page === "checks"}<Checks {course} refresh={() => load(route.id)} />
       {:else if route.page === "reviews"}<Reviews {course} />
       {:else if route.page === "unit"}{#key route.unit}<Unit {course} id={route.unit} refresh={() => load(route.id)} onready={() => arrived()} />{/key}
-      {:else}<Course {course} module={route.page === "module" ? route.unit : undefined} />{/if}
+      {:else}<Course {course} module={route.page === "module" ? route.unit : undefined} refresh={() => load(route.id)} />{/if}
     {/if}
   </main>
 </div>
@@ -111,6 +111,6 @@
   .split { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start } main:focus { outline: none }
   aside { position: sticky; top: var(--top); height: calc(100vh - var(--top)); display: grid; background: var(--rack); box-shadow: inset -1px 0 var(--rline); view-transition-name: rack }
   .drawer { width: min(320px, 88vw); height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--rack); box-shadow: 0 0 60px #000 } .drawer[open] { display: grid; animation: slide .24s var(--out) } .shut { border: 0; background: none; position: absolute; top: 12px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 7px; color: var(--rmut) } .shut:hover { background: #ffffff14; color: var(--rink) } .shut svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round } .drawer::backdrop { background: #0b1013a6 } @keyframes slide { from { translate: -100% 0 } }
-  @media (max-width: 860px) { .find span, .find kbd { display: none } .find { padding: 0 11px } nav a { font-size: 15px; padding-inline: 8px } }
+  @media (max-width: 860px) { .find kbd { display: none } .find span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .find { padding: 0 11px } nav a { font-size: 15px; padding-inline: 8px } }
   @media (max-width: 640px) { :global(:root) { --top: 100px } .bar { flex-wrap: wrap; align-content: center; gap: 0 4px } nav { order: 9; width: 100%; margin: 0 } nav [aria-current] { height: 40px; margin: 0 } }
 </style>
