@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import Cord from "../../engine/app/parts/Cord.svelte";
+  import Socket from "../../engine/app/parts/Socket.svelte";
   import { path, Ropes, type End, type Point } from "../../engine/app/ropes.svelte.ts";
   import { links, match, type Cable, type Link } from "./cables.ts";
   import type { Scene } from "./diagram.ts";
@@ -59,6 +60,7 @@
   });
 
   let stage: HTMLDivElement;
+  const taken = $derived(new Set(now.links.map(l => l.from))); // sockets with a cable in them
   const ropes = new Ropes<Cable>();
   let sent = $state.raw(new Map<string, number>()); // cables that were just plugged in send a pulse to their target
   // where something is at rest, even while it is still sliding into place
@@ -146,7 +148,7 @@
       <small>{b?.state === "freed" ? "freed" : shown.label ?? ""}{#each Object.entries(b?.counts ?? {}) as [n, c]}{#key c}<b class="count">{n} {c}</b>{/key}{/each}</small>
       <div class={["cells", { crowded: plan.crowded.has(id) }]} data-cells={id}>
         {#if shown.value !== undefined}{#each shown.value as ch, i}<i style:--i={i}><u>{ch === " " ? "␣" : ch}</u></i>{/each}
-        {:else}{#each shown.cells as c, i}<i class="named" data-cell={c.id} style:--i={i}>{#if c.name}<em>{c.name}</em>{/if}<u>{c.value ?? ""}</u>{#if plan.ported.has(c.id)}<s class="port" data-port={c.id}></s>{/if}</i>{/each}{/if}
+        {:else}{#each shown.cells as c, i}<i class="named" data-cell={c.id} style:--i={i}>{#if c.name}<em>{c.name}</em>{/if}<u>{c.value ?? ""}</u>{#if plan.ported.has(c.id)}<s class={["port", { taken: taken.has(c.id) }]} data-port={c.id}></s>{/if}</i>{/each}{/if}
       </div>
     </div>
   {/each}
@@ -165,9 +167,9 @@
             <div class={["plate", { long: plan.long.has(id) }]}>
               <div class={["top", { wired: plan.ported.has(id) && !plan.toSlot.has(id) }]}><b>{shown.name}</b>{#if shown.type}<span>{shown.type}</span>{/if}<em>{v ? tag(v) : ""}</em></div>
               {#if !plan.rooms.has(id) || shown.value !== undefined}<div class="value">
-                {#if plan.toSlot.has(id)}<s class="port" data-port={id}></s>{/if}
+                {#if plan.toSlot.has(id)}<s class={["port", { taken: taken.has(id) }]} data-port={id}></s>{/if}
                 {#key shown.value}<span class="reading">{shown.value ?? ""}</span>{/key}
-                {#if plan.ported.has(id) && !plan.toSlot.has(id)}<span class="ptr">ptr<s class="port" data-port={id}></s></span>{/if}
+                {#if plan.ported.has(id) && !plan.toSlot.has(id)}<span class="ptr">ptr<s class={["port", { taken: taken.has(id) }]} data-port={id}></s></span>{/if}
               </div>{/if}
               {#if plan.rooms.has(id)}
                 {const wired = $derived((shown.fields ?? []).some(f => plan.ported.has(f.id) && !plan.toSlot.has(f.id)))}
@@ -175,10 +177,10 @@
                   {#each shown.fields ?? [] as f (f.id)}
                     {const side = $derived(plan.toSlot.has(f.id))}
                     <div class={["field", f.state]} data-field={f.id}>
-                      {#if side}<s class="port" data-port={f.id}></s>{/if}
+                      {#if side}<s class={["port", { taken: taken.has(f.id) }]} data-port={f.id}></s>{/if}
                       {#if f.name}<em>{f.name}</em>{/if}
                       {#if f.state}<small>{f.state === "moved" ? "moved" : "not used"}</small>{:else}{#key f.value}<span class="reading">{f.value ?? ""}</span>{/key}{/if}
-                      {#if plan.ported.has(f.id) && !side}<s class="port" data-port={f.id}></s>{:else if wired}<s class="gap"></s>{/if}
+                      {#if plan.ported.has(f.id) && !side}<s class={["port", { taken: taken.has(f.id) }]} data-port={f.id}></s>{:else if wired}<s class="gap"></s>{/if}
                     </div>
                   {/each}
                 </div>
@@ -197,6 +199,7 @@
     {#each ropes.all as c (`${c.key}${c.leaving ? "-out" : ""}`)}
       {const [core, width] = $derived(cable[c.kind])}
       <g data-cord={c.leaving ? undefined : `${c.from}>${c.to}`} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
+        {#if !c.leaving}<Socket cx={c.a[0]} cy={c.a[1]} r={10.3} />{/if}
         <Cord d={path(c)} {core} {width} dash={c.kind === "weak" || c.kind === "raw" ? "1 9" : undefined} pulse={c.leaving ? 0 : sent.get(c.key)} />
         {#if c.kind === "exclusive"}<path class="stripe" d={path(c)} />{/if}
       </g>
@@ -258,7 +261,7 @@
   .field em { font-style: normal; color: var(--mut) } .field .reading, .field small { margin-left: auto; white-space: nowrap } .field small { font: 13px/1 var(--f); color: var(--mut) } .field .port, .gap { margin-left: 0 } .gap { flex: none; width: 21px } .field .port:first-child { margin-left: -2px }
   .field.unused { background: repeating-linear-gradient(-45deg, #0000 0 5px, light-dark(#0b101310, #ffffff0d) 5px 6.5px); box-shadow: inset 0 1px 3px light-dark(#0b101326, #0008) } .field.moved em { text-decoration: line-through; opacity: .62 }
   .block.none { opacity: 0 } .none u, .freed u { opacity: 0; scale: .3 }
-  .freed i { background: light-dark(#0b10131a, #0000004d); box-shadow: inset 0 1px 3px light-dark(#0b101340, #000a) } .freed em { opacity: 0 } .freed .port { opacity: .3 }
+  .freed i { background: light-dark(#0b10131a, #0000004d); box-shadow: inset 0 1px 3px light-dark(#0b101340, #000a) } .freed em { opacity: 0 } .freed .port { opacity: .3 } .taken { background: none }
 
   .stage > svg { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } g { transition: opacity .15s } .dim { opacity: .16 }
   .stripe, .grip, .key path { fill: none; stroke-linecap: round } .stripe { stroke: #fff; stroke-width: 2.2; opacity: .8 } .grip { stroke: #0b101399; stroke-width: 1.4 }
