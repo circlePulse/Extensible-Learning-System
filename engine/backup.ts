@@ -5,6 +5,7 @@ import { z } from "zod";
 import { digest, isInside, readProject, sameFiles, writeProject, type Project } from "./project-files.ts";
 import { id } from "./schema.ts";
 import { statuses, type Kept, type Reset, type Rows, type Storage } from "./storage.ts";
+import type { Attempt } from "./types.ts";
 
 type About = { id: string; title: string };
 // what a reset set aside in one unit, with its project if there was one
@@ -72,7 +73,15 @@ export type Clash = { unit: string; what: "code" | "project" | "reset"; kept: "h
 const order = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const byUnit = <T extends { unit: string }>(all: T[]) => [...all].sort((a, b) => order(a.unit, b.unit));
 
-export function merge(here: Progress, file: Progress): { progress: Progress; clashes: Clash[]; news: boolean } {
+// An answer that was removed from Set aside on one side is removed in both, also where it waits after a reset.
+const removedIn = (p: Progress) => [...p.attempts, ...p.resets.flatMap(r => r.saved.attempts.map(a => ({ ...a, unit: r.unit })))].filter(a => a.data?.removed).map(a => `${a.unit} ${a.action} ${a.at}`);
+function withRemoved(p: Progress, removed: Set<string>): Progress {
+  const mark = <T extends Attempt>(unit: string, a: T): T => removed.has(`${unit} ${a.action} ${a.at}`) ? { ...a, data: { ...a.data, removed: true } } : a;
+  return { ...p, attempts: p.attempts.map(a => mark(a.unit, a)), resets: p.resets.map(r => ({ ...r, saved: { ...r.saved, attempts: r.saved.attempts.map(a => mark(r.unit, a)) } })) };
+}
+
+export function merge(before: Progress, brought: Progress): { progress: Progress; clashes: Clash[]; news: boolean } {
+  const removed = new Set([...removedIn(before), ...removedIn(brought)]), here = withRemoved(before, removed), file = withRemoved(brought, removed);
   const clashes: Clash[] = [], sameReset = (a: SetAside, b: SetAside) => a.unit === b.unit && a.at === b.at;
   const resets = [...here.resets, ...file.resets.filter(r => !here.resets.some(h => sameReset(h, r)))], resetAt = new Map<string, string>();
   for (const r of resets) if (r.at > (resetAt.get(r.unit) ?? "")) resetAt.set(r.unit, r.at);
@@ -109,8 +118,8 @@ export function merge(here: Progress, file: Progress): { progress: Progress; cla
     projects: both(mine.projects, theirs.projects, newer<Project>("project", sameFiles)),
     resets,
   };
-  const content = (p: Progress) => [p.attempts.length, byUnit(p.progress).map(x => [x.unit, x.status]), byUnit(p.drafts).map(x => [x.unit, x.files]), byUnit(p.projects).map(x => [x.unit, x.files]), p.resets.length];
-  return { progress, clashes, news: digest(content(progress)) !== digest(content(here)) };
+  const content = (p: Progress) => [p.attempts.length, byUnit(p.progress).map(x => [x.unit, x.status]), byUnit(p.drafts).map(x => [x.unit, x.files]), byUnit(p.projects).map(x => [x.unit, x.files]), p.resets.length, removedIn(p).sort()];
+  return { progress, clashes, news: digest(content(progress)) !== digest(content(before)) };
 }
 
 // ---- copies

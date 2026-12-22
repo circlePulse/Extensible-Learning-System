@@ -311,3 +311,30 @@ test("nothing is brought in while code still runs, because its result would land
   assert.equal((await running).json.result.passed, true);
   assert.equal((await b.bring("replace", file)).status, 200);
 });
+
+test("an answer removed from Set aside stays removed in a file, in a merge and after a reset", async () => {
+  const a = computer(), b = computer(), listed = async (c: Computer) => (await c.send("reviews")).json.map((r: any) => r.unit);
+  const remove = async (c: Computer, unit: string) => { const { at } = (await c.send("reviews")).json.find((r: any) => r.unit === unit); assert.equal((await c.send("reviews/remove", { unit, at, removed: true })).status, 200); };
+  // "hidden" is not in the course
+  for (const c of [a, b]) for (const [i, unit] of ["task", "build", "hidden"].entries()) c.did(unit, "dispute", { files: [], note: "", shown: "no" }, i);
+  await reset(a, "build", 50);
+  const old = await a.export();
+  await b.bring("replace", old);
+  const full = b.all();
+  await remove(a, "hidden"); await remove(a, "build");
+  assert.deepEqual(await listed(a), ["task"]);
+
+  const file = await a.export(), look = (await b.look(file)).json;
+  assert.deepEqual([look.news, look.clashes], [true, []], "a removal alone is worth merging");
+  const merged = await b.bring("merge", file);
+  assert.equal(b.all(), a.all());
+  await b.send("progress/restore", { name: merged.json.copy });
+  assert.equal(b.all(), full, "undoing the merge brings the answers back");
+  await b.bring("replace", file);
+  assert.equal(b.all(), a.all());
+
+  const before = a.all();
+  assert.equal((await a.look(old)).json.news, false);
+  await a.bring("merge", old);
+  assert.equal(a.all(), before, "an older file does not bring them back");
+});
