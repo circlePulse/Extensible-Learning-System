@@ -6,6 +6,7 @@
   import Checks from "./pages/Checks.svelte";
   import Course from "./pages/Course.svelte";
   import Courses from "./pages/Courses.svelte";
+  import Progress from "./pages/Progress.svelte";
   import Reviews from "./pages/Reviews.svelte";
   import Unit from "./pages/Unit.svelte";
   import Jump from "./parts/Jump.svelte";
@@ -37,7 +38,9 @@
 
   // The new page is shown once it has its content, so the work slides over in one piece.
   let arrived = () => {};
+  let moved = $state(false); // the app opens at the course when there is only one, but whoever goes to the list wants to see it
   function follow() {
+    moved = true;
     const to = read(), units = course ? unitsOf(course).map(u => u.id) : [], back = route.page === "unit" && (to.page !== "unit" || units.indexOf(to.unit) < units.indexOf(route.unit));
     drawer?.close();
     const swap = async () => {
@@ -51,6 +54,9 @@
     document.documentElement.style.setProperty("--way", back ? "-1" : "1");
     document.startViewTransition(swap).finished.catch(() => {});
   }
+  // Progress was brought in on another page of this browser. What this page still shows, and would save, is out of date.
+  const others = new BroadcastChannel("els-progress");
+  others.onmessage = e => { if (e.data === route.id) location.reload(); };
   function keys(e: KeyboardEvent) {
     if (e.key.toLowerCase() !== "k" || e.altKey || e.shiftKey || !(apple ? e.metaKey : e.ctrlKey) || !jump) return;
     e.preventDefault(); e.stopPropagation(); jump.open();
@@ -67,9 +73,11 @@
   <a class="brand" href="#/{course?.id ?? ''}"><svg viewBox="0 0 40 30" aria-hidden="true"><path class="edge" d="M8 8C9 31 31 31 32 8" /><path class="core" d="M8 8C9 31 31 31 32 8" /><circle cx="8" cy="8" r="5.5" /><circle cx="32" cy="8" r="5.5" /></svg>{course?.title ?? "Learning system"}</a>
   {#if course}
     <nav aria-label="Course">
+      <a href="#/">All courses</a>
       <a href="#/{course.id}" aria-current={!route.page || route.page === "module" ? "page" : undefined}>Course map</a>
       <a href="#/{course.id}/checks" aria-current={route.page === "checks" ? "page" : undefined}>Setup and checks</a>
       <a href="#/{course.id}/reviews" aria-current={route.page === "reviews" ? "page" : undefined}>Set aside</a>
+      <a href="#/{course.id}/progress" aria-current={route.page === "progress" ? "page" : undefined}>Progress</a>
     </nav>
     <button class="find" onclick={() => jump?.open()}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 4 4" /></svg><span>Jump to</span><kbd>{apple ? "⌘K" : "Ctrl K"}</kbd></button>
   {/if}
@@ -82,10 +90,11 @@
     {#if fault}
       <section class="panel"><h1>This course could not be opened</h1><p class="gap">{fault}</p><p class="gap"><a class="button" href="#/">All courses</a></p></section>
     {:else if !route.id}
-      <Courses />
+      <Courses only={!moved} />
     {:else if course && course.id === route.id}
       {#if route.page === "checks"}<Checks {course} refresh={() => load(route.id)} />
       {:else if route.page === "reviews"}<Reviews {course} />
+      {:else if route.page === "progress"}<Progress {course} changed={() => { others.postMessage(route.id); return load(route.id); }} />
       {:else if route.page === "unit"}{#key route.unit}<Unit {course} id={route.unit} refresh={() => load(route.id)} onready={() => arrived()} />{/key}
       {:else}<Course {course} module={route.page === "module" ? route.unit : undefined} refresh={() => load(route.id)} />{/if}
     {/if}
@@ -103,7 +112,7 @@
   .brand { gap: 11px; font: 640 18px/1 var(--f); font-stretch: 116% } .brand svg { width: 34px; overflow: visible } .brand circle { fill: #0a0c0d; stroke: #97a2a6; stroke-width: 3 }
   .brand path { fill: none; stroke-linecap: round; transform-origin: 20px 8px } .edge { stroke: #000; stroke-width: 8 } .core { stroke: var(--own); stroke-width: 5.5 }
   .brand:hover path { animation: swing .9s ease-out } @keyframes swing { 20% { transform: skewX(14deg) } 45% { transform: skewX(-9deg) } 70% { transform: skewX(4deg) } }
-  nav { display: flex; gap: 2px; margin-left: 8px } nav a { color: var(--rmut); font-weight: 540; font-size: 16px } nav a:hover { color: #fff; background: var(--rack2) } nav [aria-current] { color: #fff; box-shadow: inset 0 -3px var(--own); border-radius: 8px 8px 0 0; height: var(--top); margin-block: -8px }
+  nav { display: flex; gap: 2px; margin-left: 8px; white-space: nowrap } nav a { flex: none } nav a { color: var(--rmut); font-weight: 540; font-size: 16px } nav a:hover { color: #fff; background: var(--rack2) } nav [aria-current] { color: #fff; box-shadow: inset 0 -3px var(--own); border-radius: 8px 8px 0 0; height: var(--top); margin-block: -8px }
   .menu { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; color: var(--rmut) } .menu:hover { background: var(--rack2); color: #fff } .menu svg { width: 20px } .menu svg, .find svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round }
   .find { display: flex; align-items: center; gap: 10px; height: 38px; margin-left: auto; padding: 0 9px 0 13px; border: 0; border-radius: 8px; background: #0a0c0d; color: var(--rmut); box-shadow: inset 0 2px 4px #000, 0 1px #ffffff1a; font-size: 15px } .find:hover { color: #fff } .find svg { width: 15px } .find kbd { margin-left: 22px; border-color: #5d686c }
   .lights { flex: none; display: grid; align-items: center; width: 54px; height: 30px; margin-left: 10px; padding: 3px; border: 0; border-radius: 8px; background: #0a0c0d; box-shadow: inset 0 2px 4px #000, 0 1px #ffffff1a } .bar > .brand + .lights { margin-left: auto }
@@ -111,6 +120,6 @@
   .split { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start } main:focus { outline: none }
   aside { position: sticky; top: var(--top); height: calc(100vh - var(--top)); display: grid; background: var(--rack); box-shadow: inset -1px 0 var(--rline); view-transition-name: rack }
   .drawer { width: min(320px, 88vw); height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--rack); box-shadow: 0 0 60px #000 } .drawer[open] { display: grid; animation: slide .24s var(--out) } .shut { border: 0; background: none; position: absolute; top: 12px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 7px; color: var(--rmut) } .shut:hover { background: #ffffff14; color: var(--rink) } .shut svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round } .drawer::backdrop { background: #0b1013a6 } @keyframes slide { from { translate: -100% 0 } }
-  @media (max-width: 860px) { .find kbd { display: none } .find span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .find { padding: 0 11px } nav a { font-size: 15px; padding-inline: 8px } }
-  @media (max-width: 640px) { :global(:root) { --top: 100px } .bar { flex-wrap: wrap; align-content: center; gap: 0 4px } nav { order: 9; width: 100%; margin: 0 } nav [aria-current] { height: 40px; margin: 0 } }
+  @media (max-width: 1040px) { .find kbd { display: none } .find span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .find { padding: 0 11px } nav a { font-size: 15px; padding-inline: 8px } }
+  @media (max-width: 800px) { :global(:root:has(.bar nav)) { --top: 100px } .bar { flex-wrap: wrap; align-content: center; gap: 0 4px } nav { order: 9; width: 100%; margin: 0; overflow-x: auto; scrollbar-width: none } nav [aria-current] { height: 40px; margin: 0 } }
 </style>

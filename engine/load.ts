@@ -28,8 +28,9 @@ function flatten(issues: readonly any[], raw: any): string[] {
       const best = [...issue.errors].filter((e: any[]) => e.length).sort((a: any[], b: any[]) => a.length - b.length)[0];
       return flatten(best.map((e: any) => ({ ...e, path: [...issue.path, ...e.path] })), raw);
     }
-    const options = issue.code === "invalid_union" && issue.options ? `. Use one of: ${issue.options.join(", ")}` : "";
-    return [`${where(issue.path, raw)}: ${issue.message}${options}`];
+    const given = issue.path.reduce((node: any, key: any) => node?.[key], raw);
+    if (issue.code === "invalid_union" && issue.options) return [`${where(issue.path, raw)}: ${given === undefined ? "is missing" : `there is no "${given}"`}. Use one of: ${issue.options.join(", ")}`];
+    return [`${where(issue.path, raw)}: ${given === undefined && issue.code === "invalid_type" ? "is missing" : issue.message}`];
   });
 }
 

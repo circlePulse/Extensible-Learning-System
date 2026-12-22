@@ -1,11 +1,24 @@
+const gone = "The app is not running any more. Start it again in Terminal with npm start, then reload this page.";
+
+// the body is sent as JSON, except for a file or a form, which are sent as they are
 export async function api<T = any>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
+  const raw = body instanceof Blob || body instanceof FormData;
   let r: Response;
   try {
-    r = await fetch(`/api/${path}`, { method, headers: { "x-els": "1", "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), keepalive: method === "PUT" });
-  } catch { throw new Error("The app is not running any more. Start it again in Terminal with npm start, then reload this page."); }
+    r = await fetch(`/api/${path}`, { method, headers: raw ? { "x-els": "1" } : { "x-els": "1", "content-type": "application/json" }, body: raw ? body : body === undefined ? undefined : JSON.stringify(body), keepalive: method === "PUT" });
+  } catch { throw new Error(gone); }
   const data = await r.json().catch(() => ({ error: `The app gave an unexpected answer (${r.status}).` }));
   if (!r.ok) throw new Error(data.error);
   return data;
+}
+
+// fetches a file from the app and hands it to the browser, which saves it with the other downloads
+export async function download(path: string, name: string) {
+  const r = await fetch(`/api/${path}`, { headers: { "x-els": "1" } }).catch(() => { throw new Error(gone); });
+  if (!r.ok) throw new Error((await r.json()).error);
+  const link = document.createElement("a"), url = URL.createObjectURL(await r.blob());
+  link.href = url; link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 // reads a response that arrives line by line

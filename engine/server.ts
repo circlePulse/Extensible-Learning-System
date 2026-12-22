@@ -1,11 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { streamText } from "hono/streaming";
 import { z } from "zod";
+import { bring, collect, copies, merge, pack, restore, summary, unpack, Unusable } from "./backup.ts";
 import { bindRunner } from "./bind.ts";
 import { checkCourse } from "./check.ts";
+import { largestUpload } from "./limits.ts";
 import { allUnits, isBroken, loadCourse, type LoadedCourse } from "./load.ts";
+import { accept, added, discard, libraryOf, receive } from "./library.ts";
 import { root, unitType } from "./registry.ts";
 import { safePath, type Unit } from "./schema.ts";
 import type { Status, Storage } from "./storage.ts";
@@ -37,12 +41,14 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
   });
   app.onError((e, c) => {
     if (e instanceof Refused) return c.json({ error: e.message }, e.status);
+    if (e instanceof Unusable) return c.json({ error: e.message }, 400);
     if (e instanceof z.ZodError) return c.json({ error: z.prettifyError(e) }, 400);
     console.error(e);
     return c.json({ error: e.message }, 500);
   });
 
-  const open = () => o.folders.map(loadCourse); // read afresh, so edits to a course show up on reload
+  discard(storage.folder);
+  const open = () => [...new Set([...o.folders, ...added(storage.folder)])].map(loadCourse); // read afresh, so edits to a course show up on reload
   const course = (c: Context): LoadedCourse => {
     const found = open().find((x): x is LoadedCourse => !isBroken(x) && x.course.id === c.req.param("course"));
     if (!found) throw new Refused(404, "That course could not be opened.");
@@ -171,6 +177,45 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
     storage.setDraft(loaded.course.id, u.id, files);
     return c.json({});
   });
+
+  // ---- progress as a file
+  const small = (what: string) => bodyLimit({ maxSize: largestUpload, onError: c => c.json({ error: `This ${what} is larger than ${largestUpload / 1024 / 1024} MB, which is more than the app can take.` }, 413) });
+  const unitIds = (loaded: LoadedCourse) => new Set(allUnits(loaded.course).map(u => u.id));
+
+  app.get("/api/courses/:course/progress", c => {
+    const loaded = course(c), units = unitIds(loaded);
+    return c.json({ here: summary(collect(storage, loaded.course.id), units), folder: storage.folder, copies: copies(storage, loaded.course).map(({ progress, ...about }) => ({ ...about, summary: progress && summary(progress, units) })) });
+  });
+  app.get("/api/courses/:course/progress/file", c => { const k = course(c).course; return c.body(pack(k, collect(storage, k.id)), 200, { "Content-Type": "application/json" }); });
+
+  // says what a file would change, and changes nothing
+  app.post("/api/courses/:course/progress/look", small("file"), async c => {
+    const loaded = course(c), units = unitIds(loaded), names = new Map(allUnits(loaded.course).map(u => [u.id, u.title]));
+    const file = unpack(await c.req.text(), loaded.course), here = collect(storage, loaded.course.id), merged = merge(here, file.progress);
+    return c.json({ savedAt: file.savedAt, here: summary(here, units), file: summary(file.progress, units), merged: summary(merged.progress, units), news: merged.news, clashes: merged.clashes.map(x => ({ ...x, title: names.get(x.unit) ?? x.unit })) });
+  });
+  app.post("/api/courses/:course/progress/bring/:way", small("file"), async c => {
+    const loaded = course(c), k = loaded.course, way = z.enum(["merge", "replace"]).parse(c.req.param("way")), { progress } = unpack(await c.req.text(), k);
+    idle(loaded);
+    return c.json({ copy: bring(storage, k, way === "merge" ? merge(collect(storage, k.id), progress).progress : progress, way) });
+  });
+  app.post("/api/courses/:course/progress/restore", async c => {
+    const loaded = course(c), k = loaded.course, { name } = z.strictObject({ name: z.string() }).parse(await c.req.json());
+    idle(loaded);
+    return c.json({ copy: restore(storage, k, name) });
+  });
+
+  // ---- adding a course: first it is looked at, and only a second request makes it part of the app
+  const whole = () => open().filter((x): x is LoadedCourse => !isBroken(x));
+  app.get("/api/library", c => c.json({ folder: libraryOf(storage.folder) }));
+  app.post("/api/library/look", small("course"), async c => {
+    const form = await c.req.formData(), paths = z.array(z.string()).parse(JSON.parse(String(form.get("paths")))), files = form.getAll("file").filter(f => typeof f !== "string");
+    if (!files.length || files.length !== paths.length) throw new Refused(400, "Nothing was chosen.");
+    return c.json(receive(storage.folder, await Promise.all(files.map(async (f, i) => ({ path: paths[i], content: Buffer.from(await f.arrayBuffer()) }))), whole()));
+  });
+  const token = z.strictObject({ token: z.uuid() });
+  app.post("/api/library/add", async c => c.json({ id: accept(storage.folder, token.parse(await c.req.json()).token, whole()) }));
+  app.post("/api/library/discard", async c => { discard(storage.folder, token.parse(await c.req.json()).token); return c.json({}); });
 
   app.all("/api/*", c => c.json({ error: "There is nothing here." }, 404));
 

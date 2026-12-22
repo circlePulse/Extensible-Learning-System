@@ -32,7 +32,13 @@ To update, run `git pull` in both folders, then `npm install` and `npm start`.
 
 ## Where things are kept
 
-Progress, drafts and projects are in `els-data` in your home folder. Updating or deleting the player does not touch them. To start over, stop the app and move that folder away. Set `ELS_DATA` to use another folder and `PORT` to use another port.
+Progress, drafts and projects are in `els-data` in your home folder. Updating or deleting the player does not touch them. Set `ELS_DATA` to use another folder and `PORT` to use another port.
+
+The page **Progress** saves everything you did in one course as one file: the history, the code, the projects and what a reset set aside. Bring the file in on another computer, or on the same one later, and choose between merging and replacing. You see what will change first.
+
+- **Merging** keeps every answer and every finished unit of both sides. Where both changed the same code or project, the version that was changed last stays. A reset also counts for older work on the other side.
+- **Nothing is lost.** Before anything changes, what you have is saved in `els-data/backups`, and **Undo** or **Earlier copies** brings it back. If something goes wrong half-way, everything stays as it was.
+- **Not in the file:** build folders, links, files larger than 10 MB and the `.git` folder of a project. They stay where they are, and the page lists what was left out.
 
 The app only answers pages on your own computer. The code you write in it runs as you, with the same rights as any program you start in Terminal, so do not paste in code you do not trust.
 
@@ -69,6 +75,8 @@ A unit that has not passed, or that was changed since, is held back.
 ## Write a course
 
 A course is a folder with a `course.json`. Long pieces of code can live in files beside it, as `"from": "code/start.rs"`. The player finds courses in the folders next to its own and in `courses/`, or you can name one: `npm start -- path/to/course`.
+
+A course can also be added in the app, on the page **All courses**, from a folder, a zip file or a single `course.json`. It is checked first, and nothing in it runs before you accept it. **Only add courses from people you trust**, because a course contains code that runs on your computer. Added courses are kept in `els-data/courses`, so an update of the player does not touch them. Adding a newer version replaces the older one and keeps your progress.
 
 Every exercise and every milestone needs `trials`: more right and wrong answers for the check to try, all in one file. Text before the first marker is added to each of them.
 
