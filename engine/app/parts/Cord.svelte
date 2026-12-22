@@ -11,7 +11,7 @@
 
 <style>
   path { fill: none; stroke-linecap: round }
-  .shade { stroke: #0b1013; opacity: .2; translate: 2px 7px } .shine { stroke: #fff; opacity: .42 }
+  .shade { stroke: #0b1013; opacity: .15; translate: 2px 6px } .shine { stroke: #fff; opacity: .42 }
   .pulse { stroke: #fffbe0; stroke-dasharray: 5 200; stroke-dashoffset: 6; animation: send .75s .5s cubic-bezier(.45, 0, .6, 1) both }
   @keyframes send { from { stroke-dashoffset: 6; opacity: 1 } 90% { opacity: 1 } to { stroke-dashoffset: -101; opacity: 0 } }
 </style>

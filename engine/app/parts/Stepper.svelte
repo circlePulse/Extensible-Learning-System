@@ -70,5 +70,5 @@
   output { font: 500 13px/1 var(--fm); font-stretch: 85%; color: var(--mut); white-space: nowrap }
   h3 { font: 640 16px/1.4 var(--f); font-stretch: 108%; margin-bottom: 3px }
   .out span { display: block; color: var(--com); font-size: 13px }
-  @media (max-width: 1000px) { .stepper { grid-template-columns: minmax(0, 1fr); grid-template-rows: none } .stepper > * { grid-column: 1; grid-row: auto } }
+  @container (max-width: 760px) { .stepper { grid-template-columns: minmax(0, 1fr); grid-template-rows: none } .stepper > * { grid-column: 1; grid-row: auto } }
 </style>

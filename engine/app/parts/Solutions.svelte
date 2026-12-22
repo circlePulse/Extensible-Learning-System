@@ -15,5 +15,5 @@
 </section>
 
 <style>
-  .solutions { display: grid; gap: 12px; margin-top: 28px } details :global(.md) { margin: 10px 0 } details :global(.listing) { margin-top: 8px }
+  .solutions { display: grid; gap: 12px; margin-top: 34px; padding-top: 26px; border-top: 1px solid var(--line) } details { max-width: 900px } details :global(.md) { margin: 10px 0 } details :global(.listing) { margin-top: 8px }
 </style>

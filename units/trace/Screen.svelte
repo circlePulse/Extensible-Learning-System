@@ -1,3 +1,6 @@
+<script lang="ts" module>
+  export const wide = true; // needs the full width of the page
+</script>
 <script lang="ts">
   import type { ScreenProps } from "../../engine/app/api.ts";
   import Fate from "../../engine/app/parts/Fate.svelte";

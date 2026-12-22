@@ -11,7 +11,7 @@
 </script>
 
 {#if title}
-  <div class="fate well" data-fate={program.refused ? "refused" : program.crashes ? "crashes" : program.notRun?.because}>
+  <div class="fate" data-fate={program.refused ? "refused" : program.crashes ? "crashes" : program.notRun?.because}>
     <p><b>{title}</b> {#if program.refused}The steps show what the compiler sees, line by line.{:else if program.notRun}<Markdown inline text={program.notRun.why} />{/if}</p>
     {#if program.refused && !answer}<button class="button" disabled={busy} onclick={show}>{busy ? "Asking the compiler…" : "Show the compiler's message"}</button>{/if}
     {#if answer}<div class="answer"><Report report={answer.report} notes={answer.notes} problem={answer.report.problem} /></div>{/if}
@@ -19,5 +19,5 @@
 {/if}
 
 <style>
-  .fate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 13px 18px; margin-bottom: 18px; max-width: 760px; font-size: 16px } p { flex: 1 1 300px } .answer { flex: 1 1 100% }
+  .fate { background: light-dark(#fff3cf, #3a311a); box-shadow: inset 0 0 0 1px light-dark(#d9a51466, #d9a51440); border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 13px 18px; margin-bottom: 18px; font-size: 16px } p { flex: 1 1 300px } .answer { flex: 1 1 100% }
 </style>
