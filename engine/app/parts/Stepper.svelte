@@ -52,7 +52,7 @@
   </div>
   <div class="lcd say">
     <!-- every note is laid out, so the display is as tall as the longest and nothing moves between steps -->
-    {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title">{s.title}</p>{/if}<Markdown text={s.note} /></div>{/each}
+    {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title"><Markdown inline text={s.title} /></p>{/if}<Markdown text={s.note} /></div>{/each}
   </div>
   {#if prints}<div class="screen out"><span>Program output</span>{step.output ?? ""}</div>{/if}
 </section>

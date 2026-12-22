@@ -209,7 +209,7 @@
     {
      "id": "lesson-loan",
      "type": "lesson",
-     "title": "A diagram beside its program",
+     "title": "Two diagrams in one lesson",
      "blocks": [
       {
        "type": "prose",
@@ -286,6 +286,76 @@
           "line": 7,
           "title": "Needed here",
           "note": "This line needs the loan."
+         }
+        ]
+       }
+      },
+      {
+       "type": "prose",
+       "text": "A second diagram, without a program."
+      },
+      {
+       "type": "diagram",
+       "diagram": {
+        "kind": "memory",
+        "steps": [
+         {
+          "title": "`word` owns it",
+          "note": "One owner.",
+          "scene": {
+           "stack": [
+            {
+             "frame": "main",
+             "slots": [
+              {
+               "id": "word",
+               "name": "word",
+               "type": "String",
+               "pointsTo": "t"
+              }
+             ]
+            }
+           ],
+           "heap": [
+            {
+             "id": "t",
+             "label": "text",
+             "value": "hi"
+            }
+           ]
+          }
+         },
+         {
+          "title": "Now `other` does",
+          "note": "The owner changed.",
+          "scene": {
+           "stack": [
+            {
+             "frame": "main",
+             "slots": [
+              {
+               "id": "word",
+               "name": "word",
+               "type": "String",
+               "state": "moved"
+              },
+              {
+               "id": "other",
+               "name": "other",
+               "type": "String",
+               "pointsTo": "t"
+              }
+             ]
+            }
+           ],
+           "heap": [
+            {
+             "id": "t",
+             "label": "text",
+             "value": "hi"
+            }
+           ]
+          }
          }
         ]
        }

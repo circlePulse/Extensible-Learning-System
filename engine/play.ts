@@ -8,7 +8,7 @@ export type Stage = {
   status(): Promise<string>; // "new", "started", "review" or "done"
   paste(text: string): Promise<void>; // replaces everything in the open editor, the way a person would
   answer(question: Question, right: boolean): Promise<void>;
-  stepThrough(steps: number): Promise<void>;
+  stepThrough(steps: number, diagram?: number): Promise<void>; // diagram: which one on the page, counted from 0
   whileFailing(address: string, then: () => Promise<void>): Promise<void>; // the app answers these requests with an error, as it does when the disk is full
   failing: boolean;
 };
@@ -20,8 +20,8 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
   const article = page.locator("article.panel");
   const box = (q: Question) => page.locator(`[data-question="${q.id}"]`);
   // everything that can be seen in a diagram, with cable ends in whole pixels
-  const picture = () => page.evaluate(() => {
-    const s = document.querySelector(".drawing")!, o = s.getBoundingClientRect(), n = (v: number) => Math.round(v);
+  const picture = (diagram: number) => page.evaluate(diagram => {
+    const s = document.querySelectorAll(".stepper .drawing")[diagram]!, o = s.getBoundingClientRect(), n = (v: number) => Math.round(v);
     // class names in a fixed order, without the ones that only scope styles
     const names = (e: Element) => [...e.classList].filter(c => !c.startsWith("svelte-")).sort().join(" ");
     const parts = [...s.querySelectorAll("[data-slot],[data-field],[data-block],[data-frame],[data-reading]")].map(e => `${names(e)} ${getComputedStyle(e).opacity} ${(e as HTMLElement).innerText}`);
@@ -52,7 +52,7 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
     ]);
     const uncovered = [...s.querySelectorAll("[data-uncovered]")].map(e => getComputedStyle(e).clipPath);
     return { text: JSON.stringify([parts, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name), unclear: [...crossed, ...hidden] };
-  });
+  }, diagram);
   const t: Stage = {
     expect,
     failing: false,
@@ -86,18 +86,18 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       await b.locator(".result b").waitFor();
       expect(await b.getAttribute("data-correct") === String(right), `${q.id}: a ${right ? "right" : "wrong"} answer is marked ${right ? "right" : "wrong"}`);
     },
-    async stepThrough(steps) {
-      const next = page.getByRole("button", { name: "Next", exact: true }), back = page.getByRole("button", { name: "Back", exact: true }), settle = () => page.waitForTimeout(850);
+    async stepThrough(steps, diagram = 0) {
+      const stepper = page.locator(".stepper").nth(diagram), next = stepper.getByRole("button", { name: "Next", exact: true }), back = stepper.getByRole("button", { name: "Back", exact: true }), settle = () => page.waitForTimeout(850);
       await settle();
-      const seen = [await picture()];
+      const seen = [await picture(diagram)];
       for (let i = 1; i < steps; i++) {
         if (i === steps - 1) expect(await t.status() !== "done", "not finished before the last step");
-        await next.click(); await settle(); seen.push(await picture());
+        await next.click(); await settle(); seen.push(await picture(diagram));
       }
       expect(seen.every(p => !p.loose.length), "every cable lands on its target", seen.map((p, i) => `${i + 1}: ${p.loose}`).join("; "));
       expect(seen.every(p => !p.unclear.length), "nothing in the picture hides something else", seen.map((p, i) => `${i + 1}: ${p.unclear}`).join("; "));
       const differs: string[] = [];
-      for (let i = steps - 2; i >= 0; i--) { await back.click(); await settle(); const now = await picture(); if (now.text !== seen[i].text) differs.push(`step ${i + 1}\n  was ${seen[i].text}\n  is  ${now.text}`); }
+      for (let i = steps - 2; i >= 0; i--) { await back.click(); await settle(); const now = await picture(diagram); if (now.text !== seen[i].text) differs.push(`step ${i + 1}\n  was ${seen[i].text}\n  is  ${now.text}`); }
       expect(!differs.length, "stepping back gives the same pictures", differs.join("\n"));
     },
   };
