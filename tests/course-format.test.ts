@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { isBroken, loadCourse, parseCourse } from "../engine/load.ts";
+import { isBroken, loadCourse, parseCourse, readTrials } from "../engine/load.ts";
 import { course, errors, temp, unit } from "./helpers.ts";
 
 const refused = (what: string, change: (c: any) => void, ...says: RegExp[]) => test(`refused: ${what}`, () => {
@@ -70,4 +70,13 @@ test("changing a unit changes only that unit's fingerprint", () => {
   const b = parseCourse(c, folder);
   assert.ok(!isBroken(a) && !isBroken(b));
   assert.deepEqual(Object.keys(a.hashes).filter(k => a.hashes[k] !== b.hashes[k]), ["quiz"]);
+});
+
+test("a file of trial answers is split up, and the shared part is added to each", () => {
+  const read = (text: string) => { const errors: string[] = []; return { ...readTrials(text, "t.rs", errors), errors }; };
+  assert.deepEqual(read("fn shared() {}\n\n// === accept: short\nfn a() {\n}\n\n// === reject: other\r\nfn b() {}\n"), {
+    accept: [{ title: "short", content: "fn a() {\n}\n\nfn shared() {}\n" }], reject: [{ title: "other", content: "fn b() {}\n\nfn shared() {}\n" }], errors: [],
+  });
+  assert.match(read("fn a() {}").errors[0], /has no answers/);
+  assert.match(read("# === accept: x\na\n# === reject: x\nb").errors[0], /two answers called "x"/);
 });

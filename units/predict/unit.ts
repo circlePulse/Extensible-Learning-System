@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { differences } from "../../engine/outcome.ts";
-import { answerShape, grade, viewQuestion } from "../../engine/questions.ts";
+import { answerShape, grade, save, viewQuestion } from "../../engine/questions.ts";
 import type { Outcome, Question } from "../../engine/schema.ts";
 import { questionAnswer } from "../../engine/sheet.ts";
 import type { UnitType } from "../../engine/types.ts";
@@ -19,7 +19,7 @@ const predict: UnitType<Predict> = {
         const g = grade(unit.question, a), report = await runner.run({ files: [{ path: unit.path, content: unit.code }] });
         // if this ever disagrees with the course, the course is wrong and the learner should hear it
         const surprise = report.state === "problem" ? [] : differences(unit.outcome, report);
-        return { result: { grade: g, report, explain: unit.explain, surprise }, record: { ...a, correct: g.correct } };
+        return { result: { grade: g, report, explain: unit.explain, surprise }, record: save(unit.question, a) };
       },
     },
   },

@@ -5,9 +5,10 @@
   const errors = $derived(report?.diagnostics.filter(d => d.level === "error") ?? []);
   const warnings = $derived(report?.diagnostics.filter(d => d.level === "warning") ?? []);
   const place = (d: Diagnostic) => { const s = d.spans.find(s => s.primary); return s ? `${s.path}, line ${s.line}` : ""; };
+  const cut = (s: string) => s.length > 20_000 ? `${s.slice(0, 10_000)}\n\n… ${(s.length - 20_000).toLocaleString("en")} characters left out …\n\n${s.slice(-10_000)}` : s;
   const said = $derived(report && {
     "crashed": "It compiled, then crashed.", "timed-out": "It was still running when the time ran out, so it was stopped. Look for a loop that never ends.",
-    "too-much-output": "It printed without stopping, so it was stopped. Look for a loop that never ends.", "stopped": "It was stopped.", "ok": "", "build-failed": "", "problem": "",
+    "too-much-output": "It printed without stopping, so it was stopped. Look for a loop that never ends.", "too-much-memory": "It kept asking for more memory, so it was stopped. Look for a loop that never ends and keeps adding something.", "stopped": "It was stopped.", "ok": "", "build-failed": "", "problem": "",
   }[report.state]);
 </script>
 
@@ -26,7 +27,7 @@
 {#if errors.length}<ul class="diagnostics">{#each errors as d}{@render entry(d)}{/each}</ul>{/if}
 {#if said}<p class="said">{said}</p>{/if}
 {#if report && report.state !== "build-failed" && report.state !== "problem" && (report.stdout || report.stderr || report.state === "ok")}
-  <pre class="screen output"><span>Program output</span>{report.stdout}{#if report.stderr}<em>{report.stderr}</em>{/if}</pre>
+  <pre class="screen output"><span>Program output</span>{cut(report.stdout)}{#if report.stderr}<em>{cut(report.stderr)}</em>{/if}</pre>
 {/if}
 {#if warnings.length}<details class="warnings"><summary>{warnings.length} compiler {warnings.length === 1 ? "warning" : "warnings"}</summary><ul class="diagnostics">{#each warnings as d}{@render entry(d)}{/each}</ul></details>{/if}
 

@@ -45,6 +45,8 @@ const task = {
   hints: z.array(md).default([]),
   // likely wrong answers. caughtBy names the test or the error code that has to catch it
   mustReject: z.array(z.strictObject({ title: z.string(), why: md, caughtBy: z.string().optional(), files })).default([]),
+  // one file with many more right and wrong answers to try against the tests. Learners never see it
+  trials: z.strictObject({ from: safePath }).optional(),
 };
 
 function kit(kinds: DiagramKind[]) {

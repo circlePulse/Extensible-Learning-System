@@ -1,7 +1,7 @@
 // What exercises and projects have in common: putting files together, and turning a run into a verdict.
 import { differences, errorCodes } from "./outcome.ts";
 import type { Outcome } from "./schema.ts";
-import type { BoundRunner, CheckContext, CodeFile, RunReport, SourceFile, TestReport } from "./types.ts";
+import type { BoundRunner, CheckContext, CodeFile, RunReport, SourceFile, TestReport, Trials } from "./types.ts";
 
 export type Solution = { title: string; tradeoff?: string; files: SourceFile[] };
 export type Reject = { title: string; why: string; caughtBy?: string; files: SourceFile[] };
@@ -24,8 +24,8 @@ export function learnerFiles(starter: SourceFile[], given: CodeFile[], mayAdd: b
   return merge(starter, allowed);
 }
 
-export async function judge(runner: BoundRunner, o: { name?: string; files: CodeFile[]; tests: CodeFile[]; expect?: Outcome; slot?: string }, errorNotes: Record<string, string> = {}): Promise<Verdict> {
-  const job = { name: o.name, files: o.files, slot: o.slot };
+export async function judge(runner: BoundRunner, o: { name?: string; files: CodeFile[]; folder?: string; tests: CodeFile[]; expect?: Outcome; slot?: string }, errorNotes: Record<string, string> = {}): Promise<Verdict> {
+  const job = { name: o.name, files: o.files, folder: o.folder, slot: o.slot };
   const tests = o.tests.length ? await runner.test({ ...job, tests: o.tests }) : undefined;
   const run = o.expect ? await runner.run(job) : undefined;
   const wrong = run && run.state !== "problem" ? differences(o.expect!, run) : [];
@@ -49,9 +49,13 @@ export const describe = (v: Verdict): string => {
   return [...v.differences, ...caughtBy(v)].join("; ") || v.tests?.state || "failed";
 };
 
+const fewestTrials = 10;
+
 // The promise behind every coding task: starters fail, listed solutions pass, listed wrong answers are caught.
-export async function checkTask(c: CheckContext, t: { name?: string; label: string; starter: SourceFile[]; tests: CodeFile[]; earlier?: CodeFile[]; expect?: Outcome; solutions: Solution[]; mustReject: Reject[] }) {
+export async function checkTask(c: CheckContext, t: { name?: string; label: string; starter: SourceFile[]; tests: CodeFile[]; earlier?: CodeFile[]; expect?: Outcome; solutions: Solution[]; mustReject: Reject[]; trials?: Trials }) {
   const all = [...(t.earlier ?? []), ...t.tests];
+  const unreliable = c.runner.testProblems(t.tests);
+  c.expect(!unreliable.length, `${t.label}the tests do not depend on anything that varies`, unreliable.join("; "));
   const start = await judge(c.runner, { name: t.name, files: merge(t.starter), tests: t.tests, expect: t.expect });
   c.expect(!start.passed && !start.problem, `${t.label}the starting code does not pass yet`, describe(start));
   for (const s of t.solutions) {
@@ -65,4 +69,15 @@ export async function checkTask(c: CheckContext, t: { name?: string; label: stri
     const right = !r.caughtBy || caughtBy(v).includes(r.caughtBy);
     c.expect(!v.passed && !v.problem && right, `${t.label}wrong answer rejected: ${r.title}`, right ? describe(v) : `expected ${r.caughtBy} to catch it, but got: ${describe(v)}`);
   }
+
+  // The same, with many more answers. This is where a test that asks for too much or too little shows up.
+  const { accept = [], reject = [] } = t.trials ?? {}, place = t.starter.find(f => f.editable)!.path;
+  const wrongly: Record<"accepted" | "rejected", string[]> = { accepted: [], rejected: [] };
+  for (const [want, list] of [[true, accept], [false, reject]] as const) for (const { title, content } of list) {
+    const v = await judge(c.runner, { name: t.name, files: merge(t.starter, [{ path: place, content }]), tests: all, expect: t.expect });
+    if (v.problem || v.passed !== want) wrongly[want || v.problem ? "rejected" : "accepted"].push(`${title} (${describe(v)})`);
+  }
+  c.expect(accept.length >= fewestTrials && reject.length >= fewestTrials, `${t.label}at least ${fewestTrials} more right and ${fewestTrials} more wrong answers are tried`, `there are ${accept.length} and ${reject.length}`);
+  c.expect(!wrongly.rejected.length, `${t.label}${accept.length} more right answers accepted`, wrongly.rejected.join("\n"));
+  c.expect(!wrongly.accepted.length, `${t.label}${reject.length} more wrong answers rejected`, wrongly.accepted.join("\n"));
 }
