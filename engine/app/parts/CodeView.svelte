@@ -10,7 +10,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls sideways, so the keyboard has to reach it) -->
-<div class="listing" tabindex="0" role="region" aria-label={label}>
+<div class="listing" tabindex="0" role="group" aria-label={label}>
   <div class="rows">
   {#if line}<div class="bar" style:translate="0 {(line - 1) * 28}px"></div>{/if}
   <ol>

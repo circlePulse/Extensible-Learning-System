@@ -87,7 +87,8 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       });
     },
     async answer(q, right) {
-      const b = box(q), before = Number(await b.getAttribute("data-tries"));
+      const b = box(q), before = Number(await b.getAttribute("data-tries")), said = (await b.locator(".result").innerText()).trim();
+      expect(before > 0 || await b.getAttribute("data-over") !== null || !said, `${q.id}: nothing is said before the first try`, said);
       await give(q, right ? solution(q) : mistakes(q)[before]);
       await (right ? b.and(page.locator("[data-over=right]")) : b.and(page.locator(`[data-tries="${before + 1}"]`))).waitFor({ timeout: 10_000 }).catch(() => {});
       expect(await b.getAttribute("data-correct") === String(right), `${q.id}: a ${right ? "right" : "wrong"} answer is marked ${right ? "right" : "wrong"}`);

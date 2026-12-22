@@ -11,8 +11,11 @@
 
   const ROW = 28;
   let width = $state(760);
-  const WIDE = $derived(width < 520 ? 54 : 78);
-  const rows = $derived(code.trimEnd().split("\n").length);
+  const text = $derived(code.trimEnd().split("\n")), rows = $derived(text.length);
+  const longest = $derived(64 + 8.5 * Math.max(...text.map(l => l.length))); // as wide as the program is when no line is cut off
+  // the tracks give way to a program with long lines, down to the width that their names need
+  const WIDE = $derived(Math.max(52, Math.min(78, Math.floor((width - 8 - longest) / chart.lanes.length))));
+  const board = $derived(longest + 8 + chart.lanes.length * WIDE);
   const y = (n: number) => (n - .5) * ROW, x = (id: string) => (chart.lanes.findIndex(l => l.id === id) + .5) * WIDE;
   const borrower = (l: Lane) => l.borrows.length > 0;
   // A lane is drawn from the same reading that the course check compares with the compiler, one stretch per line.
@@ -50,7 +53,7 @@
 {/snippet}
 {#snippet cross()}<circle r="9.5" class="clash" /><path class="cross" d="M-4 -4l8 8m0 -8l-8 8" />{/snippet}
 
-<div class={["loans", { beside: width >= 1000 }]} bind:clientWidth={width}>
+<div class={["loans", { beside: width >= board + 278 }]} style:--board="{board}px" bind:clientWidth={width}>
   <div class="board" style:--lanes="{chart.lanes.length * WIDE}px">
     <div class="names">{#each chart.lanes as l (l.id)}<div><b class={{ borrower: borrower(l) }}>{l.name}</b>{#if l.type}<span>{l.type}</span>{/if}</div>{/each}</div>
     <div class="program"><CodeView {code} {language} {line} label="Program" /></div>
@@ -92,7 +95,7 @@
 
 <style>
   /* with enough room, the state of every variable stands beside the program instead of below it */
-  .beside { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 28px; align-items: start } .beside .side { padding-top: 44px } .beside .now li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 9px } .beside .now li > span { grid-column: 2; line-height: 1.35 } .beside .now { gap: 9px }
+  .beside { display: grid; grid-template-columns: var(--board) minmax(0, 1fr); gap: 28px; align-items: start } .beside .side { padding-top: 44px } .beside .now li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 9px } .beside .now li > span { grid-column: 2; line-height: 1.35 } .beside .now { gap: 9px }
   .board { display: grid; grid-template-columns: minmax(0, 1fr) var(--lanes); gap: 0 8px; align-items: end }
   .names { grid-column: 2; display: flex; padding-bottom: 7px } .names > div { flex: 1; text-align: center; line-height: 1.3; overflow-wrap: anywhere }
   .names b { font: 640 14px/1.3 var(--fm); font-stretch: 82%; box-shadow: 0 3px var(--own) } .names .borrower { box-shadow: 0 3px #4b8df5 } .names span { display: block; margin-top: 5px; font-size: 12.5px; color: var(--mut) }

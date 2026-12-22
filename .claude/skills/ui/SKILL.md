@@ -67,7 +67,7 @@ A plug and its socket belong in the same svg. Browsers move ordinary elements to
 ## Before you call it done
 
 1. `npm run types`, `npm test`, and `npm run play` for the units you touched. If you add a control to a unit, let its `play.ts` use it.
-2. Look at screenshots yourself, enlarged where there are small parts: light and dark, 1280 and 400 pixels wide, with long titles, and with nothing in it yet.
+2. Look at screenshots yourself, enlarged where there are small parts: light and dark, 1280 and 400 pixels wide, with long titles, and with nothing in it yet. Step through a diagram in a window of 1280 by 720: the running line, its note and the buttons all have to be in view, without the page being scrolled for you first.
 3. Go through it once with the keyboard only, and once with reduced motion.
 4. Run axe on the page in both lights. It is not part of this repository, so load it from outside.
 5. Say which browsers you tried. The learner uses a Mac, so Safari matters, and the automatic checks only cover Chrome.

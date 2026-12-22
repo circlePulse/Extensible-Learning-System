@@ -37,6 +37,9 @@
 </div>
 
 <style>
-  .intro { margin-bottom: 22px } .two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px 40px; align-items: start } .program { display: grid; gap: 20px } .real { display: grid; gap: 12px } .again { margin-top: 16px } .wait { animation: rise .3s .25s var(--out) both } .lcd :global(.scope) { margin-top: 10px } .why { animation: rise .35s .2s var(--out) both }
-  @container (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) } }
+  .intro { margin-bottom: 22px } .two { display: grid; grid-template-columns: fit-content(calc(100% - 336px)) minmax(0, 1fr); gap: 24px 36px; align-items: start }
+  /* the program is as wide as its longest line, and what appears below it later does not change that */
+  .program { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 50cqi } .program > :global(:not(.listing)) { contain: inline-size }
+  .real { display: grid; gap: 12px } .again { margin-top: 16px } .wait { animation: rise .3s .25s var(--out) both } .lcd :global(.scope) { margin-top: 10px } .why { animation: rise .35s .2s var(--out) both }
+  @container (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) } .program { min-width: 0 } }
 </style>

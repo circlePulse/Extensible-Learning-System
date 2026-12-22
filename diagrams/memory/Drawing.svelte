@@ -230,9 +230,9 @@
   /* a variable is a plate that slides into its bay */
   .slot { position: relative; min-height: 66px; margin-bottom: 9px; border-radius: 7px; background: light-dark(#0b101312, #0000003d); box-shadow: inset 0 1px 3px light-dark(#0b101333, #000a) }
   .plate { height: 100%; min-height: 66px; padding: 7px 11px 8px; border-radius: 7px; background: linear-gradient(var(--key), var(--key2)); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132e, #0008), 0 3px 0 light-dark(#a9b2b5, #0c0e0f), 0 6px 12px #0b10131f; transition: translate .4s var(--out), opacity .25s, background .3s, box-shadow .3s }
-  .top { display: flex; gap: 4px 9px; align-items: baseline } .wired { padding-right: 28px } .long { min-height: 90px } .long .top { flex-wrap: wrap } /* room for a long word such as "borrows to change" */
-  .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88% } .top span { font: 13px/1.4 var(--f); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-  .top em { margin-left: auto; font: 560 13px/1 var(--f); display: flex; align-items: center; gap: 7px; white-space: nowrap }
+  .top { display: flex; gap: 4px 7px; align-items: baseline } .wired { padding-right: 28px } .long { min-height: 90px } .long .top { flex-wrap: wrap } /* room for a long word such as "borrows to change" */
+  .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88% } .top span { font: 13px/1.4 var(--f); font-stretch: 88%; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .top em { margin-left: auto; font: 560 13px/1 var(--f); display: flex; align-items: center; gap: 6px; white-space: nowrap }
   .top em:not(:empty)::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
   .owns .top em::before { background: var(--own); box-shadow: 0 0 9px #ff5f1f99 } .shared .top em::before, .exclusive .top em::before { background: #4b8df5; box-shadow: 0 0 9px #4b8df599 }
   .value { display: flex; gap: 10px; align-items: center; font: 430 13px/1.5 var(--fm); font-stretch: 80%; min-height: 24px } .value .ptr { margin-left: auto; white-space: nowrap; color: var(--mut) }
