@@ -120,6 +120,7 @@ export interface UnitType<U = any> {
   view(unit: U, context: ActionContext<U>): Promise<unknown> | unknown; // what the browser may see: no answers
   actions: Record<string, Action<U>>;
   finished(unit: U, attempts: Attempt[]): boolean;
+  task?(unit: U, record: any): string | undefined; // what the learner was asked to do, as Markdown, for an answer they set aside. Nothing when that part of the unit is gone
   check(unit: U, context: CheckContext): Promise<void>;
   answers(unit: U, context: { runner: BoundRunner }): Promise<string>; // this unit's part of the answer sheet, as Markdown
 }

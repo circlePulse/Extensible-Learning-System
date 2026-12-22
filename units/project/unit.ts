@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { z } from "zod";
 import { checkTask, judge, merge, type Reject, type Solution, type Verdict } from "../../engine/code-task.ts";
 import { safePath } from "../../engine/schema.ts";
-import { codeBlocks, whatTheAppShows } from "../../engine/sheet.ts";
+import { codeBlocks, whatTheAppShows, whyItSaysSo } from "../../engine/sheet.ts";
 import type { ActionContext, Attempt, CodeFile, SourceFile, Trials, UnitType } from "../../engine/types.ts";
 
 type Milestone = { id: string; title: string; prompt: string; tests: SourceFile[]; hints: string[]; mustReject: Reject[]; trials?: Trials };
@@ -136,10 +136,12 @@ const project: UnitType<Project> = {
       input: z.strictObject({ milestone: z.string(), note: z.string().max(2000) }),
       run: async (c, { milestone, note }) => {
         const files = readFolder(c.projectFolder), v = await judgeFolder(c, upTo(c.unit, milestone));
-        return { result: {}, record: { milestone, files, note, shown: whatTheAppShows(v) } };
+        return { result: {}, record: { milestone, files, note, shown: whatTheAppShows(v), why: whyItSaysSo(v) } };
       },
     },
   },
+  // a milestone is judged together with those before it
+  task: (u, { milestone }) => u.milestones.some(m => m.id === milestone) ? [u.intro, ...upTo(u, milestone).map((m, i) => `**Milestone ${i + 1}: ${m.title}**\n\n${m.prompt}`)].filter(Boolean).join("\n\n") : undefined,
   finished: (u, attempts) => attempts.some(a => a.action === "check" && u.milestones.every(m => a.data.milestones[m.id])),
   async check(u, c) {
     const [first] = u.solutions;

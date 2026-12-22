@@ -155,3 +155,30 @@ test("a milestone that breaks later is no longer reached", { timeout: 60_000 }, 
   fns(1, 2);
   assert.equal((await s.act("build", "check", { milestone: "two" })).json.status, "done");
 });
+
+test("an answer that was set aside explains itself, also after its unit changed or left", { timeout: 60_000 }, async () => {
+  const data = temp("data"), wrong = [{ path: "src/lib.rs", content: "pub fn one() -> i32 { 2 }" }];
+  const s = start({ data, change: c => { c.parts = [{ id: "p", title: "Part 1" }]; c.modules[0].part = "p"; } });
+  await s.act("task", "dispute", { files: wrong, note: "I counted twice" });
+  await s.act("build", "begin");
+  await s.act("build", "dispute", { milestone: "two", note: "" });
+  const list = async (x: typeof s) => (await x.send("GET", "/reviews")).json, [build, task] = await list(s);
+  assert.deepEqual(task.from, { course: "Demo", about: "For tests", part: "Part 1", module: "One", goal: "Try things", title: "Task", label: "Exercise" });
+  assert.deepEqual([task.task, task.files, task.note, task.here, task.today], ["Do it", wrong, "I counted twice", true, false]);
+  assert.match(task.shown, /1 of 1 tests fails/);
+  assert.match(task.why, /Is one: failed\n {2}Called: one\(\)\n {2}Expected: 1\n {2}Got: 2/);
+  assert.match(build.task, /Milestone 1: one[^]*Milestone 2: two/);
+  assert.ok(!JSON.stringify([build, task]).includes("Say 1") && !JSON.stringify(task).includes("{ 1 }"), "no solution is in it");
+  await s.act("task", "dispute", { files: [{ path: "src/lib.rs", content: "pub fn one() -> i32 { nope }" }], note: "" });
+  assert.match((await list(s))[0].why, /E0425[^]*nope/);
+
+  // from before the task was saved with an answer
+  for (const id of ["task", "gone"]) s.storage.record("demo", id, "dispute", { files: wrong, note: "", shown: "no" });
+  const [gone, old] = await list(s);
+  assert.deepEqual([old.task, old.from.title, old.today], ["Do it", "Task", true]);
+  assert.deepEqual([gone.task, gone.from, gone.today, gone.here], [undefined, undefined, false, false]);
+
+  const later = start({ data, change: c => { c.modules[0].units = c.modules[0].units.filter((u: any) => u.id !== "build"); Object.assign(unit(c, "task"), { title: "New", prompt: "Something else" }); } }), all = await list(later);
+  assert.deepEqual(all.at(-1), task);
+  assert.deepEqual(all.at(-2), { ...build, here: false });
+});

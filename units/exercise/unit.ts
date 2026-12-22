@@ -2,7 +2,7 @@ import { z } from "zod";
 import { checkTask, judge, learnerFiles, merge, type Reject, type Solution } from "../../engine/code-task.ts";
 import { answer, answerShape, find, reveal, revealShape, standings, viewQuestion } from "../../engine/questions.ts";
 import { safePath, type Outcome, type Question } from "../../engine/schema.ts";
-import { codeBlocks, questionAnswer, whatTheAppShows } from "../../engine/sheet.ts";
+import { codeBlocks, questionAnswer, whatTheAppShows, whyItSaysSo } from "../../engine/sheet.ts";
 import type { SourceFile, Trials, UnitType } from "../../engine/types.ts";
 
 type Exercise = {
@@ -49,10 +49,11 @@ const exercise: UnitType<Exercise> = {
       input: z.strictObject({ files: given, note: z.string().max(2000) }),
       run: async ({ unit, runner }, { files, note }) => {
         const mine = learnerFiles(unit.files, files, unit.learnerMayAddFiles), v = await judge(runner, { files: mine, tests: unit.tests, expect: unit.expect });
-        return { result: {}, record: { files: mine.filter(f => unit.files.find(s => s.path === f.path)?.editable ?? true), note, shown: whatTheAppShows(v) } };
+        return { result: {}, record: { files: mine.filter(f => unit.files.find(s => s.path === f.path)?.editable ?? true), note, shown: whatTheAppShows(v), why: whyItSaysSo(v) } };
       },
     },
   },
+  task: u => u.prompt,
   finished: (_, attempts) => attempts.some(a => a.action === "check" && a.data.passed),
   async check(u, c) {
     await checkTask(c, { label: "", starter: u.files, tests: u.tests, expect: u.expect, solutions: u.solutions, mustReject: u.mustReject, trials: u.trials });
