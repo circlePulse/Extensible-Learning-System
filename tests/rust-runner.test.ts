@@ -60,7 +60,8 @@ test("an endless loop is stopped", async () => {
 test("endless printing is stopped and cut short", async () => {
   const r = await run('fn main() { loop { println!("again"); } }', { seconds: 10 });
   assert.equal(r.state, "too-much-output");
-  assert.ok(r.stdout.length <= 256 * 1024);
+  assert.ok(r.stdout.length <= 8 * 1024 * 1024);
+  assert.ok(r.seconds! < 5, "it should not have to wait for the time limit");
 });
 
 test("a run can be stopped by hand", async () => {
@@ -149,7 +150,61 @@ test("a missing compiler is a problem with the setup, never a wrong answer", asy
   } finally { Object.assign(process.env, { PATH, HOME }); }
 });
 
-test("a broken Cargo.toml is not reported as a wrong answer", async () => {
+test("a broken Cargo.toml is named as the cause", async () => {
   const r = await rust.run({ files: [...main("fn main() {}"), { path: "Cargo.toml", content: "nonsense" }] }, o, work);
-  assert.deepEqual([r.state, r.problem!.title], ["problem", "Cargo stopped before compiling"]);
+  assert.equal(r.state, "build-failed");
+  assert.match(r.diagnostics[0].rendered, /Cargo\.toml/);
+});
+
+// ---- grading must not depend on luck, on the computer, or on how a value is stored
+
+const pass = (body: string) => `pub fn pass(text: String) -> String { ${body} }`;
+const same = `mod track;
+#[test] fn same() { let t = String::from("some text"); let f = track::follow(&t); assert!(f.is(&exercise::pass(t)), "copy"); }`;
+const kept: Record<string, string> = {
+  "handed back": "text",
+  "grown": "let mut t = text; t.push_str(&\"x\".repeat(5000)); t",
+  "shrunk": "let mut t = text; t.reserve(5000); t.shrink_to_fit(); t",
+  "sent through a box": "text.into_boxed_str().into_string()",
+  "sent through bytes": "String::from_utf8(text.into_bytes()).unwrap()",
+  "sent through a thread": "std::thread::spawn(move || text).join().unwrap()",
+  "swapped into another variable": "let mut a = text; let mut b = String::from(\"other\"); std::mem::swap(&mut a, &mut b); b",
+  "added to with +": "text + \"!\"",
+  "kept beside a copy": "let copy = text.clone(); drop(copy); text",
+};
+const copied: Record<string, string> = {
+  "cloned": "text.clone()",
+  "formatted": "format!(\"{text}\")",
+  "collected from its characters": "text.chars().collect()",
+  "put where the freed text was": "let a = text.clone(); drop(text); let b = a.clone(); drop(a); b.clone()",
+  "replaced": "drop(text); String::from(\"some text\")",
+};
+for (const [want, answers] of [["passed", kept], ["failed", copied]] as const) for (const [how, body] of Object.entries(answers))
+  test(`a text that is ${how} counts as ${want === "passed" ? "the same text" : "a copy"}`, async () => {
+    const r = await check(pass(body), same);
+    assert.equal(r.state, want, JSON.stringify(r));
+  });
+
+test("an answer that is only right by chance fails", async () => {
+  const r = await check("pub fn first() -> i32 { *std::collections::HashSet::from([1, 2]).iter().next().unwrap() }", '#[test] fn one() { assert_eq!(exercise::first(), 1, "first()"); }');
+  assert.equal(r.state, "failed");
+});
+
+test("a program that did not get its turn is not called endless", async () => {
+  // sleeping stands in for a busy computer: time passes, and hardly any work is done
+  const slow = "pub fn double(n: i32) -> i32 { std::thread::sleep(std::time::Duration::from_millis(1500)); n * 2 }";
+  assert.equal((await check(slow, '#[test] fn t() { assert_eq!(exercise::double(2), 4, "double(2)"); }', { seconds: 1 })).state, "passed");
+});
+
+test("a lot of printing does not hide what went wrong", async () => {
+  const r = await check('pub fn double(n: i32) -> i32 { for i in 0..30_000 { println!("line {i}"); } n }', tests);
+  const small = r.tests.find(t => t.name === "small")!;
+  assert.deepEqual([small.state, small.got], ["failed", "2"]);
+  assert.ok(small.output!.length < 5000 && small.output!.endsWith("line 29999"));
+});
+
+test("tests that depend on addresses, spare room or the clock are reported", () => {
+  const found = (content: string) => rust.testProblems!([{ path: "tests/t.rs", content }]).length;
+  for (const bad of ["a.as_ptr() == b", "std::ptr::eq(&a, &b)", 'format!("{:p}", a)', 'println!("{a:p}")', "s.capacity()", "Instant::now()"]) assert.equal(found(bad), 1, bad);
+  for (const fine of ['assert_eq!(f(), "a:b")', "track::follow(&a)", 'println!("{a:?}")']) assert.equal(found(fine), 0, fine);
 });

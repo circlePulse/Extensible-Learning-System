@@ -24,7 +24,7 @@
         extensions: [
           lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(), indentUnit.of("    "),
           syntaxHighlighting(classHighlighter), support.of([]), EditorState.readOnly.of(untrack(() => readonly)),
-          EditorView.contentAttributes.of({ "aria-label": `${untrack(() => label)}. Press Escape, then Tab, to leave the editor.`, spellcheck: "false" }),
+          EditorView.contentAttributes.of({ "aria-label": `${untrack(() => label)}. Press Escape, then Tab, to leave the editor.`, spellcheck: "false", tabindex: "0" }),
           keymap.of([{ key: "Mod-Enter", run: () => { onrun?.(); return true; } }, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.updateListener.of(u => {
             if (!u.docChanged || u.transactions.every(t => t.annotation(Transaction.remote))) return;
@@ -63,20 +63,20 @@
 <div class={["editor", { readonly }]} bind:this={box}></div>
 
 <style>
-  .editor { background: var(--code); border-radius: 7px; box-shadow: inset 0 3px 6px #000a, 0 1px #fff; overflow: hidden }
-  .editor :global(.cm-editor) { color: var(--cink); font: 15px/28px var(--fm); min-height: 200px; max-height: 60vh; outline: none }
-  .editor :global(.cm-editor.cm-focused) { outline: 3px solid var(--foc); outline-offset: -3px; border-radius: 7px }
-  .editor :global(.cm-scroller) { font: inherit; line-height: 28px; padding: 10px 0; overflow: auto }
-  .editor :global(.cm-content) { padding: 0; caret-color: var(--cink) }
-  .editor :global(.cm-gutters) { background: none; color: var(--com); border: 0; font-size: 13px }
-  .editor :global(.cm-activeLineGutter) { background: none; color: var(--cink) }
-  .editor :global(.cm-cursor) { border-left: 2px solid var(--cink) }
-  .editor :global(.cm-selectionBackground), .editor :global(.cm-focused .cm-selectionBackground) { background: #55605a !important }
-  .editor :global(.cm-matchingBracket) { background: #55605a !important; color: inherit !important }
-  .editor :global(.cm-lintRange-error) { background: color-mix(in srgb, var(--errc) 26%, transparent); box-shadow: inset 0 -2px var(--errc) }
-  .editor :global(.cm-lintRange-warning) { background: none; box-shadow: inset 0 -2px #c9a94f }
-  .editor :global(.cm-tooltip) { background: #f6f7f2; color: var(--ink); border: 1px solid #9ba199; border-radius: 6px; font: 14px/1.45 var(--fm); max-width: min(560px, 80vw); overflow: hidden }
-  .editor :global(.cm-diagnostic) { padding: 8px 12px; border-left: 4px solid var(--err); white-space: pre-wrap }
-  .editor :global(.cm-diagnostic-warning) { border-left-color: #c9a94f }
+  .editor { background: var(--code); border-radius: 8px; box-shadow: inset 0 3px 7px #000a, 0 1px var(--shine); overflow: hidden }
+  .editor :global(.cm-editor) { color: var(--cink); font: 400 14px/28px var(--fm); font-stretch: 80%; min-height: 200px; max-height: 62vh; outline: none }
+  .editor :global(.cm-editor.cm-focused) { outline: 2px solid light-dark(#5d9bff, #62a0ff); outline-offset: -2px; border-radius: 8px }
+  .editor :global(.cm-scroller) { font: inherit; line-height: 28px; padding: 10px 0; overflow: auto; scrollbar-color: #566064 transparent }
+  .editor :global(.cm-content) { padding: 0; caret-color: var(--own) }
+  .editor :global(.cm-gutters) { background: none; color: var(--com); border: 0; font-size: 12.5px } .editor :global(.cm-lineNumbers .cm-gutterElement) { padding: 0 12px 0 14px }
+  .editor :global(.cm-activeLineGutter) { background: none; color: #fff }
+  .editor :global(.cm-cursor) { border-left: 2px solid var(--own) }
+  .editor :global(.cm-selectionBackground), .editor :global(.cm-focused .cm-selectionBackground) { background: #46555b !important }
+  .editor :global(.cm-matchingBracket) { background: #46555b !important; color: inherit !important }
+  .editor :global(.cm-lintRange-error) { background: color-mix(in srgb, var(--errc) 24%, transparent); box-shadow: inset 0 -2px var(--errc) }
+  .editor :global(.cm-lintRange-warning) { background: none; box-shadow: inset 0 -2px var(--warn) }
+  .editor :global(.cm-tooltip) { background: var(--key); color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 10px 26px #0006; font: 430 13px/1.55 var(--fm); font-stretch: 80%; max-width: min(560px, 80vw); overflow: hidden }
+  .editor :global(.cm-diagnostic) { padding: 9px 13px; border-left: 4px solid var(--err); white-space: pre-wrap }
+  .editor :global(.cm-diagnostic-warning) { border-left-color: var(--warn) }
   .readonly :global(.cm-editor) { opacity: .92 }
 </style>

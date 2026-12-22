@@ -24,7 +24,7 @@
     {#if b.type === "prose"}<Markdown text={b.text} />
     {:else if b.type === "callout"}<div class={["callout", b.tone, { lcd: b.tone === "rule" }]}><Markdown text={b.text} /></div>
     {:else if b.type === "diagram"}<Stepper diagram={b.diagram} {language} />
-    {:else if b.type === "check"}<div class="check"><Question question={b.question} answered={unit.view.answered[b.question.id]} onanswer={a => act("answer", a)} again /></div>
+    {:else if b.type === "check"}<div class="check well"><Question question={b.question} answered={unit.view.answered[b.question.id]} onanswer={a => act("answer", a)} again /></div>
     {:else if b.actions.includes("run")}
       <div class="code" data-block={i}>
         <Editor value={code[i] ?? b.code} path={b.path} {language} label="Example code. You can change it." diagnostics={ran[i]?.report.diagnostics ?? []} onchange={t => { code[i] = t; if (ran[i]) ran[i] = { ...ran[i], report: { ...ran[i].report, diagnostics: [] }, notes: [] }; }} onrun={() => run(i)} />
@@ -38,8 +38,8 @@
 </div>
 
 <style>
-  .lesson { display: grid; gap: 22px }
-  .code { max-width: 760px } .code :global(.cm-editor) { min-height: 0 } .row { margin-top: 12px } .ran { margin-top: 14px }
-  .callout { max-width: 760px } .callout:not(.lcd) { padding: 4px 0 4px 18px; border-left: 4px solid var(--ink) } .callout.warning { border-color: var(--err) } .callout.contrast { border-color: var(--bor) } .callout.lcd { font-weight: 500; font-size: 16px }
-  .check { max-width: 760px; padding-top: 20px; border-top: 1px solid var(--line) }
+  .lesson { display: grid; gap: 24px }
+  .code :global(.cm-editor) { min-height: 0 } .row { margin-top: 14px } .ran { margin-top: 16px }
+  .callout:not(.lcd) { padding: 15px 20px; border-radius: 8px } .callout.warning { background: light-dark(#ffe3d6, #43231a); box-shadow: inset 0 0 0 1px light-dark(#b9240f40, #ff8a7240) } .callout.contrast, .callout.note { background: light-dark(#dfeafc, #1b2b44); box-shadow: inset 0 0 0 1px light-dark(#1c62d638, #62a0ff40) } .callout:not(.lcd) :global(code) { background: light-dark(#0b101312, #ffffff1a) !important } .callout.lcd { font-weight: 500 }
+  .check { padding: 22px clamp(16px, 3vw, 26px) }
 </style>

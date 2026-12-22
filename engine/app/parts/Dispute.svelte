@@ -15,5 +15,5 @@
 {/if}
 
 <style>
-  form { display: grid; gap: 8px; max-width: 60ch } textarea { width: 100%; padding: 10px 12px; border: 1px solid #9ba199; border-radius: 6px; background: #f6f7f2; resize: vertical }
+  form { display: grid; gap: 10px; max-width: 60ch; animation: rise .25s var(--out) } textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 7px; background: var(--key); resize: vertical }
 </style>

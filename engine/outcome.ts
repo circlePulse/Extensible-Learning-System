@@ -7,7 +7,7 @@ export const errorCodes = (r: RunReport) => [...new Set(r.diagnostics.filter(d =
 
 const states: Record<RunReport["state"], string> = {
   "ok": "it ran", "build-failed": "it did not compile", "crashed": "it crashed", "timed-out": "it did not finish in time",
-  "too-much-output": "it printed without stopping", "stopped": "it was stopped", "problem": "the app could not run it",
+  "too-much-output": "it printed without stopping", "too-much-memory": "it kept asking for more memory", "stopped": "it was stopped", "problem": "the app could not run it",
 };
 
 // Compares what really happened with what the course promised. Returns every difference.

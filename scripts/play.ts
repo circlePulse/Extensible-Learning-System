@@ -36,12 +36,12 @@ for (const folder of findCourses(given ? [given] : [])) {
       let failed = false;
       const check = (ok: boolean, what: string, detail?: string) => { failed ||= !ok; expect(ok, `${u.id}: ${what}`, detail); };
       page.on("pageerror", e => check(false, "no errors in the page", e.message));
-      page.on("console", m => { if (m.type() === "error") check(false, "no errors in the console", m.text()); });
+      const t = stage(page, check);
+      page.on("console", m => { if (m.type() === "error" && !t.failing) check(false, "no errors in the console", m.text()); });
       page.setDefaultTimeout(20_000);
       try {
         await page.goto(`http://localhost:${port}/#/${loaded.course.id}/unit/${u.id}`);
         await page.locator(`article[data-type="${u.type}"]`).waitFor();
-        const t = stage(page, check);
         await ((await import(pathToFileURL(join(root, "units", u.type, "play.ts")).href)).default as Player)(page, u, t);
         t.expect(await t.status() === "done", "finished at the end");
         t.expect(openStorage(data).progress(loaded.course.id)[u.id] === "done", "the progress is saved");

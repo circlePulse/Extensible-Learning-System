@@ -1,6 +1,6 @@
 import { checkDiagram } from "../../engine/check-diagram.ts";
 import { differences } from "../../engine/outcome.ts";
-import { answerShape, find, grade, viewQuestion } from "../../engine/questions.ts";
+import { answerShape, find, grade, recall, save, viewQuestion } from "../../engine/questions.ts";
 import type { Diagram, Outcome, Question } from "../../engine/schema.ts";
 import { questionAnswer } from "../../engine/sheet.ts";
 import type { UnitType } from "../../engine/types.ts";
@@ -34,12 +34,15 @@ const lesson: UnitType<Lesson> = {
     blocks: u.blocks.map(b => b.type === "check" ? { type: "check", question: viewQuestion(b.question) }
       : b.type === "code" ? { type: "code", path: b.path, code: b.code.trimEnd(), actions: b.actions }
       : b.type === "diagram" ? { type: "diagram", diagram: { kind: b.diagram.kind, steps: b.diagram.steps } } : b),
-    answered: Object.fromEntries(attempts.filter(a => a.action === "answer").map(a => [a.data.question, { answer: a.data, grade: grade(find(questions(u), a.data.question), a.data) }])),
+    answered: Object.fromEntries(attempts.filter(a => a.action === "answer").flatMap(a => {
+      const q = questions(u).find(q => q.id === a.data.question), answer = q && recall(q, a.data);
+      return answer ? [[q.id, { answer, grade: grade(q, answer) }]] : [];
+    })),
   }),
   actions: {
     answer: {
       input: answerShape,
-      run: async ({ unit }, a) => { const result = grade(find(questions(unit), a.question), a); return { result, record: { ...a, correct: result.correct } }; },
+      run: async ({ unit }, a) => { const q = find(questions(unit), a.question); return { result: grade(q, a), record: save(q, a) }; },
     },
     run: {
       input: z.strictObject({ block: z.number().int(), code: z.string().max(100_000) }),

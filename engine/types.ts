@@ -3,6 +3,7 @@ import type { Kit } from "./schema.ts";
 
 export type SourceFile = { path: string; content: string; editable: boolean };
 export type CodeFile = { path: string; content: string };
+export type Trials = Record<"accept" | "reject", { title: string; content: string }[]>;
 
 // ---- what a runner reports back. "problem" always means the app or the setup is at fault, never the learner.
 export type Span = { path: string; line: number; column: number; endLine: number; endColumn: number; label?: string; primary: boolean };
@@ -10,7 +11,7 @@ export type Diagnostic = { level: "error" | "warning"; code?: string; message: s
 export type Problem = { title: string; detail: string };
 
 export type RunReport = {
-  state: "ok" | "build-failed" | "crashed" | "timed-out" | "too-much-output" | "stopped" | "problem";
+  state: "ok" | "build-failed" | "crashed" | "timed-out" | "too-much-output" | "too-much-memory" | "stopped" | "problem";
   diagnostics: Diagnostic[];
   stdout: string;
   stderr: string;
@@ -44,6 +45,7 @@ export type Setup = { ok: boolean; version: string; tools: Tool[] };
 export type Job = {
   name?: string; // package name; defaults to "exercise"
   files: CodeFile[];
+  folder?: string; // a project to copy as it is. "files" then replace what is in it
   slot?: string; // jobs in different slots can run side by side
   args?: string[];
   stdin?: string;
@@ -58,6 +60,8 @@ export interface Runner {
   setup(options: unknown, workFolder: string): Promise<Setup>;
   run(job: Job, options: unknown, workFolder: string): Promise<RunReport>;
   test(job: Job & { tests: CodeFile[] }, options: unknown, workFolder: string): Promise<TestReport>;
+  // what makes the tests of a course unreliable, such as depending on memory addresses or on the clock
+  testProblems?(tests: CodeFile[]): string[];
   // files a learner needs to open a project on its own, outside the app
   projectFiles?(name: string, options: unknown): CodeFile[];
   // rules of the language that a diagram has to obey; returns what is wrong
@@ -77,6 +81,7 @@ export type BoundRunner = {
   run(job: Job): Promise<RunReport>;
   test(job: Job & { tests: CodeFile[] }): Promise<TestReport>;
   projectFiles(name: string): CodeFile[];
+  testProblems(tests: CodeFile[]): string[];
   sceneProblems(kind: string, scenes: unknown[]): string[];
 };
 

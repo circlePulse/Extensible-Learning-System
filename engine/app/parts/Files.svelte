@@ -10,10 +10,12 @@
 </script>
 
 {#if tabs.length > 1 || onadd}
-  <div class="tabs" role="tablist" aria-label="Files">
+  <div class="tabs">
+    <div role="tablist" aria-label="Files">
     {#each tabs as t (t.path)}
       <button role="tab" aria-selected={t === tab} onclick={() => { open = t.path; }}>{t.path}{#if t.note}<small>{t.note}</small>{/if}{#if errors(t.path)}<i aria-label="has errors"></i>{/if}</button>
     {/each}
+    </div>
     {#if onadd}<button onclick={() => { adding = !adding; }}>Add file</button>{/if}
   </div>
   {#if adding}<form class="row" onsubmit={add}><input aria-label="Path of the new file" placeholder="src/name" bind:value={name} /><button class="button">Add</button>{#if complaint}<span class="no">{complaint}</span>{/if}</form>{/if}
@@ -21,9 +23,9 @@
 {#key tab.path}<Editor value={tab.content} path={tab.path} {language} {diagnostics} readonly={tab.readonly} label="Code in {tab.path}" onchange={text => onchange(tab.path, text)} {onrun} />{/key}
 
 <style>
-  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px }
-  .tabs button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 5px; background: none; font: 14px/1 var(--fm); color: var(--mut) }
-  .tabs button:hover { background: #dadfd6 } .tabs [aria-selected=true] { background: var(--code); color: var(--cink) }
-  small { font: 13px/1 var(--f); opacity: .85 } i { width: 9px; height: 9px; border-radius: 50%; background: var(--errc) }
-  form { margin-bottom: 8px } input { min-height: 44px; padding: 0 12px; border: 1px solid #9ba199; border-radius: 6px; background: #f6f7f2; font-family: var(--fm); font-size: 15px }
+  .tabs, .tabs > div { display: flex; flex-wrap: wrap; gap: 4px } .tabs { margin-bottom: 6px }
+  .tabs button { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 13px; border: 0; border-radius: 7px; background: none; font: 500 13px/1 var(--fm); font-stretch: 80%; color: var(--mut) }
+  .tabs button:hover { background: var(--pn2); color: var(--ink) } .tabs [aria-selected=true], .tabs [aria-selected=true]:hover { background: var(--code); color: var(--cink); box-shadow: 0 1px var(--shine) }
+  small { font: 13px/1 var(--f) } i { width: 9px; height: 9px; border-radius: 50%; background: var(--errc); box-shadow: 0 0 7px var(--errc) }
+  form { margin-bottom: 8px } input { min-height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 7px; background: var(--key); font-family: var(--fm); font-stretch: 80%; font-size: 14px }
 </style>
