@@ -67,12 +67,12 @@
 {/if}
 
 <style>
-  .reset { display: flex; align-items: center; justify-content: flex-end; gap: 4px 12px; flex-wrap: wrap; font-size: 15px; color: var(--quiet, var(--mut)) }
+  .reset { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; font-size: 15px; color: var(--quiet, var(--mut)) } .reset p:not(:empty) { margin-right: 12px }
   .reset button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 11px; border: 0; border-radius: 7px; background: none; color: inherit; font-weight: 560 } .reset button:hover:not(:disabled) { background: var(--over, light-dark(#0b10130f, #ffffff12)); color: var(--loud, var(--ink)) } .reset button:disabled { opacity: .5 }
   .reset .undo { color: var(--loud, var(--ink)); box-shadow: inset 0 0 0 1px var(--rim, var(--line)) }
   svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: rotate .35s var(--snap) } button:hover svg { rotate: -50deg } button:active svg { rotate: -360deg }
   .bad { color: var(--err) }
   dialog { width: min(500px, calc(100vw - 28px)); max-width: none; margin: auto; padding: 0; border: 0; border-radius: 12px; background: var(--pn); color: var(--ink); box-shadow: inset 0 1px var(--shine), 0 24px 70px #000a } dialog::backdrop { background: #0b1013a6 } dialog[open] { animation: rise .2s var(--out) }
   .box { display: grid; gap: 14px; padding: 24px 26px } h2 { overflow-wrap: anywhere } p + p { margin-top: 10px } .row { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 } .sure { color: var(--err) }
-  section { padding-top: 14px; border-top: 1px solid var(--line) } h3 { font-size: 16px } li { display: flex; align-items: center; justify-content: space-between; gap: 14px } li span { font-size: 16px } .note { color: var(--mut); font-size: 15px }
+  section { padding-top: 14px; border-top: 1px solid var(--line) } h3 { font-size: 16px } li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; line-height: 1.35 } li span { font-size: 16px } .link { flex: none } .note { color: var(--mut); font-size: 15px }
 </style>
