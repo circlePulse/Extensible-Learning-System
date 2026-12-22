@@ -6,9 +6,10 @@
   import Glyph from "../parts/Glyph.svelte";
   import Meter from "../parts/Meter.svelte";
   import Notice from "../parts/Notice.svelte";
+  import Reset from "../parts/Reset.svelte";
   import Status from "../parts/Status.svelte";
   import Strip from "../parts/Strip.svelte";
-  let { course, module }: { course: CourseSummary; module?: string } = $props();
+  let { course, module, refresh }: { course: CourseSummary; module?: string; refresh: () => Promise<void> } = $props();
 
   const units = $derived(unitsOf(course)), done = $derived(doneIn(units)), next = $derived(nextUnit(course)), home = $derived(next && homeOf(course, next.id));
   let open = $state<Record<string, boolean>>(untrack(() => { const first = module ?? (nextUnit(course) && homeOf(course, nextUnit(course)!.id)?.id) ?? course.modules[0].id; return { [first]: true }; }));
@@ -53,11 +54,13 @@
                 <li><a href="#/{course.id}/unit/{u.id}" class={{ next: u.id === next?.id }}><span class="at">{i + 1}</span><Glyph type={u.type} /><span class="name">{u.title}</span><span class="type">{u.label}</span><Status unit={u} short /></a></li>
               {/each}
             </ol>
+            <div class="foot"><Reset {course} kind="module" name={m.title} units={m.units} after={refresh} /></div>
           </div></div>
         </section>
       {/each}
     </section>
   {/each}
+  <div class="foot"><Reset {course} kind="course" name={course.title} {units} after={refresh} /></div>
 </div>
 
 <style>
@@ -80,6 +83,7 @@
   .drawer { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s var(--out) } .drawer > div { overflow: hidden; visibility: hidden; transition: visibility .3s } .open .drawer { grid-template-rows: 1fr } .open .drawer > div { visibility: visible }
   ol { display: grid; grid-auto-flow: column; grid-template: repeat(var(--rows), auto) / repeat(2, minmax(0, 1fr)); gap: 0 28px; margin: 4px 20px 0 34px; padding: 8px 0 16px; border-top: 1px solid var(--line) }
   ol a { display: grid; grid-template-columns: 22px 18px minmax(0, 1fr) auto 12px; gap: 12px; align-items: center; min-height: 42px; padding: 6px 12px 6px 6px; border-radius: 7px; color: inherit; text-decoration: none; font-size: 16px; line-height: 1.3 } ol a:hover { background: light-dark(#0b101312, #ffffff14) }
+  .foot:empty { display: none } .foot { padding: 0 20px 14px } .case > .foot { padding: 14px 6px 0; --quiet: var(--rmut); --loud: var(--rink); --rim: #ffffff38; --over: #ffffff14; --foc: #8ab8ff }
   .at { text-align: right; color: var(--mut); font: 500 13px/1 var(--fm); font-stretch: 85% } .name { font-weight: 560 } .type { font-size: 14px; color: var(--mut) } ol :global(.glyph) { color: var(--mut) } .next { background: light-dark(#ff5f1f1f, #ff5f1f26) }
   @media (max-width: 1120px) { .face { grid-template-columns: minmax(0, 1fr) auto } .face :global(.strip) { grid-column: 1 / -1; grid-row: 2; margin-left: 26px } .top { grid-template-columns: minmax(0, 1fr) auto } .now { grid-column: 1 / -1; grid-row: 2 } }
   @media (max-width: 760px) { .case { padding: 10px; border-radius: 10px } .case::before, .case::after { display: none } .face :global(.strip) { display: none } .top { padding: 18px; grid-template-columns: minmax(0, 1fr) } .go { justify-self: start } ol { grid-auto-flow: row; grid-template: none / minmax(0, 1fr); margin-inline: 12px } .total span { white-space: normal } }

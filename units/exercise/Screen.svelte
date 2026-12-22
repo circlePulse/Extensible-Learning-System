@@ -66,7 +66,7 @@
   <div class="desk">
     <Files {tabs} {language} diagnostics={stale ? [] : report?.diagnostics ?? []} onchange={change} onrun={check} onadd={mayAdd ? add : undefined} />
     <p class="row"><button class="button main" disabled={busy} onclick={check} data-action="check">{busy ? "Checking…" : "Check my answer"}</button>
-      {#if before}<button class="button" onclick={undo}>Undo reset</button>{:else}<button class="button" disabled={!changed} onclick={reset}>Reset</button>{/if}</p>
+      {#if before}<button class="button" onclick={undo}>Put my code back</button>{:else}<button class="button" disabled={!changed} onclick={reset}>Reset code</button>{/if}</p>
     <div class={["results", { stale }]} data-verdict={busy ? "busy" : !verdict ? "none" : verdict.problem ? "problem" : verdict.passed ? "passed" : "failed"}>
       {#if busy || !verdict?.problem}
         <Display verdict={busy ? "busy" : !verdict ? "none" : verdict.passed ? "passed" : "failed"} stale={stale && !busy} title={busy || !verdict ? "" : verdict.passed ? "Correct" : "Not yet"}>

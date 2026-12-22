@@ -5,6 +5,7 @@
   import Glyph from "../parts/Glyph.svelte";
   import Notice from "../parts/Notice.svelte";
   import Patch from "../parts/Patch.svelte";
+  import Reset from "../parts/Reset.svelte";
 
   // Each unit type brings its own screen. One that needs more than a column of text says so with "export const wide = true".
   const screens = import.meta.glob<{ default: Component<ScreenProps>; wide?: boolean }>("../../../units/*/Screen.svelte", { eager: true });
@@ -12,7 +13,7 @@
 
   let unit = $state.raw<UnitPage>();
   let fault = $state(""), missing = $state("");
-  const units = $derived(unitsOf(course)), home = $derived(homeOf(course, id)), part = $derived(home && partOf(course, home));
+  const units = $derived(unitsOf(course)), summary = $derived(units.find(u => u.id === id)), home = $derived(homeOf(course, id)), part = $derived(home && partOf(course, home));
   const at = $derived(units.findIndex(u => u.id === id)), before = $derived(units[at - 1]), after = $derived(units[at + 1]);
   const base = $derived(`courses/${course.id}/units/${id}`);
   const screen = $derived(unit && screens[`../../../units/${unit.type}/Screen.svelte`]), Screen = $derived(screen?.default);
@@ -21,16 +22,34 @@
   async function reload() { try { unit = await api<UnitPage>(base); } catch (e) { missing = (e as Error).message; } }
   $effect(() => { void id; reload().then(tick).then(() => onready?.()); });
 
+  // A reset waits for what is still being saved, and then the screen is built again from the start.
+  let open = $state(true), touched = $state(false);
+  const waiting = new Set<Promise<unknown>>();
+  function send(path: string, body: unknown, method?: string) {
+    const sent = api(`${base}/${path}`, body, method);
+    waiting.add(sent);
+    sent.finally(() => waiting.delete(sent)).catch(() => {});
+    return sent;
+  }
+  async function shut() {
+    open = false;
+    await tick();
+    do { await Promise.allSettled(waiting); await new Promise(r => setTimeout(r)); } while (waiting.size);
+  }
+  async function anew() { touched = false; await Promise.all([reload(), refresh()]); open = true; }
+  function touch() { if (!touched) { touched = true; refresh(); } }
+
   const act: ScreenProps["act"] = async (action, input = {}) => {
     fault = "";
     try {
-      const { result, status } = await api(`${base}/${action}`, input);
+      const { result, status, used } = await send(action, input);
+      if (used) touch();
       if (unit && status !== unit.status) { unit = { ...unit, status }; refresh(); }
       return result;
     } catch (e) { fault = (e as Error).message; }
   };
   const saveDraft: ScreenProps["saveDraft"] = async files => {
-    try { await api(`${base}/draft`, { files }, "PUT"); if (fault.startsWith("Your code")) fault = ""; } catch (e) { fault = `Your code could not be saved. ${(e as Error).message}`; }
+    try { await send("draft", { files }, "PUT"); if (files) touch(); if (fault.startsWith("Your code")) fault = ""; } catch (e) { fault = `Your code could not be saved. ${(e as Error).message}`; }
   };
 </script>
 
@@ -40,10 +59,11 @@
     {#if missing}<h1>This unit could not be opened</h1><p class="gap">{missing}</p>
     {:else if unit}
       <header>
-        <p class="path">
+        <div class="top"><p class="path">
           {#if home}<a href="#/{course.id}/module/{home.id}">{home.title}</a><svg viewBox="0 0 8 12" aria-hidden="true"><path d="m2 2 4 4-4 4" /></svg>{/if}
           <span><Glyph type={unit.type} size={16} />{unit.label}</span>
         </p>
+        {#if summary}<Reset {course} kind="unit" name={unit.title} units={[summary]} used={touched || summary.used} before={shut} after={anew} />{/if}</div>
         <h1>{unit.title}</h1>
       </header>
       {#if unit.check.state !== "passed"}
@@ -55,7 +75,7 @@
           <p><a class="button main" href="#/{course.id}/checks">Open Setup and checks</a></p>
         </div>
       {:else if Screen}
-        <div class="body"><Screen {unit} language={course.language} {act} {saveDraft} {reload} /></div>
+        <div class="body">{#if open}<Screen {unit} language={course.language} {act} {saveDraft} {reload} />{/if}</div>
       {/if}
       {#if fault}<div class="lcd fault" role="alert">{fault}<br>This is a problem with the app, not with your answer.</div>{/if}
     {/if}
@@ -72,7 +92,7 @@
 <style>
   .sheet { min-height: calc(100vh - var(--top) - 72px); background: var(--pn); padding: 30px clamp(18px, 3vw, 48px) 48px; view-transition-name: work }
   article.panel { background: none; box-shadow: none; padding: 0; border-radius: 0; max-width: 800px; margin-inline: auto; container-type: inline-size } article.broad { max-width: 1480px }
-  .path { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 15px; color: var(--mut) } .path a { color: inherit; text-underline-offset: 3px } .path svg { width: 7px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round } .path span { display: inline-flex; align-items: center; gap: 7px }
+  .top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; min-height: 36px } .path { display: flex; align-items: center; gap: 9px; font-size: 15px; color: var(--mut) } .path a { color: inherit; text-underline-offset: 3px } .path svg { width: 7px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round } .path span { display: inline-flex; align-items: center; gap: 7px }
   .body { margin-top: 20px } .fault { margin-top: 20px }
   .turn { position: sticky; z-index: 5; bottom: 0; display: flex; align-items: center; gap: 18px; min-height: 72px; padding: 8px clamp(14px, 3vw, 48px); background: linear-gradient(var(--key), var(--pn2)); box-shadow: 0 -1px var(--line), 0 -8px 22px #0b10131a; view-transition-name: turn }
   .back { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px 0 4px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.3; font-weight: 540 } .back:hover { background: light-dark(#0b10130f, #ffffff12) } .back svg { flex: none; width: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round } .back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } small { display: block; font-size: 13px; font-weight: 400; color: var(--mut) }

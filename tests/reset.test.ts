@@ -107,6 +107,19 @@ test("a reset that cannot move the folder changes nothing", async () => {
   assert.deepEqual((await s.summary()).resets, []);
 });
 
+test("a unit cannot be reset while its code is being checked", async () => {
+  const s = start();
+  await s.act("quiz", "answer", { question: "a", options: [0], round: 1 });
+  const check = s.act("task", "check", { files: [{ path: "src/lib.rs", content: "pub fn one() -> i32 { 1 }" }] });
+  await new Promise(r => setTimeout(r, 30));
+  const refused = await s.send("POST", "/reset", {});
+  assert.equal(refused.status, 409, JSON.stringify(refused.json));
+  assert.equal((await s.send("POST", "/reset", { units: ["quiz"] })).status, 200); // other units are free
+  assert.equal((await check).result.passed, true);
+  assert.deepEqual((await s.reset()).units, ["task"]);
+  assert.equal((await s.status()).task, undefined);
+});
+
 test("only units with work are reset, whatever names are sent", async () => {
   const s = start();
   await s.act("task", "hint", { hint: 0 });

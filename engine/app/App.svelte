@@ -87,7 +87,7 @@
       {#if route.page === "checks"}<Checks {course} refresh={() => load(route.id)} />
       {:else if route.page === "reviews"}<Reviews {course} />
       {:else if route.page === "unit"}{#key route.unit}<Unit {course} id={route.unit} refresh={() => load(route.id)} onready={() => arrived()} />{/key}
-      {:else}<Course {course} module={route.page === "module" ? route.unit : undefined} />{/if}
+      {:else}<Course {course} module={route.page === "module" ? route.unit : undefined} refresh={() => load(route.id)} />{/if}
     {/if}
   </main>
 </div>

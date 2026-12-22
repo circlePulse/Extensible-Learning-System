@@ -109,6 +109,8 @@ A `trace`, and a diagram in a lesson, can show a program that does not run to it
 
 Wherever a unit asks a question, a wrong answer never shows the right one. After two different wrong answers the learner can ask to see it. In a quiz only the first try counts.
 
+A unit, a module or the whole course can be reset, and every reset can be undone. The work is kept in the `resets` table and folder of the learner's data until then. A unit type needs nothing for this, as long as it keeps its state in attempts, the draft and the project folder.
+
 ## Extend the player
 
 New kinds are folders, and they are picked up without changing the engine.

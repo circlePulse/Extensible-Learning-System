@@ -30,7 +30,7 @@
       <div class="code" data-block={i}>
         <Editor value={code[i] ?? b.code} path={b.path} {language} label="Example code. You can change it." diagnostics={ran[i]?.report.diagnostics ?? []} onchange={t => { code[i] = t; if (ran[i]) ran[i] = { ...ran[i], report: { ...ran[i].report, diagnostics: [] }, notes: [] }; }} onrun={() => run(i)} />
         <p class="row"><button class="button main" disabled={busy >= 0} onclick={() => run(i)}>{busy === i ? "Running…" : "Run"}</button>
-          {#if code[i] !== undefined && code[i] !== b.code}<button class="button" onclick={() => { delete code[i]; delete ran[i]; }}>Reset</button>{/if}</p>
+          {#if code[i] !== undefined && code[i] !== b.code}<button class="button" onclick={() => { delete code[i]; delete ran[i]; }}>Reset code</button>{/if}</p>
         {#if ran[i]}<div class="ran"><Report report={ran[i].report} notes={ran[i].notes} problem={ran[i].report.problem} /></div>{/if}
       </div>
     {:else}<div class="code"><CodeView code={b.code} {language} /></div>{/if}
