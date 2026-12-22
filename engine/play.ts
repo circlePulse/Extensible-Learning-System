@@ -11,6 +11,9 @@ export type Stage = {
   stepThrough(steps: number): Promise<void>;
 };
 
+// all pages of a browser share one clipboard, so units that are played side by side take turns
+let clipboard = Promise.resolve();
+
 export function stage(page: Page, expect: Stage["expect"]): Stage {
   const article = page.locator("article.panel");
   const box = (q: Question) => page.locator(`[data-question="${q.id}"]`);
@@ -33,11 +36,13 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
   const t: Stage = {
     expect,
     status: async () => await article.getAttribute("data-status") ?? "",
-    async paste(text) {
-      await page.evaluate(x => navigator.clipboard.writeText(x), text);
-      await page.locator(".cm-content").first().click();
-      await page.keyboard.press("ControlOrMeta+a");
-      await page.keyboard.press("ControlOrMeta+v");
+    paste(text) {
+      return clipboard = clipboard.catch(() => {}).then(async () => {
+        await page.evaluate(x => navigator.clipboard.writeText(x), text);
+        await page.locator(".cm-content").first().click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.press("ControlOrMeta+v");
+      });
     },
     async answer(q, right) {
       const b = box(q);
