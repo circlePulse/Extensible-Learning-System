@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Question } from "./schema.ts";
+import type { Attempt } from "./types.ts";
 
 export const answerShape = z.strictObject({
   question: z.string(),
@@ -46,10 +47,12 @@ export function grade(q: Question, a: Answer): Grade {
 
 // Answers are saved by their texts, because the author may change the order of the options later. (An older version
 // saved positions, which are still read.)
-export type Saved = { question: string; correct: boolean; chosen?: string[] | [string, string][]; options?: number[]; pairs?: [number, number][] };
+// "hidden" marks a wrong answer after which the right one was kept secret.
+export type Saved = { question: string; correct: boolean; hidden?: true; chosen?: string[] | [string, string][]; options?: number[]; pairs?: [number, number][] };
 export function save(q: Question, a: Answer): Saved {
   const chosen = q.kind === "connect" ? (a.pairs ?? []).map(([l, r]) => [q.left[l], q.right[r]] as [string, string]) : (a.options ?? []).map(at => q.options[at].text);
-  return { question: q.id, chosen, correct: grade(q, a).correct } as Saved;
+  const { correct } = grade(q, a);
+  return { question: q.id, chosen, correct, ...(correct ? {} : { hidden: true }) } as Saved;
 }
 // The saved answer in terms of the question as it is now, or nothing if it mentions something that is gone.
 export function recall(q: Question, s: Saved): Answer | undefined {
@@ -66,4 +69,55 @@ export function find(questions: Question[], id: string): Question {
   const q = questions.find(q => q.id === id);
   if (!q) throw new Error(`There is no question called "${id}" in this unit.`);
   return q;
+}
+
+// ---- where the learner stands with a question. Nothing in here gives the right answer away until the question is over.
+export type Standing = {
+  wrong: Answer[]; // the different wrong answers so far, oldest first
+  close?: { right: number; of: number }; // how many parts of the last wrong answer were right, when it had more than one part
+  may: boolean; // the learner may ask for the answer now
+  over?: { how: "right" | "shown"; alone: boolean; grade: Grade }; // alone: right, without having seen the answer before
+};
+
+// How many different wrong answers it takes before the learner may see the right one. With two options, one wrong answer leaves nothing to guess.
+const patience = (q: Question) => q.kind === "choice" && q.options.length === 2 ? 1 : 2;
+
+// A question that is over can be answered again, which starts it afresh.
+export function standing(q: Question, attempts: Attempt[]): Standing {
+  const whole = grade(q, { question: q.id }), same = (a: Answer) => JSON.stringify([[...a.options ?? []].sort(), [...a.pairs ?? []].sort()]);
+  let wrong: Answer[] = [], over: Standing["over"], seen = false, known = false;
+  const end = (how: "right" | "shown") => { over = { how, alone: how === "right" && !seen, grade: { ...whole, correct: how === "right" } }; known = true; seen ||= how === "shown"; };
+  for (const { action, data } of attempts) {
+    if (data?.question !== q.id) continue;
+    if (action === "reveal") { end("shown"); continue; }
+    const answer = recall(q, data);
+    if (!answer) continue;
+    if (over) { over = undefined; wrong = []; }
+    if (grade(q, answer).correct) { end("right"); continue; }
+    wrong = [...wrong.filter(w => same(w) !== same(answer)), answer];
+    // the first version of the app showed the right answer together with every wrong one
+    if (!data.hidden) end("shown");
+  }
+  return { wrong, close: over || !wrong.length ? undefined : closeness(q, wrong.at(-1)!), may: !over && !!wrong.length && (known || wrong.length >= patience(q)), over };
+}
+function closeness(q: Question, a: Answer): Standing["close"] {
+  if (q.kind === "connect") return { right: (a.pairs ?? []).filter(([l, r]) => q.pairs.some(p => p[0] === q.left[l] && p[1] === q.right[r])).length, of: q.left.length };
+  if (q.options.filter(o => o.correct).length > 1) return { right: (a.options ?? []).filter(at => q.options[at]?.correct).length, of: a.options?.length ?? 0 };
+}
+export const firstTry = (s: Standing) => s.over?.how === "right" && !s.wrong.length;
+export const standings = (questions: Question[], attempts: Attempt[]): Record<string, Standing> =>
+  Object.fromEntries(questions.map(q => [q.id, standing(q, attempts)] as const).filter(([, s]) => s.over || s.wrong.length));
+// whether a question has been over at least once, also if the author has changed it since
+export const settled = (id: string, attempts: Attempt[]) => attempts.some(a => a.data?.question === id && !a.data.hidden);
+
+// the two things a learner can do with a question. "attempts" are the ones before.
+export function answer(q: Question, attempts: Attempt[], a: Answer): { result: Standing; record: Saved } {
+  const record = save(q, a);
+  return { result: standing(q, [...attempts, { action: "answer", data: record, at: "" }]), record };
+}
+export const revealShape = z.strictObject({ question: z.string() });
+export function reveal(q: Question, attempts: Attempt[]): { result: Standing; record: { question: string } } {
+  if (!standing(q, attempts).may) throw new Error("The answer can be shown after two wrong tries.");
+  const record = { question: q.id };
+  return { result: standing(q, [...attempts, { action: "reveal", data: record, at: "" }]), record };
 }

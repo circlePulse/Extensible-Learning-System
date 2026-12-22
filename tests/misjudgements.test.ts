@@ -90,9 +90,9 @@ test("a source file that Rust refuses is not accepted", async () => {
 
 test("a right quiz answer stays right when the course is updated", async () => {
   const s = start();
-  assert.equal((await s.act("quiz", "answer", { question: "a", options: [0], round: 1 })).result.correct, true);
+  assert.equal((await s.act("quiz", "answer", { question: "a", options: [0], round: 1 })).result.over.how, "right");
   unit(s.c, "quiz").questions[0].options.reverse(); s.update(); // the author only changed the order
-  assert.equal((await s.view("quiz")).answered.a.grade.correct, true);
+  assert.equal((await s.view("quiz")).answered.a.over.how, "right");
 });
 
 test("a failed assert_eq in the learner's own code is not shown as what the task expected", async () => {

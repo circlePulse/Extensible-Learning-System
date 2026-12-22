@@ -26,7 +26,10 @@ const play: Player = async (page, unit, t) => {
   for (const q of questions) {
     t.expect(await t.status() !== "done", "not finished while a check is open");
     await t.answer(q, false);
-    await page.locator(`[data-question="${q.id}"]`).getByRole("button", { name: "Try again" }).click();
+    t.expect(await t.status() !== "done", "not finished after a wrong answer");
+    await page.reload(); // the count of wrong answers survives this
+    await t.reveal(q);
+    await page.locator(`[data-question="${q.id}"]`).getByRole("button", { name: "Try it yourself" }).click();
     await t.answer(q, true);
   }
 };

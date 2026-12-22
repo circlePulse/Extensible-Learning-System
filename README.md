@@ -107,6 +107,8 @@ A `trace`, and a diagram in a lesson, can show a program that does not run to it
 | `npm run play -- path/to/course` | Plays every unit in a real browser. Run `npm run build` first. Needs Chrome; set `CHROME` if it is not found. |
 | `npm run schema` | Writes `course.schema.json`, so an editor can complete and check `course.json` while you type |
 
+Wherever a unit asks a question, a wrong answer never shows the right one. After two different wrong answers the learner can ask to see it. In a quiz only the first try counts.
+
 ## Extend the player
 
 New kinds are folders, and they are picked up without changing the engine.
@@ -114,6 +116,7 @@ New kinds are folders, and they are picked up without changing the engine.
 - **A unit type** is `units/<name>/`: `unit.ts` describes its JSON, grades it and checks it, and `Screen.svelte` shows it. An `icon.svg` beside them becomes its sign in the unit list and on the map. A screen that needs the whole width says `export const wide = true`.
 - **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. It can also describe a `chart` that stays the same in every step, and list `problems` that make a picture meaningless. What a language guarantees belongs in its runner, as `diagramRules`, or as `evidence` that comes from its compiler. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
 - **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it.
+- **The colours of dark mode** are a file in `engine/app/palettes/`, and `engine/app/main.ts` imports the one in use. `grey.css` is the first version, kept as an archive.
 
 The interfaces are in `engine/types.ts`. Run `npm test` and `npm run types` after a change, and `npm run dev` to see changes at once.
 

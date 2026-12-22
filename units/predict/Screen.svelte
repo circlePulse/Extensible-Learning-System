@@ -10,14 +10,15 @@
   import Scope from "../../engine/app/parts/Scope.svelte";
   let { unit, language, act }: ScreenProps = $props();
   let seen = $state<any>(), busy = $state(false), round = $state(0);
-  async function guess(a: unknown) { busy = true; const r = await act("guess", a); busy = false; seen = r; return r?.grade; }
+  // what really happens would give the answer away, so it only comes once the question is over
+  async function send(action: string, input: unknown) { busy = true; const r = await act(action === "answer" ? "guess" : action, input); busy = false; seen = r?.real; return r?.standing; }
 </script>
 
 {#if unit.view.intro}<div class="intro"><Markdown text={unit.view.intro} /></div>{/if}
 <div class="two">
   <div class="program">
     <CodeView code={unit.view.code} {language} />
-    {#if busy}<div class="lcd"><p>Running it to find out…</p><Scope busy /></div>{/if}
+    {#if busy}<div class="lcd wait"><p>Running it to find out…</p><Scope busy /></div>{/if}
     {#if seen}
       <section class="real">
         <h2>What really happened</h2>
@@ -27,7 +28,7 @@
     {/if}
   </div>
   <div>
-    {#key round}<Question question={unit.view.question} onanswer={guess} />{/key}
+    {#key round}<Question question={unit.view.question} standing={round ? undefined : unit.view.standing} onsend={send} />{/key}
     {#if seen}
       <div class="lcd gap why"><Markdown text={seen.explain} /></div>
       <p class="again"><button class="button" onclick={() => { seen = undefined; round++; }}>Try again</button></p>
@@ -36,6 +37,6 @@
 </div>
 
 <style>
-  .intro { margin-bottom: 22px } .two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px 40px; align-items: start } .program { display: grid; gap: 20px } .real { display: grid; gap: 12px } .again { margin-top: 16px } .lcd :global(.scope) { margin-top: 10px } .why { animation: rise .35s .2s var(--out) both }
+  .intro { margin-bottom: 22px } .two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px 40px; align-items: start } .program { display: grid; gap: 20px } .real { display: grid; gap: 12px } .again { margin-top: 16px } .wait { animation: rise .3s .25s var(--out) both } .lcd :global(.scope) { margin-top: 10px } .why { animation: rise .35s .2s var(--out) both }
   @container (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) } }
 </style>
