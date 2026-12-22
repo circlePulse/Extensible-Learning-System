@@ -25,6 +25,15 @@ const play: Player = async (page, unit, t) => {
     await t.paste(s.files.find((f: any) => f.path === main).content);
     t.expect(await check() === "passed", `accepted: ${s.title}`, await page.locator(".results").innerText());
   }
+  // a result belongs to the code that was sent, also when the code changes while it is being checked
+  for (const [sent, then] of [[unit.mustReject[0], first], [first, unit.mustReject[0]]]) {
+    const code = (a: any) => a.files.find((f: any) => f.path === main).content;
+    await t.paste(code(sent));
+    await page.locator("[data-action=check]").click();
+    await t.paste(code(then));
+    await page.locator("[data-verdict=passed],[data-verdict=failed]").waitFor({ timeout: 60_000 });
+    t.expect((await page.locator(".results").innerText()).includes("You changed the code since this result"), `a result is marked as old when the code changed during the check: ${sent.title}`);
+  }
   await page.locator(".solutions").waitFor();
   t.expect(await page.locator(".solutions details").count() === unit.solutions.length, "the solutions are shown afterwards");
   for (const q of unit.followUp) await t.answer(q, true);

@@ -244,6 +244,20 @@
             "additionalProperties": false
            }
           },
+          "trials": {
+           "type": "object",
+           "properties": {
+            "from": {
+             "type": "string",
+             "maxLength": 200,
+             "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+            }
+           },
+           "required": [
+            "from"
+           ],
+           "additionalProperties": false
+          },
           "files": {
            "minItems": 1,
            "type": "array",
@@ -1654,6 +1668,20 @@
                ],
                "additionalProperties": false
               }
+             },
+             "trials": {
+              "type": "object",
+              "properties": {
+               "from": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+               }
+              },
+              "required": [
+               "from"
+              ],
+              "additionalProperties": false
              }
             },
             "required": [

@@ -20,7 +20,7 @@
     const draft = unit.draft ?? [];
     return [...editable.map(f => draft.find(d => d.path === f.path) ?? f), ...(mayAdd ? draft.filter(d => !starter.some(s => s.path === d.path)) : [])];
   }));
-  let verdict = $state.raw<Verdict>(), stale = $state(false), busy = $state(false), before = $state.raw<File[]>();
+  let verdict = $state.raw<Verdict>(), judged = $state(""), busy = $state(false), before = $state.raw<File[]>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const tabs = $derived<Tab[]>([
@@ -29,12 +29,13 @@
     ...(unit.view.tests as SourceFile[]).map(f => ({ path: f.path, content: f.content, readonly: true, note: "tests" })),
   ]);
   const report = $derived(verdict?.tests ?? verdict?.run), problem = $derived(verdict?.tests?.problem ?? verdict?.run?.problem);
+  const now = $derived(JSON.stringify(files)), stale = $derived(!!verdict && judged !== now); // a result belongs to the code that was sent
   const changed = $derived(JSON.stringify(files) !== JSON.stringify(editable));
 
   const flush = () => { if (timer) { clearTimeout(timer); timer = undefined; return saveDraft($state.snapshot(files)); } };
   function later() { clearTimeout(timer); timer = setTimeout(flush, 500); }
   onDestroy(flush);
-  function change(path: string, content: string) { files = files.map(f => f.path === path ? { path, content } : f); stale = true; before = undefined; later(); }
+  function change(path: string, content: string) { files = files.map(f => f.path === path ? { path, content } : f); before = undefined; later(); }
   function add(path: string) {
     if (!/^[A-Za-z0-9_][\w.-]*(\/[A-Za-z0-9_][\w.-]*)*$/.test(path)) return "Use a path such as src/name.";
     if (tabs.some(t => t.path === path)) return "That file is already there.";
@@ -46,8 +47,8 @@
     if (busy) return;
     busy = true;
     flush();
-    const r = await act<Verdict>("check", { files: $state.snapshot(files) });
-    if (r) { verdict = r; stale = false; if (r.passed && !unit.view.solutions) await reload(); }
+    const sent = now, r = await act<Verdict>("check", { files: JSON.parse(sent) });
+    if (r) { verdict = r; judged = sent; if (r.passed && !unit.view.solutions) await reload(); }
     busy = false;
   }
   async function dispute(note: string) { if (await act("dispute", { files: $state.snapshot(files), note })) await reload(); }

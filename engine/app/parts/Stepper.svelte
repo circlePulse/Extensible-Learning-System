@@ -10,6 +10,7 @@
 
   const Drawing = $derived(drawings[`../../../diagrams/${diagram.kind}/Drawing.svelte`].default);
   const scenes = $derived(diagram.steps.map(s => s.scene));
+  let box = $state<HTMLElement>();
   let at = $state(0), timer = $state<ReturnType<typeof setInterval>>();
   const step = $derived(diagram.steps[at]), last = $derived(diagram.steps.length - 1);
   const prints = $derived(diagram.steps.some(s => s.output));
@@ -23,13 +24,15 @@
   }
   onDestroy(stop);
   function keys(e: KeyboardEvent) {
-    if (!["ArrowRight", "ArrowLeft"].includes(e.key) || (e.target as HTMLElement).matches("input")) return;
+    if (!["ArrowRight", "ArrowLeft"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable=true], .cm-editor")) return;
+    // the keys belong to the diagram that has the focus, or else to the only one on the page
+    if (!box?.contains(document.activeElement) && document.querySelectorAll(".stepper").length > 1) return;
     e.preventDefault(); stop(); go(at + (e.key === "ArrowRight" ? 1 : -1));
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions (the arrow keys are a shortcut for the buttons inside) -->
-<section class={["stepper", { alone: !code }]} aria-label="Step through the diagram" onkeydown={keys}>
+<svelte:window onkeydown={keys} />
+<section bind:this={box} class={["stepper", { alone: !code }]} aria-label="Step through the diagram">
   {#if code}<div class="code"><CodeView {code} {language} line={step.line} label="Program" /></div>{/if}
   <div class="drawing"><Drawing {scenes} {at} /></div>
   <div class="controls">

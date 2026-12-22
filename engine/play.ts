@@ -9,6 +9,8 @@ export type Stage = {
   paste(text: string): Promise<void>; // replaces everything in the open editor, the way a person would
   answer(question: Question, right: boolean): Promise<void>;
   stepThrough(steps: number): Promise<void>;
+  whileFailing(address: string, then: () => Promise<void>): Promise<void>; // the app answers these requests with an error, as it does when the disk is full
+  failing: boolean;
 };
 
 export function stage(page: Page, expect: Stage["expect"]): Stage {
@@ -32,6 +34,12 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
   });
   const t: Stage = {
     expect,
+    failing: false,
+    async whileFailing(address, then) {
+      t.failing = true;
+      await page.route(address, r => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "no space left on device" }) }));
+      try { await then(); } finally { await page.unroute(address); t.failing = false; }
+    },
     status: async () => await article.getAttribute("data-status") ?? "",
     async paste(text) {
       await page.evaluate(x => navigator.clipboard.writeText(x), text);

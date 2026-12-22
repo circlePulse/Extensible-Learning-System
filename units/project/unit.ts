@@ -1,12 +1,13 @@
+import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { z } from "zod";
-import { checkTask, judge, merge, type Reject, type Solution } from "../../engine/code-task.ts";
+import { checkTask, judge, merge, type Reject, type Solution, type Verdict } from "../../engine/code-task.ts";
 import { safePath } from "../../engine/schema.ts";
 import { codeBlocks, whatTheAppShows } from "../../engine/sheet.ts";
-import type { ActionContext, Attempt, CodeFile, SourceFile, UnitType } from "../../engine/types.ts";
+import type { ActionContext, Attempt, CodeFile, SourceFile, Trials, UnitType } from "../../engine/types.ts";
 
-type Milestone = { id: string; title: string; prompt: string; tests: SourceFile[]; hints: string[]; mustReject: Reject[] };
+type Milestone = { id: string; title: string; prompt: string; tests: SourceFile[]; hints: string[]; mustReject: Reject[]; trials?: Trials };
 type Project = {
   id: string; title: string; intro?: string; files: SourceFile[]; learnerMayAddFiles: boolean;
   run?: { args: string[]; stdin?: string; seconds: number }; milestones: Milestone[]; solutions: Solution[];
@@ -16,6 +17,7 @@ const ignored = new Set(["target", "node_modules"]);
 const largest = 1024 * 1024;
 
 // The project is an ordinary folder that the learner may also edit elsewhere, so it is read afresh every time.
+// These are the files that the editor can show. Judging uses a copy of the whole folder instead.
 function readFolder(folder: string): CodeFile[] {
   const files: CodeFile[] = [];
   const walk = (at: string) => {
@@ -23,7 +25,10 @@ function readFolder(folder: string): CodeFile[] {
       if (d.name.startsWith(".") || ignored.has(d.name)) continue;
       const full = join(at, d.name), path = relative(folder, full);
       if (d.isDirectory()) walk(full);
-      else if (d.isFile() && safePath.safeParse(path).success && path !== "Cargo.lock" && statSync(full).size <= largest) files.push({ path, content: readFileSync(full, "utf8") });
+      else if (d.isFile() && safePath.safeParse(path).success && path !== "Cargo.lock" && statSync(full).size <= largest) {
+        const content = readFileSync(full);
+        if (isUtf8(content)) files.push({ path, content: content.toString("utf8") });
+      }
     }
   };
   walk(folder);
@@ -45,6 +50,9 @@ const upTo = (u: Project, id: string) => {
   if (i < 0) throw new Error(`There is no milestone called "${id}".`);
   return u.milestones.slice(0, i + 1);
 };
+const given = (u: Project): CodeFile[] => u.files.filter(f => !f.editable).map(({ path, content }) => ({ path, content }));
+// the learner's folder as it is, except that files they may not change are the course's own
+const judgeFolder = (c: ActionContext<Project>, ms: Milestone[]) => judge(c.runner, { name: c.unit.id, folder: c.projectFolder, files: given(c.unit), tests: testsOf(ms) }, c.errorNotes);
 const testsOf = (ms: Milestone[]) => ms.flatMap(m => m.tests);
 // a milestone counts while the latest check that covered it passed
 function reached(u: Project, attempts: Attempt[]): string[] {
@@ -65,7 +73,7 @@ const project: UnitType<Project> = {
   view: (u, c) => {
     const over = project.finished(u, c.attempts) || c.attempts.some(a => a.action === "dispute");
     return {
-      intro: u.intro, folder: c.projectFolder, begun: begun(c), files: begun(c) ? inOrder(u, readFolder(c.projectFolder)) : u.files.map(({ path, content }) => ({ path, content })),
+      intro: u.intro, folder: c.projectFolder, begun: begun(c), files: begun(c) ? inOrder(u, merge(readFolder(c.projectFolder), given(u))) : u.files.map(({ path, content }) => ({ path, content })),
       readOnly: u.files.filter(f => !f.editable).map(f => f.path), learnerMayAddFiles: u.learnerMayAddFiles, canRun: !!u.run, reached: reached(u, c.attempts),
       milestones: u.milestones.map(m => ({
         id: m.id, title: m.title, prompt: m.prompt, tests: m.tests,
@@ -97,11 +105,17 @@ const project: UnitType<Project> = {
     check: {
       input: z.strictObject({ milestone: z.string() }),
       run: async (c, { milestone }) => {
-        const covered = upTo(c.unit, milestone), files = readFolder(c.projectFolder);
-        const verdict = await judge(c.runner, { name: c.unit.id, files, tests: testsOf(covered) }, c.errorNotes);
-        const failed = new Set(verdict.tests!.tests.filter(t => t.state !== "passed").map(t => t.file));
-        const ran = ["passed", "failed"].includes(verdict.tests!.state);
-        const milestones = Object.fromEntries(covered.map(m => [m.id, ran && m.tests.every(t => !failed.has(t.path))]));
+        const covered = upTo(c.unit, milestone), files = readFolder(c.projectFolder), milestones: Record<string, boolean> = {};
+        const verdict = await judgeFolder(c, covered);
+        // Only what was really tested is noted. A milestone that could not be tested keeps the state it had.
+        const note = (ms: Milestone[], v: Verdict) => {
+          if (!["passed", "failed"].includes(v.tests!.state)) return;
+          const failed = new Set(v.tests!.tests.filter(t => t.state !== "passed").map(t => t.file));
+          for (const m of ms) milestones[m.id] = m.tests.every(t => !failed.has(t.path));
+        };
+        note(covered, verdict);
+        // the tests of one milestone may not fit the code while those of another do
+        if (verdict.tests!.state === "tests-do-not-fit" && covered.length > 1) for (const m of covered) note([m], await judgeFolder(c, [m]));
         return { result: { ...verdict, milestones }, record: verdict.problem ? undefined : { milestone, milestones, passed: verdict.passed, files } };
       },
     },
@@ -110,7 +124,7 @@ const project: UnitType<Project> = {
       run: async c => {
         const o = c.unit.run;
         if (!o) throw new Error("This project has nothing to run.");
-        const report = await c.runner.run({ name: c.unit.id, files: readFolder(c.projectFolder), args: o.args, stdin: o.stdin, seconds: o.seconds });
+        const report = await c.runner.run({ name: c.unit.id, folder: c.projectFolder, files: given(c.unit), args: o.args, stdin: o.stdin, seconds: o.seconds });
         return { result: { report, notes: report.diagnostics.filter(d => d.code && c.errorNotes[d.code]).map(d => ({ code: d.code!, note: c.errorNotes[d.code!] })) } };
       },
     },
@@ -121,7 +135,7 @@ const project: UnitType<Project> = {
     dispute: {
       input: z.strictObject({ milestone: z.string(), note: z.string().max(2000) }),
       run: async (c, { milestone, note }) => {
-        const files = readFolder(c.projectFolder), v = await judge(c.runner, { name: c.unit.id, files, tests: testsOf(upTo(c.unit, milestone)) });
+        const files = readFolder(c.projectFolder), v = await judgeFolder(c, upTo(c.unit, milestone));
         return { result: {}, record: { milestone, files, note, shown: whatTheAppShows(v) } };
       },
     },
@@ -134,7 +148,7 @@ const project: UnitType<Project> = {
       c.expect(r.state === "ok", "the finished program runs", r.problem?.detail ?? `${r.state} ${r.stderr}`);
     }
     for (const [i, m] of u.milestones.entries())
-      await checkTask(c, { name: u.id, label: `${m.id}: `, starter: u.files, tests: m.tests, earlier: testsOf(u.milestones.slice(0, i)), solutions: u.solutions, mustReject: m.mustReject });
+      await checkTask(c, { name: u.id, label: `${m.id}: `, starter: u.files, tests: m.tests, earlier: testsOf(u.milestones.slice(0, i)), solutions: u.solutions, mustReject: m.mustReject, trials: m.trials });
   },
   async answers(u, { runner }) {
     const verdict = (files: SourceFile[], ms: Milestone[]) => judge(runner, { name: u.id, files: merge(u.files, files), tests: testsOf(ms) });

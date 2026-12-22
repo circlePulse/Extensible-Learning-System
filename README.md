@@ -40,21 +40,45 @@ The app only answers pages on your own computer. The code you write in it runs a
 
 A wrong verdict is worse than none, so nothing is graded by comparing your code with a model answer. Your code is compiled and tested, and only the result counts.
 
-Each course is also checked against itself:
+- **Everything the tests ask for is in the task.** A rule that is only in the tests is a mistake in the course.
+- **Nothing that can vary counts.** Whether a value is the same one or a copy is followed from the moment it is made, not guessed from its address in memory. Tests that look at addresses, spare room or the clock are refused.
+- **Luck does not pass.** Every test runs 12 times, each time in a fresh folder.
+- **Your computer is not your mistake.** A full disk, a broken installation, a crash of the compiler or a computer that is too busy is reported as a problem with the setup, and never counted as a wrong answer.
+
+Each course is also checked against itself before you see it:
 
 - The starting code of every exercise has to fail.
 - Every listed correct answer has to pass, without compiler warnings.
 - Every listed wrong answer has to be rejected, by the test that was written to catch it.
+- At least 10 more right answers and 10 more wrong ones are tried on every coding task. They are best written by someone who knows the task and has not seen the tests.
 - The code in lessons has to do what the text says, and predictions have to match the real compiler.
 - Every step of a memory diagram has to follow the rules of the language.
 
-A unit that has not passed, or that was changed since, is held back. If something goes wrong with the app or your setup, it says so and does not count it as a wrong answer. If you still think your answer is right, **I think my answer is right** saves it under **Set aside** and lets you move on.
+A unit that has not passed, or that was changed since, is held back.
 
-These checks catch mistakes that an author thought of. They cannot prove that no unusual correct answer is ever rejected.
+### What tests cannot tell
+
+- Code that goes wrong once in many thousands of runs, such as threads that rarely get in each other's way, can pass all 12.
+- A test can only try some inputs. An answer that is wrong for one rare input gets through if no test uses an input like it.
+- Code that replaces the memory allocator of the whole program cannot be used in a task that asks for the same value back. The app says so when it does not compile.
+
+**I think my answer is right** is there for a mistake nobody has found yet. It saves your code and lets you move on, and the answer then belongs in the course as one more to try.
 
 ## Write a course
 
 A course is a folder with a `course.json`. Long pieces of code can live in files beside it, as `"from": "code/start.rs"`. The player finds courses in the folders next to its own and in `courses/`, or you can name one: `npm start -- path/to/course`.
+
+Every exercise and every milestone needs `trials`: more right and wrong answers for the check to try, all in one file. Text before the first marker is added to each of them.
+
+```rust
+// === accept: builds the text with format!
+pub fn greet(name: String) -> String { format!("Hello, {name}") }
+
+// === reject: forgets the comma
+pub fn greet(name: String) -> String { format!("Hello {name}") }
+```
+
+Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A Rust test that has to tell a value from a copy of it can say `mod track;` and then use `track::follow`, as [track.rs](runners/rust/track.rs) explains.
 
 | Unit | What the learner does |
 | --- | --- |
