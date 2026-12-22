@@ -5,10 +5,13 @@
 <script lang="ts">
   import CodeView from "../../engine/app/parts/CodeView.svelte";
   import Cord from "../../engine/app/parts/Cord.svelte";
-  import { standing, type Chart, type Lane, type Standing } from "./diagram.ts";
+  import type { Chart, Lane } from "./diagram.ts";
+  import { standing, type Standing } from "./standing.ts";
   let { chart, code = "", language, line = 1 }: { chart: Chart; code?: string; language: string; line?: number } = $props();
 
-  const ROW = 28, WIDE = 78;
+  const ROW = 28;
+  let width = $state(760);
+  const WIDE = $derived(width < 520 ? 54 : 78);
   const rows = $derived(code.trimEnd().split("\n").length);
   const y = (n: number) => (n - .5) * ROW, x = (id: string) => (chart.lanes.findIndex(l => l.id === id) + .5) * WIDE;
   const borrower = (l: Lane) => l.borrows.length > 0;
@@ -43,7 +46,7 @@
   {#if how === "read"}<circle r="5" class="read" />{:else if how === "change"}<rect x="-5" y="-5" width="10" height="10" rx="1.5" class="change" transform="rotate(45)" />{:else}<path class="move" d="M-7 0H5M0 -5 5.500 0 0 5" />{/if}
 {/snippet}
 
-<div class="loans">
+<div class="loans" bind:clientWidth={width}>
   <div class="board" style:--lanes="{chart.lanes.length * WIDE}px">
     <div class="names">{#each chart.lanes as l (l.id)}<div><b class={{ borrower: borrower(l) }}>{l.name}</b>{#if l.type}<span>{l.type}</span>{/if}</div>{/each}</div>
     <div class="program"><CodeView {code} {language} {line} label="Program" /></div>

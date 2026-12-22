@@ -11,6 +11,10 @@ const play: Player = async (page, unit, t) => {
   }
   const diagram = unit.blocks.find((b: any) => b.type === "diagram");
   if (diagram) await t.stepThrough(diagram.diagram.steps.length);
+  if (!unit.blocks.some((b: any) => b.type === "check")) {
+    await page.getByRole("button", { name: "Mark as read" }).click();
+    await page.locator("article[data-status=done]").waitFor();
+  }
   const questions = unit.blocks.filter((b: any) => b.type === "check").map((b: any) => b.question);
   for (const q of questions) {
     t.expect(await t.status() !== "done", "not finished while a check is open");

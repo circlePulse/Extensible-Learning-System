@@ -3,7 +3,8 @@
 //   let _ = &x;       refused while x is lent for changing, and once x is gone
 //   let _ = &mut x;   refused while x is lent at all
 // A borrow that is held across one line tells what that line does to x: read it, change it or give it away.
-import { loansOf, standing, type Chart, type Lane, type Standing } from "../../diagrams/loans/diagram.ts";
+import type { Chart, Lane } from "../../diagrams/loans/diagram.ts";
+import { loansOf, standing, type Standing } from "../../diagrams/loans/standing.ts";
 import type { Diagnostic, RunReport } from "../../engine/types.ts";
 
 type Compile = (code: string) => Promise<Pick<RunReport, "state" | "diagnostics" | "problem">>;

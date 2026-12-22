@@ -1,5 +1,6 @@
 // What Rust guarantees about borrowing, checked against a picture of loans. The compiler confirms the rest in loan-probe.ts.
-import { givenAway, loansOf, type Chart, type Lane } from "../../diagrams/loans/diagram.ts";
+import type { Chart, Lane } from "../../diagrams/loans/diagram.ts";
+import { givenAway, loansOf } from "../../diagrams/loans/standing.ts";
 import { mentions } from "./names.ts";
 
 type Clash = { line: number; must: boolean; lanes: [string, string]; why: string };
@@ -38,8 +39,9 @@ export function loanRules({ chart: c }: { chart: Chart }, code?: string): string
     for (const b of l.borrows) {
       const owner = c.lanes.find(x => x.id === b.of)!, need = lastNeed(c, l, b);
       if (b.from < owner.from) wrong.push(`"${l.id}" borrows "${b.of}" on line ${b.from}, before "${b.of}" has a value`);
-      // a value that tidies up after itself needs its loan until it ends
-      if (b.to !== need && b.to !== l.to) wrong.push(`the loan of "${b.of}" to "${l.id}" ends on line ${b.to}, but "${l.id}" is last used on line ${need}`);
+      // A value that tidies up after itself needs its loan until it ends. That is only believed while the owner is still
+      // there, because then the compiler can confirm it.
+      if (b.to !== need && !(b.to === l.to && owner.to > need && !givenAway(owner))) wrong.push(`the loan of "${b.of}" to "${l.id}" ends on line ${b.to}, but "${l.id}" is last used on line ${need}`);
     }
   }
   for (const x of real) if (x.must && !c.clashes.some(k => k.line === x.line && x.lanes.every(l => k.lanes.includes(l)))) wrong.push(`line ${x.line}: ${x.why}, and the picture does not show that as a clash`);
