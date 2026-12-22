@@ -26,19 +26,19 @@
   <div class="ask" id="ask-{question.id}"><Markdown text={question.ask} /></div>
   {#if question.kind === "choice"}
     {#if question.many}<p class="small">Choose every answer that is right.</p>{/if}
-    <ul class="options" role="group" aria-labelledby="ask-{question.id}">
+    <div class="options" role="group" aria-labelledby="ask-{question.id}">
       {#each question.options as o (o.at)}
         {const v = $derived(verdict(o.at))}
-        <li>
+        <div>
           <button data-option={o.text} class={{ right: v?.correct, wrong: v && !v.correct && chosen(o.at), picked: !shown && chosen(o.at) }} aria-pressed={chosen(o.at)} disabled={!!shown || busy}
             onclick={() => question.kind === "choice" && question.many ? toggle(o.at) : send({ options: [o.at] })}>
             <i class={question.many ? "box" : "lamp"}>{question.many && chosen(o.at) ? "✓" : ""}</i><span><Markdown inline text={o.text} /></span>
             {#if v && (v.correct || chosen(o.at))}<b>{v.correct ? chosen(o.at) ? "Right" : "Right answer" : "Not this one"}</b>{/if}
           </button>
           {#if v && (v.correct || chosen(o.at))}<div class="because"><Markdown text={v.why} /></div>{/if}
-        </li>
+        </div>
       {/each}
-    </ul>
+    </div>
     {#if question.many && !shown}<p><button class="button" disabled={!picked.length || busy} onclick={() => send({ options: picked })}>Check answer</button></p>{/if}
   {:else}
     <Connect {question} {shown} {busy} onanswer={pairs => send({ pairs })} />

@@ -24,7 +24,7 @@
         extensions: [
           lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(), indentUnit.of("    "),
           syntaxHighlighting(classHighlighter), support.of([]), EditorState.readOnly.of(untrack(() => readonly)),
-          EditorView.contentAttributes.of({ "aria-label": `${untrack(() => label)}. Press Escape, then Tab, to leave the editor.`, spellcheck: "false" }),
+          EditorView.contentAttributes.of({ "aria-label": `${untrack(() => label)}. Press Escape, then Tab, to leave the editor.`, spellcheck: "false", tabindex: "0" }),
           keymap.of([{ key: "Mod-Enter", run: () => { onrun?.(); return true; } }, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.updateListener.of(u => {
             if (!u.docChanged || u.transactions.every(t => t.annotation(Transaction.remote))) return;

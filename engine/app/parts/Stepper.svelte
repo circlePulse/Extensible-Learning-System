@@ -49,7 +49,7 @@
   </div>
   <div class="lcd say">
     <!-- every note is laid out, so the display is as tall as the longest and nothing moves between steps -->
-    {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<h3>{s.title}</h3>{/if}<Markdown text={s.note} /></div>{/each}
+    {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title">{s.title}</p>{/if}<Markdown text={s.note} /></div>{/each}
   </div>
   {#if prints}<div class="screen out"><span>Program output</span>{step.output ?? ""}</div>{/if}
 </section>
@@ -68,7 +68,7 @@
   .steps i { flex: 1; max-width: 46px; height: 18px; border-radius: 5px; background: var(--pn2); box-shadow: inset 0 1px 3px #0b101340, inset 0 0 0 1px #0b10131f; transition: background .2s, height .2s var(--snap) } .steps .past { background: light-dark(#ffb592, #8c4526) } .steps .on { height: 28px; background: var(--own); box-shadow: inset 0 1px #fff9, 0 0 12px #ff5f1f66 }
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer } .steps:has(:focus-visible) { outline: 3px solid var(--foc); outline-offset: 2px; border-radius: 6px }
   output { font: 500 13px/1 var(--fm); font-stretch: 85%; color: var(--mut); white-space: nowrap }
-  h3 { font: 640 16px/1.4 var(--f); font-stretch: 108%; margin-bottom: 3px }
+  .title { font: 640 16px/1.4 var(--f); font-stretch: 108%; margin-bottom: 3px }
   .out span { display: block; color: var(--com); font-size: 13px }
   @container (max-width: 760px) { .stepper { grid-template-columns: minmax(0, 1fr); grid-template-rows: none } .stepper > * { grid-column: 1; grid-row: auto } }
 </style>

@@ -4,12 +4,16 @@ export type ModuleSummary = CourseSummary["modules"][number];
 
 export const unitsOf = (course: CourseSummary): UnitSummary[] => course.modules.flatMap(m => m.units);
 export const doneIn = (units: UnitSummary[]) => units.filter(u => u.status === "done").length;
+// a unit the learner chose to leave out is settled, but it does not count as finished
+export const skippedIn = (units: UnitSummary[]) => units.filter(u => u.status === "skipped").length;
+export const passed = (unit?: UnitSummary) => unit?.status === "done" || unit?.status === "skipped";
+export const complete = (units: UnitSummary[]) => units.every(passed);
 export const homeOf = (course: CourseSummary, unit: string) => course.modules.find(m => m.units.some(u => u.id === unit));
 
 // where "Continue" goes: the unit that was open last, or else the first one that is not finished
 export function nextUnit(course: CourseSummary): UnitSummary | undefined {
   const units = unitsOf(course);
-  return units.find(u => u.id === course.last && u.status !== "done") ?? units.find(u => !u.status || u.status === "started") ?? units.find(u => u.status === "review");
+  return units.find(u => u.id === course.last && !passed(u)) ?? units.find(u => !u.status || u.status === "started") ?? units.find(u => u.status === "review");
 }
 
 // Neighbouring modules of the same part, in course order. Modules without a part form a group of their own.

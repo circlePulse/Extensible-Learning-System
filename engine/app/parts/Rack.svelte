@@ -2,8 +2,8 @@
   // The navigation beside a unit. It shows the units of one module, and one step up every module of the course,
   // so any unit can be reached without leaving the page.
   import { tick } from "svelte";
-  import type { CourseSummary } from "../api.ts";
-  import { doneIn, homeOf, partOf, partsOf } from "../course.ts";
+  import type { CourseSummary, UnitSummary } from "../api.ts";
+  import { complete, doneIn, homeOf, partOf, partsOf, passed, skippedIn } from "../course.ts";
   import Glyph from "./Glyph.svelte";
   import Meter from "./Meter.svelte";
   let { course, unit }: { course: CourseSummary; unit: string } = $props();
@@ -13,7 +13,7 @@
   $effect(() => { void unit; shown = undefined; });
   const module = $derived(shown === null ? undefined : course.modules.find(m => m.id === shown) ?? homeOf(course, unit));
   const part = $derived(module && partOf(course, module));
-  const count = (n: number, all: number) => `${n} of ${all} finished`;
+  const count = (m: { units: UnitSummary[] }) => `${doneIn(m.units)} of ${m.units.length} finished${skippedIn(m.units) ? `, ${skippedIn(m.units)} skipped` : ""}`;
 
   async function show(what: string | null) {
     const from = module?.id;
@@ -32,16 +32,16 @@
       <header style:--cord={part.cord}>
         {#if part.title}<p class="part"><i></i>{part.title}</p>{/if}
         <h2>{module.title}</h2>
-        <p class="count" style:--lit="var(--cord)" style:--unlit="#ffffff1f"><Meter value={doneIn(module.units)} total={module.units.length} label={count(doneIn(module.units), module.units.length)} /><span aria-hidden="true">{doneIn(module.units)}/{module.units.length}</span></p>
+        <p class="count" style:--lit="var(--cord)" style:--unlit="#ffffff1f"><Meter value={doneIn(module.units)} total={module.units.length} label={count(module)} /><span aria-hidden="true">{doneIn(module.units)}/{module.units.length}</span></p>
       </header>
       <ol style:--cord={part.cord}>
         {#each module.units as u, i (u.id)}
           {const state = $derived(u.check !== "passed" ? "held" : u.status ?? "new")}
           <li class={state}>
-            {#if u.status === "done" && i < module.units.length - 1}<svg class="cord" viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true"><path class="edge" pathLength="1" d="M12 0C1 30 1 70 12 100" /><path class="core" pathLength="1" d="M12 0C1 30 1 70 12 100" /></svg>{/if}
+            {#if passed(u) && i < module.units.length - 1}<svg class="cord" viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true"><path class="edge" pathLength="1" d="M12 0C1 30 1 70 12 100" /><path class="core" pathLength="1" d="M12 0C1 30 1 70 12 100" /></svg>{/if}
             <a href="#/{course.id}/unit/{u.id}" aria-current={u.id === unit ? "page" : undefined}>
-              <span class={["jack", { plug: u.status === "done" || module.units[i - 1]?.status === "done" }]}></span>
-              <span class="name">{u.title}<span class="hidden">, {u.label}, {{ done: "finished", review: "set aside", started: "started", new: "new", held: "held back" }[state]}</span></span>
+              <span class={["jack", { plug: passed(u) || passed(module.units[i - 1]) }]}></span>
+              <span class="name">{u.title}<span class="hidden">, {u.label}, {{ done: "finished", review: "set aside", skipped: "skipped", started: "started", new: "new", held: "held back" }[state]}</span></span>
               <Glyph type={u.type} size={16} />
             </a>
           </li>
@@ -55,8 +55,7 @@
           {#if p.title}<p class="part"><i></i>{p.title}</p>{/if}
           <ul>
             {#each p.modules as m (m.id)}
-              {const done = $derived(doneIn(m.units))}
-              <li><button data-module={m.id} class={{ here: m.units.some(u => u.id === unit) }} onclick={() => show(m.id)}><span class="name">{m.title}</span><span class={["tally", { full: done === m.units.length }]}>{done}/{m.units.length}<span class="hidden"> finished</span></span></button></li>
+                            <li><button data-module={m.id} class={{ here: m.units.some(u => u.id === unit) }} onclick={() => show(m.id)}><span class="name">{m.title}</span><span class={["tally", { full: complete(m.units) }]}><span aria-hidden="true">{doneIn(m.units)}/{m.units.length}</span><span class="hidden">, {count(m)}</span></span></button></li>
             {/each}
           </ul>
         </section>
@@ -80,7 +79,7 @@
   .plug::after { content: ""; position: absolute; inset: 5.5px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #fff9 0 2px, var(--cord) 2.6px); box-shadow: 0 0 0 1.5px #0b0d0e; animation: plug .3s .45s var(--snap) both } @keyframes plug { from { scale: 0 } }
   [aria-current] .jack { box-shadow: 0 0 0 2.5px var(--own) } .review .jack { box-shadow: 0 0 0 2.5px #62a0ff } .held .jack { box-shadow: 0 0 0 2.5px #ff8a72 }
   .started .jack:not(.plug) { background: radial-gradient(circle, #ff8a50 0 3px, #050607 4px 4.6px, #59656a 6px 8.4px, #363f43 9px 11px, #0000 11.6px) }
-  .cord { position: absolute; z-index: 1; left: 8px; top: 20px; width: 24px; height: 100%; overflow: visible; pointer-events: none } .cord path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: draw .6s var(--out) both } .edge { stroke: #0b0d0e; stroke-width: 7 } .core { stroke: var(--cord); stroke-width: 4 } @keyframes draw { from { stroke-dashoffset: 1 } }
+  .cord { position: absolute; z-index: 1; left: 8px; top: 20px; width: 24px; height: 100%; overflow: visible; pointer-events: none } .cord path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: draw .6s var(--out) both } .edge { stroke: #0b0d0e; stroke-width: 7 } .core { stroke: var(--cord); stroke-width: 4 } .skipped .core { stroke-dasharray: none; stroke-width: 2; opacity: .6 } .skipped .name { opacity: .7 } @keyframes draw { from { stroke-dashoffset: 1 } }
   .higher section + section { margin-top: 18px } .higher .part { padding: 6px 8px } .tally { font: 500 12px/1.7 var(--fm); font-stretch: 85%; color: var(--rmut) } .full { color: var(--cord) }
   .map { margin-top: 18px; padding-inline: 8px } .map a { color: #a9caff }
 </style>
