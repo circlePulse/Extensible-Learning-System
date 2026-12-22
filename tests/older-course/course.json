@@ -1,0 +1,406 @@
+{
+ "formatVersion": 1,
+ "id": "older",
+ "title": "Written for the first version",
+ "summary": "Units that were checked by the first version of the player. They must stay checked.",
+ "runner": {
+  "id": "rust",
+  "options": {}
+ },
+ "modules": [
+  {
+   "id": "one",
+   "title": "One",
+   "goal": "Try things",
+   "units": [
+    {
+     "id": "quiz",
+     "type": "quiz",
+     "title": "Quiz",
+     "passAt": 0.6,
+     "questions": [
+      {
+       "id": "a",
+       "ask": "Which?",
+       "options": [
+        {
+         "text": "this",
+         "correct": true,
+         "why": "yes"
+        },
+        {
+         "text": "that",
+         "why": "no"
+        }
+       ]
+      },
+      {
+       "id": "b",
+       "ask": "Which?",
+       "options": [
+        {
+         "text": "this",
+         "correct": true,
+         "why": "yes"
+        },
+        {
+         "text": "that",
+         "why": "no"
+        }
+       ]
+      },
+      {
+       "kind": "connect",
+       "id": "c",
+       "ask": "Join",
+       "left": [
+        "1",
+        "2"
+       ],
+       "right": [
+        "x",
+        "y",
+        "z"
+       ],
+       "pairs": [
+        [
+         "1",
+         "y"
+        ],
+        [
+         "2",
+         "x"
+        ]
+       ],
+       "why": "so"
+      }
+     ]
+    },
+    {
+     "id": "trace",
+     "type": "trace",
+     "title": "Trace",
+     "code": "fn main() {\n}\n",
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 1,
+        "note": "start",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "a",
+             "name": "a",
+             "pointsTo": "h"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "h",
+           "value": "hi"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "task",
+     "type": "exercise",
+     "mode": "write",
+     "title": "Task",
+     "prompt": "Do it",
+     "hints": [
+      "first",
+      "second"
+     ],
+     "files": [
+      {
+       "path": "src/lib.rs",
+       "content": "pub fn one() -> i32 { 0 }",
+       "editable": true
+      },
+      {
+       "path": "src/fixed.rs",
+       "content": "// fixed"
+      }
+     ],
+     "tests": [
+      {
+       "path": "tests/one.rs",
+       "content": "#[test] fn is_one() { assert_eq!(exercise::one(), 1, \"one()\"); }"
+      }
+     ],
+     "solutions": [
+      {
+       "title": "Say 1",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "pub fn one() -> i32 { 1 }"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "build",
+     "type": "project",
+     "title": "Build",
+     "files": [
+      {
+       "path": "src/lib.rs",
+       "content": "pub fn one() -> i32 { 0 }\npub fn two() -> i32 { 0 }",
+       "editable": true
+      },
+      {
+       "path": "src/given.rs",
+       "content": "// given"
+      }
+     ],
+     "milestones": [
+      {
+       "id": "one",
+       "title": "one",
+       "prompt": "Do it",
+       "tests": [
+        {
+         "path": "tests/one.rs",
+         "content": "#[test] fn is_one() { assert_eq!(build::one(), 1, \"one()\"); }"
+        }
+       ]
+      },
+      {
+       "id": "two",
+       "title": "two",
+       "prompt": "Do it",
+       "tests": [
+        {
+         "path": "tests/two.rs",
+         "content": "#[test] fn is_two() { assert_eq!(build::two(), 2, \"two()\"); }"
+        }
+       ]
+      }
+     ],
+     "solutions": [
+      {
+       "title": "Both",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "pub fn one() -> i32 { 1 }\npub fn two() -> i32 { 2 }"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "watch",
+     "type": "trace",
+     "title": "Watch",
+     "code": "fn main() {\n    let a = String::from(\"hi\");\n    let b = a;\n    println!(\"{b}\");\n}\n",
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 2,
+        "title": "One",
+        "note": "It owns.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "a",
+             "name": "a",
+             "type": "String",
+             "pointsTo": "h"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "h",
+           "label": "text",
+           "value": "hi"
+          }
+         ]
+        }
+       },
+       {
+        "line": 3,
+        "title": "Two",
+        "note": "It moved.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "a",
+             "name": "a",
+             "type": "String",
+             "state": "moved"
+            },
+            {
+             "id": "b",
+             "name": "b",
+             "type": "String",
+             "pointsTo": {
+              "to": "h"
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "h",
+           "label": "text",
+           "value": "hi"
+          }
+         ]
+        }
+       },
+       {
+        "line": 4,
+        "note": "It ends.",
+        "output": "hi\n",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "a",
+             "name": "a",
+             "type": "String",
+             "state": "moved"
+            },
+            {
+             "id": "b",
+             "name": "b",
+             "type": "String",
+             "pointsTo": "h"
+            },
+            {
+             "id": "v",
+             "name": "v",
+             "pointsTo": {
+              "to": "h",
+              "kind": "shared",
+              "range": [
+               0,
+               1
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "h",
+           "label": "text",
+           "value": "hi"
+          }
+         ],
+         "static": [
+          {
+           "id": "s",
+           "cells": [
+            {
+             "id": "s0",
+             "name": "[0]",
+             "value": "1"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "read",
+     "type": "lesson",
+     "title": "Read",
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "Some `text`."
+      },
+      {
+       "type": "code",
+       "code": "fn main() { println!(\"a\"); }",
+       "actions": [
+        "run"
+       ],
+       "outcome": {
+        "builds": true,
+        "stdout": "a\n"
+       }
+      },
+      {
+       "type": "diagram",
+       "diagram": {
+        "kind": "memory",
+        "steps": [
+         {
+          "note": "One.",
+          "scene": {
+           "stack": [],
+           "heap": [
+            {
+             "id": "h",
+             "value": "x",
+             "counts": {
+              "strong": 1
+             },
+             "state": "freed"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "callout",
+       "tone": "rule",
+       "text": "A rule."
+      },
+      {
+       "type": "check",
+       "question": {
+        "id": "q",
+        "ask": "Which?",
+        "options": [
+         {
+          "text": "this",
+          "correct": true,
+          "why": "yes"
+         },
+         {
+          "text": "that",
+          "why": "no"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
