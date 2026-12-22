@@ -51,7 +51,7 @@ A plug and its socket belong in the same svg. Browsers move ordinary elements to
 ## Words
 
 - Short, plain sentences in British spelling, with a capital only at the start. No dashes between parts of a sentence, no exclamation marks and no jokes about mistakes.
-- A button says what it does: "Check my answer", "Put back". Use the same words for the same thing everywhere.
+- A button says what it does: "Check my answer", "Put back". Use the same words for the same thing everywhere. Dates go through `when()`.
 - An error says what happened and what to do next, and whether the fault is the app's or the learner's.
 - The interface names no subject such as Rust. Such words come from the course and from `runners/`.
 
@@ -62,7 +62,7 @@ A plug and its socket belong in the same svg. Browsers move ordinary elements to
 - Use real buttons, links, lists, headings in order and `<dialog>` with `showModal()`. A picture that carries information has the same information in words.
 - Text has a contrast of at least 4.5 to 1, in both lights.
 - Controls are at least 44 pixels high, or 36 for quiet ones in a corner. One that looks smaller gets a larger area to press.
-- It works from 400 pixels wide, without scrolling sideways. Inside a unit use container queries, because the navigation beside it can be open or closed. A media query is fine below 1080 pixels, where that navigation never stands beside the work.
+- It works from 400 pixels wide, without scrolling sideways. Text in a `.screen` wraps with `.out`, unless its columns matter, as in code and compiler messages. Inside a unit use container queries, because the navigation beside it can be open or closed. A media query is fine below 1080 pixels, where that navigation never stands beside the work.
 
 ## Before you call it done
 

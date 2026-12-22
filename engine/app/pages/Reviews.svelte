@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { api, type CourseSummary } from "../api.ts";
+  import { when } from "../when.ts";
   type Review = { unit: string; title: string; prompt?: string; at: string; note: string; shown: string; milestone?: string; files: { path: string; content: string }[]; removed?: boolean };
   let { course }: { course: CourseSummary } = $props();
   let reviews = $state<Review[]>(), fault = $state(""), copied = $state(-1);
@@ -30,8 +31,8 @@
     <p role="status">Removed “{r.title}”.</p><button class="button" id="remove-{i}" aria-label="Undo removing {r.title}" onclick={() => remove(r, i, false)}>Undo</button>
   {:else}
     <h2>{r.title}</h2>
-    <p class="small">{new Date(r.at).toLocaleString()}</p>
-    <pre class="screen">{text(r)}</pre>
+    <p class="small">{when(r.at)}</p>
+    <pre class="screen out">{text(r)}</pre>
     <p class="gap row"><button class="button" onclick={() => copy(r, i)}>{copied === i ? "Copied" : "Copy"}</button> <a href="#/{course.id}/unit/{r.unit}">Open the unit</a> <button class="link remove" id="remove-{i}" aria-label="Remove {r.title}" onclick={() => remove(r, i, true)}>Remove</button></p>
   {/if}
   </section>

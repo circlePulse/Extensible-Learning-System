@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import { api, type CourseSummary, type UnitSummary } from "../api.ts";
   import { doneIn } from "../course.ts";
+  import { when } from "../when.ts";
   type Props = {
     course: CourseSummary; kind: "unit" | "module" | "course"; name: string; units: UnitSummary[]; used?: boolean;
     before?: () => Promise<void>; // whatever has to be saved or closed first
@@ -18,7 +19,6 @@
   let button = $state<HTMLButtonElement>();
   let asking = $state(false), busy = $state(false), said = $state(""), fault = $state("");
 
-  const when = (at: string) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   const count = (n: number) => `${n} ${n === 1 ? "unit" : "units"}`;
   async function run(path: string, body: object, then: string) {
     busy = true; fault = ""; said = "";

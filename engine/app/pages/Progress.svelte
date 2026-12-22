@@ -5,6 +5,7 @@
   import Drop, { type Chosen } from "../parts/Drop.svelte";
   import Meter from "../parts/Meter.svelte";
   import Ways, { type Way } from "../parts/Ways.svelte";
+  import { when } from "../when.ts";
   type Copy = { name: string; at: string; why: string; summary?: Summary };
   type Look = { savedAt: string; here: Summary; file: Summary; merged: Summary; news: boolean; clashes: { unit: string; what: "code" | "project" | "reset"; kept: "here" | "file"; title: string }[] };
   let { course, changed }: { course: CourseSummary; changed: () => Promise<void> } = $props();
@@ -17,7 +18,6 @@
   const after = $derived(look && (way === "merge" ? look.merged : look.file)), lost = $derived(look ? look.merged.finished - look.file.finished : 0);
 
   const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-  const when = (at?: string) => at ? new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "never";
   const inShort = (s: Summary) => [`${s.finished} of ${total} units finished`, s.code && `code in ${count(s.code, "exercise")}`, s.projects && count(s.projects, "project")].filter(Boolean).join(", ");
   const reasons: Record<string, string> = { merge: "Before a file was merged in", replace: "Before a file replaced it", restore: "Before an earlier copy was put back" };
   const rows: [string, (s: Summary) => string | number][] = [["Units finished", s => s.finished], ["Units started", s => s.started], ["Answers and steps", s => s.answers], ["Exercises with code", s => s.code], ["Projects", s => s.projects], ["Units waiting after a reset", s => s.resets], ["Last worked on", s => when(s.last)]];
