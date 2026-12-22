@@ -36,6 +36,14 @@ refused("one id twice in a diagram step", c => { unit(c, "trace").diagram.steps[
 for (const path of ["../up.rs", "/etc/up.rs", "src/../../up.rs", "~/up.rs", "a\\b.rs", ".ssh/key", "src//a.rs", ""])
   refused(`the file path ${JSON.stringify(path)}`, c => { unit(c, "task").files[0].path = path; }, /relative path/);
 
+// The stamp in this folder was made by the first version of the player. If this fails, a change to the course format closes
+// units that people have already opened: make the new field optional, without a default.
+test("units that were checked by an older version stay checked", () => {
+  const loaded = loadCourse(join(import.meta.dirname, "older-course"));
+  assert.ok(!isBroken(loaded), "the older course no longer loads");
+  assert.deepEqual(loaded.hashes, loaded.stamp!.units);
+});
+
 test("text can live in files next to the course", () => {
   const folder = temp("files"), c = course();
   mkdirSync(join(folder, "code"));

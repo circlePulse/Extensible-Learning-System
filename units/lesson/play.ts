@@ -9,8 +9,19 @@ const play: Player = async (page, unit, t) => {
     const text = await block.locator(".ran").innerText();
     t.expect(b.outcome.builds ? text.includes(b.outcome.stdout.trim()) : text.includes(b.outcome.errorCode), `block ${i + 1}: running it shows the promised result`, text);
   }
-  const diagram = unit.blocks.find((b: any) => b.type === "diagram");
-  if (diagram) await t.stepThrough(diagram.diagram.steps.length);
+  for (const [i, b] of unit.blocks.filter((b: any) => b.type === "diagram").entries()) {
+    await t.stepThrough(b.diagram.steps.length, i);
+    if (b.outcome?.builds === false) {
+      const block = page.locator(".diagram").nth(i);
+      await block.getByRole("button", { name: "Show the compiler's message" }).click();
+      await block.locator(".answer .diagnostics").waitFor();
+      t.expect((await block.locator(".answer").innerText()).includes(b.outcome.errorCode ?? "Compiler error"), `diagram ${i + 1}: the learner sees the compiler's own message`);
+    }
+  }
+  if (!unit.blocks.some((b: any) => b.type === "check")) {
+    await page.getByRole("button", { name: "Mark as read" }).click();
+    await page.locator("article[data-status=done]").waitFor();
+  }
   const questions = unit.blocks.filter((b: any) => b.type === "check").map((b: any) => b.question);
   for (const q of questions) {
     t.expect(await t.status() !== "done", "not finished while a check is open");

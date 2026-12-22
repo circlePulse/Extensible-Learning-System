@@ -1,13 +1,13 @@
 import type { End } from "../../engine/app/ropes.svelte.ts";
 import type { Scene } from "./diagram.ts";
 
-export type Link = { from: string; to: string; kind: "owns" | "shared" | "exclusive" | "weak" | "raw"; range?: [number, number]; toSlot: boolean };
-export type Cable = Link & End & { key: string; side?: boolean; was?: End };
+export type Link = { from: string; to: string; kind: "owns" | "shared" | "exclusive" | "weak" | "raw"; range?: [number, number]; toSlot: boolean }; // toSlot: it stays on the stack, so it runs down the side
+export type Cable = Link & End & { key: string; side?: boolean; was?: End; frames?: { x: number; y: number; w: number; h: number }[]; lead?: string; lane?: number; row?: number; tag?: { name: string; x: number; y: number; w: number } }; // frames: what it reaches, when that is only part of its target
 
 // every pointer in a scene, in one flat list
 export function links(scene: Scene): Link[] {
-  const slots = scene.stack.flatMap(f => f.slots), blocks = [...scene.heap, ...scene.static], slotIds = new Set(slots.map(s => s.id));
-  return [...slots, ...blocks.flatMap(b => b.cells)].flatMap(c => {
+  const slots = scene.stack.flatMap(f => f.slots), blocks = [...scene.heap, ...scene.static], slotIds = new Set(slots.flatMap(s => [s.id, ...(s.fields ?? []).map(f => f.id)]));
+  return [...slots.flatMap(s => [s, ...(s.fields ?? [])]), ...blocks.flatMap(b => b.cells)].flatMap(c => {
     if (!c.pointsTo) return [];
     const p = typeof c.pointsTo === "string" ? { to: c.pointsTo, kind: "owns" as const } : c.pointsTo;
     return [{ from: c.id, ...p, toSlot: slotIds.has(p.to) }];

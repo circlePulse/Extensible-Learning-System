@@ -2,6 +2,7 @@
   import type { ScreenProps } from "../../engine/app/api.ts";
   import Editor from "../../engine/app/parts/Editor.svelte";
   import CodeView from "../../engine/app/parts/CodeView.svelte";
+  import Fate from "../../engine/app/parts/Fate.svelte";
   import Markdown from "../../engine/app/parts/Markdown.svelte";
   import Question from "../../engine/app/parts/Question.svelte";
   import Report from "../../engine/app/parts/Report.svelte";
@@ -23,7 +24,7 @@
   {#each blocks as b, i}
     {#if b.type === "prose"}<Markdown text={b.text} />
     {:else if b.type === "callout"}<div class={["callout", b.tone, { lcd: b.tone === "rule" }]}><Markdown text={b.text} /></div>
-    {:else if b.type === "diagram"}<Stepper diagram={b.diagram} {language} />
+    {:else if b.type === "diagram"}<div class="diagram"><Fate program={b} ask={() => act("refusal", { block: i })} /><Stepper diagram={b.diagram} code={b.code} {language} /></div>
     {:else if b.type === "check"}<div class="check well"><Question question={b.question} answered={unit.view.answered[b.question.id]} onanswer={a => act("answer", a)} again /></div>
     {:else if b.actions.includes("run")}
       <div class="code" data-block={i}>

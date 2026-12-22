@@ -1,0 +1,2226 @@
+{
+ "$schema": "../../course.schema.json",
+ "formatVersion": 1,
+ "id": "features",
+ "title": "Feature tests",
+ "summary": "Every feature once, for testing the engine. Not a course to learn from.",
+ "runner": {
+  "id": "rust",
+  "options": {}
+ },
+ "errorNotes": {},
+ "modules": [
+  {
+   "id": "diagrams",
+   "title": "Diagrams",
+   "goal": "Draw every kind of diagram.",
+   "units": [
+    {
+     "id": "loan-ends",
+     "type": "trace",
+     "title": "A loan that ends early",
+     "code": "fn main() {\n    let mut marks = vec![7, 9];\n    let first = &marks[0];\n    println!(\"{first}\");\n    marks.push(4);\n    println!(\"{}\", marks.len());\n}\n",
+     "diagram": {
+      "kind": "loans",
+      "chart": {
+       "lanes": [
+        {
+         "id": "marks",
+         "name": "marks",
+         "type": "Vec<i32>",
+         "from": 2,
+         "to": 7,
+         "uses": [
+          {
+           "line": 5,
+           "how": "change"
+          },
+          {
+           "line": 6,
+           "how": "read"
+          }
+         ]
+        },
+        {
+         "id": "first",
+         "name": "first",
+         "type": "&i32",
+         "from": 3,
+         "to": 7,
+         "uses": [
+          {
+           "line": 4,
+           "how": "read"
+          }
+         ],
+         "borrows": [
+          {
+           "of": "marks",
+           "kind": "shared",
+           "from": 3,
+           "to": 4
+          }
+         ]
+        }
+       ]
+      },
+      "steps": [
+       {
+        "line": 2,
+        "title": "A value on its own",
+        "note": "`marks` can be read and changed."
+       },
+       {
+        "line": 3,
+        "title": "A loan starts",
+        "note": "`first` looks into `marks`."
+       },
+       {
+        "line": 4,
+        "title": "The last use",
+        "note": "Nothing needs `first` after this line.",
+        "output": "7\n"
+       },
+       {
+        "line": 5,
+        "title": "Free again",
+        "note": "The loan is over, so `marks` can change.",
+        "output": "7\n"
+       },
+       {
+        "line": 6,
+        "title": "One more look",
+        "note": "The length is read.",
+        "output": "7\n3\n"
+       },
+       {
+        "line": 7,
+        "title": "The end",
+        "note": "Both names end here.",
+        "output": "7\n3\n"
+       }
+      ]
+     }
+    },
+    {
+     "id": "loan-refused",
+     "type": "trace",
+     "title": "Two loans that clash",
+     "code": "fn main() {\n    let mut name = String::from(\"Ada\");\n    let writer = &mut name;\n    let reader = &name;\n    writer.push('!');\n    println!(\"{reader}\");\n}\n",
+     "outcome": {
+      "builds": false,
+      "errorCode": "E0502"
+     },
+     "diagram": {
+      "kind": "loans",
+      "chart": {
+       "lanes": [
+        {
+         "id": "name",
+         "name": "name",
+         "type": "String",
+         "from": 2,
+         "to": 7
+        },
+        {
+         "id": "writer",
+         "name": "writer",
+         "type": "&mut String",
+         "from": 3,
+         "to": 7,
+         "uses": [
+          {
+           "line": 5,
+           "how": "change"
+          }
+         ],
+         "borrows": [
+          {
+           "of": "name",
+           "kind": "exclusive",
+           "from": 3,
+           "to": 5
+          }
+         ]
+        },
+        {
+         "id": "reader",
+         "name": "reader",
+         "type": "&String",
+         "from": 4,
+         "to": 7,
+         "uses": [
+          {
+           "line": 6,
+           "how": "read"
+          }
+         ],
+         "borrows": [
+          {
+           "of": "name",
+           "kind": "shared",
+           "from": 4,
+           "to": 6
+          }
+         ]
+        }
+       ],
+       "clashes": [
+        {
+         "line": 4,
+         "lanes": [
+          "name",
+          "writer",
+          "reader"
+         ],
+         "code": "E0502"
+        }
+       ]
+      },
+      "steps": [
+       {
+        "line": 2,
+        "title": "A value on its own",
+        "note": "`name` owns its text."
+       },
+       {
+        "line": 3,
+        "title": "Lent for changes",
+        "note": "`writer` may change the text."
+       },
+       {
+        "line": 4,
+        "title": "A second loan",
+        "note": "The first loan is still needed on line 5."
+       },
+       {
+        "line": 5,
+        "title": "Still needed",
+        "note": "This is the line that needs it."
+       },
+       {
+        "line": 6,
+        "title": "The end of it",
+        "note": "`reader` is used here."
+       }
+      ]
+     }
+    },
+    {
+     "id": "lesson-loan",
+     "type": "lesson",
+     "title": "Two diagrams in one lesson",
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "The program is part of the diagram."
+      },
+      {
+       "type": "diagram",
+       "code": "fn main() {\n    let kept;\n    {\n        let word = String::from(\"hi\");\n        kept = &word;\n    }\n    println!(\"{kept}\");\n}\n",
+       "outcome": {
+        "builds": false,
+        "errorCode": "E0597"
+       },
+       "diagram": {
+        "kind": "loans",
+        "chart": {
+         "lanes": [
+          {
+           "id": "word",
+           "name": "word",
+           "type": "String",
+           "from": 4,
+           "to": 6
+          },
+          {
+           "id": "kept",
+           "name": "kept",
+           "type": "&String",
+           "from": 5,
+           "to": 8,
+           "uses": [
+            {
+             "line": 7,
+             "how": "read"
+            }
+           ],
+           "borrows": [
+            {
+             "of": "word",
+             "kind": "shared",
+             "from": 5,
+             "to": 7
+            }
+           ]
+          }
+         ],
+         "clashes": [
+          {
+           "line": 6,
+           "lanes": [
+            "word",
+            "kept"
+           ],
+           "code": "E0597"
+          }
+         ]
+        },
+        "steps": [
+         {
+          "line": 4,
+          "title": "Inside the block",
+          "note": "`word` owns its text."
+         },
+         {
+          "line": 5,
+          "title": "Lent",
+          "note": "`kept` borrows it."
+         },
+         {
+          "line": 6,
+          "title": "Too early",
+          "note": "`word` ends while it is still lent."
+         },
+         {
+          "line": 7,
+          "title": "Needed here",
+          "note": "This line needs the loan."
+         }
+        ]
+       }
+      },
+      {
+       "type": "prose",
+       "text": "A second diagram, without a program."
+      },
+      {
+       "type": "diagram",
+       "diagram": {
+        "kind": "memory",
+        "steps": [
+         {
+          "title": "`word` owns it",
+          "note": "One owner.",
+          "scene": {
+           "stack": [
+            {
+             "frame": "main",
+             "slots": [
+              {
+               "id": "word",
+               "name": "word",
+               "type": "String",
+               "pointsTo": "t"
+              }
+             ]
+            }
+           ],
+           "heap": [
+            {
+             "id": "t",
+             "label": "text",
+             "value": "hi"
+            }
+           ]
+          }
+         },
+         {
+          "title": "Now `other` does",
+          "note": "The owner changed.",
+          "scene": {
+           "stack": [
+            {
+             "frame": "main",
+             "slots": [
+              {
+               "id": "word",
+               "name": "word",
+               "type": "String",
+               "state": "moved"
+              },
+              {
+               "id": "other",
+               "name": "other",
+               "type": "String",
+               "pointsTo": "t"
+              }
+             ]
+            }
+           ],
+           "heap": [
+            {
+             "id": "t",
+             "label": "text",
+             "value": "hi"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "crash",
+     "type": "trace",
+     "title": "A run that crashes",
+     "code": "fn half(n: usize) -> usize {\n    [5, 6][n]\n}\nfn main() {\n    println!(\"start\");\n    println!(\"{}\", half(2));\n}\n",
+     "outcome": {
+      "builds": true,
+      "crashes": true,
+      "stdout": "start\n",
+      "stderrIncludes": "out of bounds"
+     },
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 5,
+        "note": "It prints.",
+        "output": "start\n",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": []
+          }
+         ],
+         "heap": []
+        }
+       },
+       {
+        "line": 6,
+        "note": "It asks for a third item.",
+        "output": "start\n",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "n",
+             "name": "n",
+             "value": "2"
+            }
+           ]
+          }
+         ],
+         "heap": []
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "never-ends",
+     "type": "trace",
+     "title": "A run that never ends",
+     "code": "fn main() {\n    println!(\"waiting\");\n    loop {\n        std::thread::sleep(std::time::Duration::from_millis(50));\n    }\n}\n",
+     "notRun": {
+      "because": "never-ends",
+      "why": "It waits for something that never comes."
+     },
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 2,
+        "note": "It prints.",
+        "output": "waiting\n",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": []
+          }
+         ],
+         "heap": []
+        }
+       },
+       {
+        "line": 4,
+        "note": "It waits.",
+        "output": "waiting\n",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": []
+          }
+         ],
+         "heap": []
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "must-not-run",
+     "type": "trace",
+     "title": "A program nobody should run",
+     "code": "fn main() {\n    let place = {\n        let gone = Box::new(5);\n        &raw const *gone\n    };\n    println!(\"{}\", unsafe { *place });\n}\n",
+     "notRun": {
+      "because": "must-not-run",
+      "why": "It reads memory that was given back, so anything could happen."
+     },
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 3,
+        "note": "A value on the heap.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "gone",
+             "name": "gone",
+             "pointsTo": "h"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "h",
+           "value": "5"
+          }
+         ]
+        }
+       },
+       {
+        "line": 5,
+        "note": "The block is freed, and `place` still holds its address.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "place",
+             "name": "place",
+             "pointsTo": {
+              "to": "h",
+              "kind": "raw"
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "h",
+           "value": "5",
+           "state": "freed"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "parts-of-values",
+   "title": "Parts of values",
+   "goal": "Draw what is inside a value.",
+   "units": [
+    {
+     "id": "record",
+     "type": "trace",
+     "title": "A variable with several fields",
+     "code": "struct Pet {\n    name: String,\n    owner: String,\n    age: u8,\n}\nfn main() {\n    let pet = Pet { name: String::from(\"Rex\"), owner: String::from(\"Ana\"), age: 4 };\n    let name = pet.name;\n    let who = &pet.owner;\n    println!(\"{name} {who} {}\", pet.age);\n}\n",
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 7,
+        "title": "Two fields that own",
+        "note": "Each field has its own cable.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "pet",
+             "name": "pet",
+             "type": "Pet",
+             "fields": [
+              {
+               "id": "pet-name",
+               "name": "name",
+               "pointsTo": "rex"
+              },
+              {
+               "id": "pet-owner",
+               "name": "owner",
+               "pointsTo": "ana"
+              },
+              {
+               "id": "pet-age",
+               "name": "age",
+               "value": "4"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "rex",
+           "label": "text",
+           "value": "Rex"
+          },
+          {
+           "id": "ana",
+           "label": "text",
+           "value": "Ana"
+          }
+         ]
+        }
+       },
+       {
+        "line": 8,
+        "title": "One field moves",
+        "note": "`name` takes the first text. The rest of `pet` stays.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "pet",
+             "name": "pet",
+             "type": "Pet",
+             "fields": [
+              {
+               "id": "pet-name",
+               "name": "name",
+               "state": "moved"
+              },
+              {
+               "id": "pet-owner",
+               "name": "owner",
+               "pointsTo": "ana"
+              },
+              {
+               "id": "pet-age",
+               "name": "age",
+               "value": "4"
+              }
+             ]
+            },
+            {
+             "id": "name",
+             "name": "name",
+             "type": "String",
+             "pointsTo": "rex"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "rex",
+           "label": "text",
+           "value": "Rex"
+          },
+          {
+           "id": "ana",
+           "label": "text",
+           "value": "Ana"
+          }
+         ]
+        }
+       },
+       {
+        "line": 9,
+        "title": "A loan of one field",
+        "note": "`who` looks at the field that is left.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "pet",
+             "name": "pet",
+             "type": "Pet",
+             "fields": [
+              {
+               "id": "pet-name",
+               "name": "name",
+               "state": "moved"
+              },
+              {
+               "id": "pet-owner",
+               "name": "owner",
+               "pointsTo": "ana"
+              },
+              {
+               "id": "pet-age",
+               "name": "age",
+               "value": "4"
+              }
+             ]
+            },
+            {
+             "id": "name",
+             "name": "name",
+             "type": "String",
+             "pointsTo": "rex"
+            },
+            {
+             "id": "who",
+             "name": "who",
+             "type": "&String",
+             "pointsTo": {
+              "to": "pet-owner",
+              "kind": "shared"
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "rex",
+           "label": "text",
+           "value": "Rex"
+          },
+          {
+           "id": "ana",
+           "label": "text",
+           "value": "Ana"
+          }
+         ]
+        }
+       },
+       {
+        "line": 10,
+        "title": "All three are read",
+        "note": "It prints.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "pet",
+             "name": "pet",
+             "type": "Pet",
+             "fields": [
+              {
+               "id": "pet-name",
+               "name": "name",
+               "state": "moved"
+              },
+              {
+               "id": "pet-owner",
+               "name": "owner",
+               "pointsTo": "ana"
+              },
+              {
+               "id": "pet-age",
+               "name": "age",
+               "value": "4"
+              }
+             ]
+            },
+            {
+             "id": "name",
+             "name": "name",
+             "type": "String",
+             "pointsTo": "rex"
+            },
+            {
+             "id": "who",
+             "name": "who",
+             "type": "&String",
+             "pointsTo": {
+              "to": "pet-owner",
+              "kind": "shared"
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "rex",
+           "label": "text",
+           "value": "Rex"
+          },
+          {
+           "id": "ana",
+           "label": "text",
+           "value": "Ana"
+          }
+         ]
+        },
+        "output": "Rex Ana 4\n"
+       },
+       {
+        "line": 11,
+        "title": "The end",
+        "note": "Both texts are given back.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "pet",
+             "name": "pet",
+             "type": "Pet",
+             "state": "dropped"
+            },
+            {
+             "id": "name",
+             "name": "name",
+             "type": "String",
+             "state": "dropped"
+            },
+            {
+             "id": "who",
+             "name": "who",
+             "type": "&String",
+             "state": "dropped"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "rex",
+           "label": "text",
+           "value": "Rex",
+           "state": "freed"
+          },
+          {
+           "id": "ana",
+           "label": "text",
+           "value": "Ana",
+           "state": "freed"
+          }
+         ]
+        },
+        "output": "Rex Ana 4\n"
+       }
+      ]
+     }
+    },
+    {
+     "id": "room",
+     "type": "trace",
+     "title": "Room that is not used",
+     "code": "enum Shape {\n    Named(String),\n    Box(u32, u32),\n    Empty,\n}\nfn main() {\n    let mut shape = Shape::Box(3, 4);\n    shape = Shape::Named(String::from(\"dot\"));\n    if let Shape::Named(text) = &shape { println!(\"{text}\"); }\n    shape = Shape::Empty;\n    println!(\"{}\", matches!(shape, Shape::Empty | Shape::Box(..)));\n}\n",
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 7,
+        "title": "Two numbers",
+        "note": "This shape uses all the room.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "shape",
+             "name": "shape",
+             "type": "Shape",
+             "fields": [
+              {
+               "id": "tag",
+               "name": "which",
+               "value": "Box"
+              },
+              {
+               "id": "w",
+               "value": "3"
+              },
+              {
+               "id": "h",
+               "value": "4"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "heap": []
+        }
+       },
+       {
+        "line": 8,
+        "title": "One text",
+        "note": "The same room now holds an owner, and some of it is not used.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "shape",
+             "name": "shape",
+             "type": "Shape",
+             "fields": [
+              {
+               "id": "tag",
+               "name": "which",
+               "value": "Named"
+              },
+              {
+               "id": "text",
+               "pointsTo": "dot"
+              },
+              {
+               "id": "room1",
+               "state": "unused"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "dot",
+           "label": "text",
+           "value": "dot"
+          }
+         ]
+        }
+       },
+       {
+        "line": 9,
+        "title": "A look inside",
+        "note": "It prints.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "shape",
+             "name": "shape",
+             "type": "Shape",
+             "fields": [
+              {
+               "id": "tag",
+               "name": "which",
+               "value": "Named"
+              },
+              {
+               "id": "text",
+               "pointsTo": "dot"
+              },
+              {
+               "id": "room1",
+               "state": "unused"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "dot",
+           "label": "text",
+           "value": "dot"
+          }
+         ]
+        },
+        "output": "dot\n"
+       },
+       {
+        "line": 10,
+        "title": "Nothing inside",
+        "note": "The text is given back.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "shape",
+             "name": "shape",
+             "type": "Shape",
+             "fields": [
+              {
+               "id": "tag",
+               "name": "which",
+               "value": "Empty"
+              },
+              {
+               "id": "room1",
+               "state": "unused"
+              },
+              {
+               "id": "room2",
+               "state": "unused"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "dot",
+           "label": "text",
+           "value": "dot",
+           "state": "freed"
+          }
+         ]
+        },
+        "output": "dot\n"
+       },
+       {
+        "line": 11,
+        "title": "The last line",
+        "note": "It prints.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "shape",
+             "name": "shape",
+             "type": "Shape",
+             "fields": [
+              {
+               "id": "tag",
+               "name": "which",
+               "value": "Empty"
+              },
+              {
+               "id": "room1",
+               "state": "unused"
+              },
+              {
+               "id": "room2",
+               "state": "unused"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "dot",
+           "label": "text",
+           "value": "dot",
+           "state": "freed"
+          }
+         ]
+        },
+        "output": "dot\ntrue\n"
+       }
+      ]
+     }
+    },
+    {
+     "id": "parts",
+     "type": "trace",
+     "title": "Views of part of a value",
+     "code": "fn main() {\n    let text = String::from(\"borrowing\");\n    let start = &text[..6];\n    let middle = &text[3..8];\n    println!(\"{start} {middle}\");\n    let mut row = vec![10, 20, 30, 40, 50];\n    let (left, right) = row.split_at_mut(2);\n    left[1] = 21;\n    right[0] = 31;\n    println!(\"{row:?}\");\n}\n",
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 2,
+        "title": "All of it",
+        "note": "`text` owns nine letters.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          }
+         ]
+        }
+       },
+       {
+        "line": 3,
+        "title": "The first six",
+        "note": "`start` reaches six of them.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            },
+            {
+             "id": "start",
+             "name": "start",
+             "type": "&str",
+             "pointsTo": {
+              "to": "t",
+              "kind": "shared",
+              "range": [
+               0,
+               6
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          }
+         ]
+        }
+       },
+       {
+        "line": 4,
+        "title": "Two views that overlap",
+        "note": "Both only look.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            },
+            {
+             "id": "start",
+             "name": "start",
+             "type": "&str",
+             "pointsTo": {
+              "to": "t",
+              "kind": "shared",
+              "range": [
+               0,
+               6
+              ]
+             }
+            },
+            {
+             "id": "middle",
+             "name": "middle",
+             "type": "&str",
+             "pointsTo": {
+              "to": "t",
+              "kind": "shared",
+              "range": [
+               3,
+               8
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          }
+         ]
+        }
+       },
+       {
+        "line": 5,
+        "title": "Both are read",
+        "note": "It prints.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            },
+            {
+             "id": "start",
+             "name": "start",
+             "type": "&str",
+             "pointsTo": {
+              "to": "t",
+              "kind": "shared",
+              "range": [
+               0,
+               6
+              ]
+             }
+            },
+            {
+             "id": "middle",
+             "name": "middle",
+             "type": "&str",
+             "pointsTo": {
+              "to": "t",
+              "kind": "shared",
+              "range": [
+               3,
+               8
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          }
+         ]
+        },
+        "output": "borrow rowin\n"
+       },
+       {
+        "line": 6,
+        "title": "A list",
+        "note": "Five numbers in a row.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            },
+            {
+             "id": "row",
+             "name": "row",
+             "type": "Vec<i32>",
+             "pointsTo": "r"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          },
+          {
+           "id": "r",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "r0",
+             "name": "[0]",
+             "value": "10"
+            },
+            {
+             "id": "r1",
+             "name": "[1]",
+             "value": "20"
+            },
+            {
+             "id": "r2",
+             "name": "[2]",
+             "value": "30"
+            },
+            {
+             "id": "r3",
+             "name": "[3]",
+             "value": "40"
+            },
+            {
+             "id": "r4",
+             "name": "[4]",
+             "value": "50"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "borrow rowin\n"
+       },
+       {
+        "line": 7,
+        "title": "Split in two",
+        "note": "Each half may be changed, because they share nothing.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            },
+            {
+             "id": "row",
+             "name": "row",
+             "type": "Vec<i32>",
+             "pointsTo": "r"
+            },
+            {
+             "id": "left",
+             "name": "left",
+             "type": "&mut [i32]",
+             "pointsTo": {
+              "to": "r",
+              "kind": "exclusive",
+              "range": [
+               0,
+               2
+              ]
+             }
+            },
+            {
+             "id": "right",
+             "name": "right",
+             "type": "&mut [i32]",
+             "pointsTo": {
+              "to": "r",
+              "kind": "exclusive",
+              "range": [
+               2,
+               5
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          },
+          {
+           "id": "r",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "r0",
+             "name": "[0]",
+             "value": "10"
+            },
+            {
+             "id": "r1",
+             "name": "[1]",
+             "value": "20"
+            },
+            {
+             "id": "r2",
+             "name": "[2]",
+             "value": "30"
+            },
+            {
+             "id": "r3",
+             "name": "[3]",
+             "value": "40"
+            },
+            {
+             "id": "r4",
+             "name": "[4]",
+             "value": "50"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "borrow rowin\n"
+       },
+       {
+        "line": 8,
+        "title": "A change on the left",
+        "note": "Only the left half changes.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            },
+            {
+             "id": "row",
+             "name": "row",
+             "type": "Vec<i32>",
+             "pointsTo": "r"
+            },
+            {
+             "id": "left",
+             "name": "left",
+             "type": "&mut [i32]",
+             "pointsTo": {
+              "to": "r",
+              "kind": "exclusive",
+              "range": [
+               0,
+               2
+              ]
+             }
+            },
+            {
+             "id": "right",
+             "name": "right",
+             "type": "&mut [i32]",
+             "pointsTo": {
+              "to": "r",
+              "kind": "exclusive",
+              "range": [
+               2,
+               5
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          },
+          {
+           "id": "r",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "r0",
+             "name": "[0]",
+             "value": "10"
+            },
+            {
+             "id": "r1",
+             "name": "[1]",
+             "value": "21"
+            },
+            {
+             "id": "r2",
+             "name": "[2]",
+             "value": "30"
+            },
+            {
+             "id": "r3",
+             "name": "[3]",
+             "value": "40"
+            },
+            {
+             "id": "r4",
+             "name": "[4]",
+             "value": "50"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "borrow rowin\n"
+       },
+       {
+        "line": 9,
+        "title": "A change on the right",
+        "note": "Only the right half changes.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            },
+            {
+             "id": "row",
+             "name": "row",
+             "type": "Vec<i32>",
+             "pointsTo": "r"
+            },
+            {
+             "id": "left",
+             "name": "left",
+             "type": "&mut [i32]",
+             "pointsTo": {
+              "to": "r",
+              "kind": "exclusive",
+              "range": [
+               0,
+               2
+              ]
+             }
+            },
+            {
+             "id": "right",
+             "name": "right",
+             "type": "&mut [i32]",
+             "pointsTo": {
+              "to": "r",
+              "kind": "exclusive",
+              "range": [
+               2,
+               5
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          },
+          {
+           "id": "r",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "r0",
+             "name": "[0]",
+             "value": "10"
+            },
+            {
+             "id": "r1",
+             "name": "[1]",
+             "value": "21"
+            },
+            {
+             "id": "r2",
+             "name": "[2]",
+             "value": "31"
+            },
+            {
+             "id": "r3",
+             "name": "[3]",
+             "value": "40"
+            },
+            {
+             "id": "r4",
+             "name": "[4]",
+             "value": "50"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "borrow rowin\n"
+       },
+       {
+        "line": 10,
+        "title": "Whole again",
+        "note": "Both loans are over.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "text",
+             "name": "text",
+             "type": "String",
+             "pointsTo": "t"
+            },
+            {
+             "id": "row",
+             "name": "row",
+             "type": "Vec<i32>",
+             "pointsTo": "r"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "t",
+           "label": "text",
+           "value": "borrowing"
+          },
+          {
+           "id": "r",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "r0",
+             "name": "[0]",
+             "value": "10"
+            },
+            {
+             "id": "r1",
+             "name": "[1]",
+             "value": "21"
+            },
+            {
+             "id": "r2",
+             "name": "[2]",
+             "value": "31"
+            },
+            {
+             "id": "r3",
+             "name": "[3]",
+             "value": "40"
+            },
+            {
+             "id": "r4",
+             "name": "[4]",
+             "value": "50"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "borrow rowin\n[10, 21, 31, 40, 50]\n"
+       }
+      ]
+     }
+    },
+    {
+     "id": "views",
+     "type": "trace",
+     "title": "A record made of views",
+     "code": "struct Split<'a> {\n    head: &'a str,\n    tail: &'a str,\n}\nfn main() {\n    let line = String::from(\"key=value\");\n    let (head, tail) = line.split_once('=').unwrap();\n    let split = Split { head, tail };\n    let field = &split.tail;\n    println!(\"{} {field}\", split.head);\n    let mut list = vec![1, 2, 3];\n    let last = &mut list[2];\n    *last = 9;\n    println!(\"{list:?}\");\n}\n",
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 6,
+        "title": "One text",
+        "note": "`line` owns it.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          }
+         ]
+        }
+       },
+       {
+        "line": 7,
+        "title": "Two views",
+        "note": "They leave out the sign between them.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            },
+            {
+             "id": "head",
+             "name": "head",
+             "type": "&str",
+             "pointsTo": {
+              "to": "k",
+              "kind": "shared",
+              "range": [
+               0,
+               3
+              ]
+             }
+            },
+            {
+             "id": "tail",
+             "name": "tail",
+             "type": "&str",
+             "pointsTo": {
+              "to": "k",
+              "kind": "shared",
+              "range": [
+               4,
+               9
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          }
+         ]
+        }
+       },
+       {
+        "line": 8,
+        "title": "Kept in a record",
+        "note": "The fields are copies of the two views.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            },
+            {
+             "id": "head",
+             "name": "head",
+             "type": "&str",
+             "pointsTo": {
+              "to": "k",
+              "kind": "shared",
+              "range": [
+               0,
+               3
+              ]
+             }
+            },
+            {
+             "id": "tail",
+             "name": "tail",
+             "type": "&str",
+             "pointsTo": {
+              "to": "k",
+              "kind": "shared",
+              "range": [
+               4,
+               9
+              ]
+             }
+            },
+            {
+             "id": "split",
+             "name": "split",
+             "type": "Split",
+             "fields": [
+              {
+               "id": "split-head",
+               "name": "head",
+               "pointsTo": {
+                "to": "k",
+                "kind": "shared",
+                "range": [
+                 0,
+                 3
+                ]
+               }
+              },
+              {
+               "id": "split-tail",
+               "name": "tail",
+               "pointsTo": {
+                "to": "k",
+                "kind": "shared",
+                "range": [
+                 4,
+                 9
+                ]
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          }
+         ]
+        }
+       },
+       {
+        "line": 9,
+        "title": "A loan of one field",
+        "note": "`field` points to a field, not to the text.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            },
+            {
+             "id": "head",
+             "name": "head",
+             "type": "&str",
+             "pointsTo": {
+              "to": "k",
+              "kind": "shared",
+              "range": [
+               0,
+               3
+              ]
+             }
+            },
+            {
+             "id": "tail",
+             "name": "tail",
+             "type": "&str",
+             "pointsTo": {
+              "to": "k",
+              "kind": "shared",
+              "range": [
+               4,
+               9
+              ]
+             }
+            },
+            {
+             "id": "split",
+             "name": "split",
+             "type": "Split",
+             "fields": [
+              {
+               "id": "split-head",
+               "name": "head",
+               "pointsTo": {
+                "to": "k",
+                "kind": "shared",
+                "range": [
+                 0,
+                 3
+                ]
+               }
+              },
+              {
+               "id": "split-tail",
+               "name": "tail",
+               "pointsTo": {
+                "to": "k",
+                "kind": "shared",
+                "range": [
+                 4,
+                 9
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "id": "field",
+             "name": "field",
+             "type": "&&str",
+             "pointsTo": {
+              "to": "split-tail",
+              "kind": "shared"
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          }
+         ]
+        }
+       },
+       {
+        "line": 10,
+        "title": "Both are read",
+        "note": "It prints.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            },
+            {
+             "id": "head",
+             "name": "head",
+             "type": "&str",
+             "pointsTo": {
+              "to": "k",
+              "kind": "shared",
+              "range": [
+               0,
+               3
+              ]
+             }
+            },
+            {
+             "id": "tail",
+             "name": "tail",
+             "type": "&str",
+             "pointsTo": {
+              "to": "k",
+              "kind": "shared",
+              "range": [
+               4,
+               9
+              ]
+             }
+            },
+            {
+             "id": "split",
+             "name": "split",
+             "type": "Split",
+             "fields": [
+              {
+               "id": "split-head",
+               "name": "head",
+               "pointsTo": {
+                "to": "k",
+                "kind": "shared",
+                "range": [
+                 0,
+                 3
+                ]
+               }
+              },
+              {
+               "id": "split-tail",
+               "name": "tail",
+               "pointsTo": {
+                "to": "k",
+                "kind": "shared",
+                "range": [
+                 4,
+                 9
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "id": "field",
+             "name": "field",
+             "type": "&&str",
+             "pointsTo": {
+              "to": "split-tail",
+              "kind": "shared"
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          }
+         ]
+        },
+        "output": "key value\n"
+       },
+       {
+        "line": 11,
+        "title": "A list",
+        "note": "Three numbers.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            },
+            {
+             "id": "list",
+             "name": "list",
+             "type": "Vec<i32>",
+             "pointsTo": "l"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          },
+          {
+           "id": "l",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "l0",
+             "name": "[0]",
+             "value": "1"
+            },
+            {
+             "id": "l1",
+             "name": "[1]",
+             "value": "2"
+            },
+            {
+             "id": "l2",
+             "name": "[2]",
+             "value": "3"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "key value\n"
+       },
+       {
+        "line": 12,
+        "title": "A loan of one number",
+        "note": "`last` reaches one number.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            },
+            {
+             "id": "list",
+             "name": "list",
+             "type": "Vec<i32>",
+             "pointsTo": "l"
+            },
+            {
+             "id": "last",
+             "name": "last",
+             "type": "&mut i32",
+             "pointsTo": {
+              "to": "l2",
+              "kind": "exclusive"
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          },
+          {
+           "id": "l",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "l0",
+             "name": "[0]",
+             "value": "1"
+            },
+            {
+             "id": "l1",
+             "name": "[1]",
+             "value": "2"
+            },
+            {
+             "id": "l2",
+             "name": "[2]",
+             "value": "3"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "key value\n"
+       },
+       {
+        "line": 13,
+        "title": "Changed through the loan",
+        "note": "Only that number changes.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            },
+            {
+             "id": "list",
+             "name": "list",
+             "type": "Vec<i32>",
+             "pointsTo": "l"
+            },
+            {
+             "id": "last",
+             "name": "last",
+             "type": "&mut i32",
+             "pointsTo": {
+              "to": "l2",
+              "kind": "exclusive"
+             }
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          },
+          {
+           "id": "l",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "l0",
+             "name": "[0]",
+             "value": "1"
+            },
+            {
+             "id": "l1",
+             "name": "[1]",
+             "value": "2"
+            },
+            {
+             "id": "l2",
+             "name": "[2]",
+             "value": "9"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "key value\n"
+       },
+       {
+        "line": 14,
+        "title": "The loan is over",
+        "note": "It prints.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "line",
+             "name": "line",
+             "type": "String",
+             "pointsTo": "k"
+            },
+            {
+             "id": "list",
+             "name": "list",
+             "type": "Vec<i32>",
+             "pointsTo": "l"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "k",
+           "label": "text",
+           "value": "key=value"
+          },
+          {
+           "id": "l",
+           "label": "numbers",
+           "cells": [
+            {
+             "id": "l0",
+             "name": "[0]",
+             "value": "1"
+            },
+            {
+             "id": "l1",
+             "name": "[1]",
+             "value": "2"
+            },
+            {
+             "id": "l2",
+             "name": "[2]",
+             "value": "9"
+            }
+           ]
+          }
+         ]
+        },
+        "output": "key value\n[1, 2, 9]\n"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
