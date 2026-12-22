@@ -36,6 +36,6 @@ const play: Player = async (page, unit, t) => {
   }
   await page.locator(".solutions").waitFor();
   t.expect(await page.locator(".solutions details").count() === unit.solutions.length, "the solutions are shown afterwards");
-  for (const q of unit.followUp) await t.answer(q, true);
+  for (const q of unit.followUp) { await t.reveal(q); await page.locator(`[data-question="${q.id}"]`).getByRole("button", { name: "Try it yourself" }).click(); await t.answer(q, true); }
 };
 export default play;

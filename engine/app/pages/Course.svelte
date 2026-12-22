@@ -63,7 +63,7 @@
 <style>
   .case { position: relative; padding: 16px 40px; border-radius: 14px; background: var(--rack); box-shadow: inset 0 1px #ffffff1f, 0 3px 0 light-dark(#0b0d0e, #000), 0 20px 44px #0b10133d }
   .case::before, .case::after { content: ""; position: absolute; top: 18px; width: 14px; height: round(down, 100% - 36px, 26px); background: radial-gradient(circle, #050607 4.7px, #2b3134 5.1px 5.9px, #0000 6.3px) 0 0 / 14px 26px } /* only whole holes */ .case::before { left: 13px } .case::after { right: 13px }
-  .plate { background: linear-gradient(var(--pn), light-dark(#e9eceb, #202426)); border-radius: 6px; box-shadow: inset 0 1px var(--shine), 0 2px 5px #0009 }
+  .plate { background: linear-gradient(var(--pn), var(--plate)); border-radius: 6px; box-shadow: inset 0 1px var(--shine), 0 2px 5px #0009 }
   .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 20px 32px; align-items: center; padding: 24px 28px }
   h1 { font-size: clamp(34px, 4.6vw, 60px); font-stretch: 125%; font-weight: 700; line-height: 1 } .who p { margin-top: 12px; color: var(--mut); font-size: 16px; line-height: 1.45; max-width: 44ch }
   .now .title { font: 640 22px/1.3 var(--f); font-stretch: 108%; margin: 1px 0 } .total { display: flex; align-items: center; gap: 14px; margin-top: 11px; white-space: nowrap } .total :global(.good) { box-shadow: none }

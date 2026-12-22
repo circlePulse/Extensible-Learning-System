@@ -25,7 +25,7 @@
     {#if b.type === "prose"}<Markdown text={b.text} />
     {:else if b.type === "callout"}<div class={["callout", b.tone, { lcd: b.tone === "rule" }]}><Markdown text={b.text} /></div>
     {:else if b.type === "diagram"}<div class="diagram"><Fate program={b} ask={() => act("refusal", { block: i })} /><Stepper diagram={b.diagram} code={b.code} {language} /></div>
-    {:else if b.type === "check"}<div class="check well"><Question question={b.question} answered={unit.view.answered[b.question.id]} onanswer={a => act("answer", a)} again /></div>
+    {:else if b.type === "check"}<div class="check well"><Question question={b.question} standing={unit.view.answered[b.question.id]} onsend={act} again /></div>
     {:else if b.actions.includes("run")}
       <div class="code" data-block={i}>
         <Editor value={code[i] ?? b.code} path={b.path} {language} label="Example code. You can change it." diagnostics={ran[i]?.report.diagnostics ?? []} onchange={t => { code[i] = t; if (ran[i]) ran[i] = { ...ran[i], report: { ...ran[i].report, diagnostics: [] }, notes: [] }; }} onrun={() => run(i)} />

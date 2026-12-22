@@ -79,11 +79,11 @@ test("a failed check on this computer beats a pass from somewhere else", async (
 
 test("a quiz is finished at its pass mark, and only first answers count", async () => {
   const s = start(), answer = (question: string, more: object, round = 1) => s.act("quiz", "answer", { question, round, ...more });
-  assert.equal((await answer("a", { options: [1] })).json.result.correct, false);
-  assert.equal((await answer("a", { options: [0] })).json.result.correct, false, "a second try must not replace the first");
-  assert.equal((await answer("b", { options: [0, 1] })).json.result.correct, false, "ticking everything is not right");
-  assert.equal((await answer("c", { pairs: [[0, 1], [1, 0]] })).json.status, "started");
-  assert.equal((await answer("a", { options: [0] }, 2)).json.result.correct, true);
+  assert.equal((await answer("a", { options: [1] })).json.result.over, undefined);
+  assert.equal((await answer("a", { options: [0] })).json.result.over.how, "right", "a second try is judged");
+  assert.equal((await answer("b", { options: [0, 1] })).json.result.over, undefined, "ticking everything is not right");
+  assert.equal((await answer("c", { pairs: [[0, 1], [1, 0]] })).json.status, "started", "but it does not count");
+  assert.equal((await answer("a", { options: [0] }, 2)).json.result.over.how, "right");
   assert.equal((await answer("b", { options: [0] }, 2)).json.status, "started", "two right, but one is still open");
   assert.equal((await answer("c", { pairs: [[0, 0], [1, 1]] }, 2)).json.status, "done");
 });

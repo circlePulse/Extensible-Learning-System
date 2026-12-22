@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { checkTask, judge, learnerFiles, merge, type Reject, type Solution } from "../../engine/code-task.ts";
-import { answerShape, find, grade, save, viewQuestion } from "../../engine/questions.ts";
+import { answer, answerShape, find, reveal, revealShape, standings, viewQuestion } from "../../engine/questions.ts";
 import { safePath, type Outcome, type Question } from "../../engine/schema.ts";
 import { codeBlocks, questionAnswer, whatTheAppShows } from "../../engine/sheet.ts";
 import type { SourceFile, Trials, UnitType } from "../../engine/types.ts";
@@ -27,7 +27,7 @@ const exercise: UnitType<Exercise> = {
     return {
       mode: u.mode, prompt: u.prompt, files: u.files, tests: u.tests, learnerMayAddFiles: u.learnerMayAddFiles,
       hints: { total: u.hints.length, opened: u.hints.slice(0, opened) },
-      solutions: over ? u.solutions : undefined, followUp: over ? u.followUp.map(viewQuestion) : undefined,
+      solutions: over ? u.solutions : undefined, followUp: over ? u.followUp.map(viewQuestion) : undefined, answered: standings(u.followUp, attempts),
     };
   },
   actions: {
@@ -43,10 +43,8 @@ const exercise: UnitType<Exercise> = {
       input: z.strictObject({ hint: z.number().int().min(0) }),
       run: async ({ unit }, { hint }) => ({ result: { text: unit.hints[hint] }, record: { hint } }),
     },
-    answer: {
-      input: answerShape,
-      run: async ({ unit }, a) => { const q = find(unit.followUp, a.question); return { result: grade(q, a), record: save(q, a) }; },
-    },
+    answer: { input: answerShape, run: async ({ unit, attempts }, a) => answer(find(unit.followUp, a.question), attempts, a) },
+    reveal: { input: revealShape, run: async ({ unit, attempts }, { question }) => reveal(find(unit.followUp, question), attempts) },
     dispute: {
       input: z.strictObject({ files: given, note: z.string().max(2000) }),
       run: async ({ unit, runner }, { files, note }) => {

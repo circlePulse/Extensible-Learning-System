@@ -1,0 +1,22 @@
+/* Dark mode in blue-grey: the palette of the first version, kept as an archive and not part of the app. To bring it back, import it in main.ts instead of black.css. */
+:root {
+  --dark-bench: #141618; /* behind everything */
+  --dark-pn: #24282a; /* pages and panels */
+  --dark-plate: #202426; /* lower edge of a module on the map */
+  --dark-pn2: #1a1d1f; /* recessed areas */
+  --dark-key: #343a3d; /* buttons */
+  --dark-key2: #2b3033; /* lower edge of a button */
+  --dark-ink: #edf0ef; /* text */
+  --dark-mut: #a5aeb1; /* quieter text */
+  --dark-line: #3c4346; /* dividers */
+  --dark-hair: #0000; /* thin edge around dark areas */
+  --dark-edge: #0c0e0f; /* shadow under a button */
+  --dark-shine: #353b3e; /* light on an upper edge */
+  --dark-rack: #0d0f10; /* navigation */
+  --dark-rack2: #1b1f21; /* navigation, current item */
+  --dark-rline: #2a3033; /* navigation, dividers */
+  --dark-code: #0d1011; /* code */
+  --dark-hl: #2f383b; /* code, current line */
+  --dark-lcd: #1f2a16; /* display */
+  --dark-lcd2: #2c3a1f; /* display, lower edge */
+}

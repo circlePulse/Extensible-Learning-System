@@ -1,13 +1,14 @@
 /* The Patch bay style. A dark rack holds the navigation, light faceplates hold the work, and colour comes from the cables.
    Two colours keep one meaning in every diagram: --own for whoever owns a value, --bor for whoever borrows it. */
+/* The dark half of the colours is in palettes/. */
 :root {
   color-scheme: light dark;
-  --bench: light-dark(#d5dadb, #141618); --pn: light-dark(#f4f6f5, #24282a); --pn2: light-dark(#e2e6e6, #1a1d1f); --key: light-dark(#fff, #343a3d); --key2: light-dark(#eceff0, #2b3033);
-  --ink: light-dark(#14181a, #edf0ef); --mut: light-dark(#51595d, #a5aeb1); --line: light-dark(#c6cdcf, #3c4346); --edge: light-dark(#a3acaf, #0c0e0f); --shine: light-dark(#fff, #353b3e);
+  --bench: light-dark(#d5dadb, var(--dark-bench)); --pn: light-dark(#f4f6f5, var(--dark-pn)); --pn2: light-dark(#e2e6e6, var(--dark-pn2)); --key: light-dark(#fff, var(--dark-key)); --key2: light-dark(#eceff0, var(--dark-key2));
+  --ink: light-dark(#14181a, var(--dark-ink)); --mut: light-dark(#51595d, var(--dark-mut)); --line: light-dark(#c6cdcf, var(--dark-line)); --edge: light-dark(#a3acaf, var(--dark-edge)); --shine: light-dark(#fff, var(--dark-shine));
   --own: #ff5f1f; --bor: light-dark(#1c62d6, #62a0ff); --err: light-dark(#b9240f, #ff8a72); --ok: light-dark(#0f6b3c, #5fd394); --warn: #d9a514; --link: light-dark(#1350ad, #8ab8ff); --foc: light-dark(#1c62d6, #8ab8ff);
-  --rack: light-dark(#1c2022, #0d0f10); --rack2: light-dark(#2a2f32, #1b1f21); --rink: #eef1f0; --rmut: #a9b2b5; --rline: light-dark(#3a4145, #2a3033);
-  --code: light-dark(#171b1d, #0d1011); --cink: #e9edec; --hl: #2f383b; --com: #949fa3; --errc: #ff8a72; --glow: #dff2b0;
-  --lcd: light-dark(#cbdc9c, #1f2a16); --lcd2: light-dark(#b9cc87, #2c3a1f); --lcdink: light-dark(#1a220d, #d9ecae); --lcdedge: light-dark(#6d7a4c, #000);
+  --rack: light-dark(#1c2022, var(--dark-rack)); --rack2: light-dark(#2a2f32, var(--dark-rack2)); --rink: #eef1f0; --rmut: #a9b2b5; --rline: light-dark(#3a4145, var(--dark-rline));
+  --plate: light-dark(#e9eceb, var(--dark-plate)); --code: light-dark(#171b1d, var(--dark-code)); --cink: #e9edec; --hl: light-dark(#2f383b, var(--dark-hl)); --hair: light-dark(#0000, var(--dark-hair)); --com: #949fa3; --errc: #ff8a72; --glow: #dff2b0;
+  --lcd: light-dark(#cbdc9c, var(--dark-lcd)); --lcd2: light-dark(#b9cc87, var(--dark-lcd2)); --lcdink: light-dark(#1a220d, #d9ecae); --lcdedge: light-dark(#6d7a4c, #000);
   --cord-1: #ffc21a; --cord-2: #ff7fa5; --cord-3: #27c7ab; --cord-4: #a58bff; --cord-5: #b5dc3a; --cord-6: #e6e9e8;
   --f: "Archivo Variable", system-ui, sans-serif; --fm: "Martian Mono Variable", Menlo, monospace;
   --out: cubic-bezier(.2, .8, .2, 1); --snap: cubic-bezier(.3, 1.5, .5, 1); --top: 56px;
@@ -43,7 +44,7 @@ kbd { font: 500 12px/1 var(--fm); font-stretch: 85%; padding: 4px 6px; border-ra
 .well { background: var(--pn2); border-radius: 9px; box-shadow: inset 0 2px 5px #0b101333, inset 0 0 0 1px #0b101314, 0 1px var(--shine) }
 .lcd { position: relative; background: repeating-linear-gradient(#0000 0 2px, #0000000a 2px 3px), linear-gradient(172deg, var(--lcd), var(--lcd2)); color: var(--lcdink); border-radius: 8px; padding: 15px 18px; box-shadow: inset 0 0 0 1px var(--lcdedge), inset 0 3px 8px #2a331955, 0 1px var(--shine); font: 430 14px/1.7 var(--fm); font-stretch: 82% }
 .lcd code { font-size: 1em; font-stretch: inherit; background: light-dark(#1a220d1c, #d9ecae22); padding: 1px 4px; border-radius: 3px } .lcd a:not(.button) { color: inherit }
-.screen { background: var(--code); color: var(--cink); border-radius: 8px; box-shadow: inset 0 3px 7px #000a, 0 1px var(--shine); padding: 13px 17px; font: 400 13.5px/1.7 var(--fm); font-stretch: 80%; overflow: auto; white-space: pre }
+.screen { background: var(--code); color: var(--cink); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hair), inset 0 3px 7px #000a, 0 1px var(--shine); padding: 13px 17px; font: 400 13.5px/1.7 var(--fm); font-stretch: 80%; overflow: auto; white-space: pre }
 .out { white-space: pre-wrap }
 
 /* keys */

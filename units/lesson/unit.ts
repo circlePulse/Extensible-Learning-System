@@ -1,6 +1,6 @@
 import { checkDiagram, refusal, viewDiagram, viewProgram, type Traced } from "../../engine/check-diagram.ts";
 import { differences } from "../../engine/outcome.ts";
-import { answerShape, find, grade, recall, save, viewQuestion } from "../../engine/questions.ts";
+import { answer, answerShape, find, reveal, revealShape, settled, standings, viewQuestion } from "../../engine/questions.ts";
 import type { Diagram, Outcome, Question } from "../../engine/schema.ts";
 import { questionAnswer } from "../../engine/sheet.ts";
 import type { UnitType } from "../../engine/types.ts";
@@ -37,16 +37,11 @@ const lesson: UnitType<Lesson> = {
     blocks: u.blocks.map(b => b.type === "check" ? { type: "check", question: viewQuestion(b.question) }
       : b.type === "code" ? { type: "code", path: b.path, code: b.code.trimEnd(), actions: b.actions }
       : b.type === "diagram" ? { type: "diagram", ...(program(b) ? viewProgram(program(b)!) : {}), diagram: viewDiagram(b.diagram) } : b),
-    answered: Object.fromEntries(attempts.filter(a => a.action === "answer").flatMap(a => {
-      const q = questions(u).find(q => q.id === a.data.question), answer = q && recall(q, a.data);
-      return answer ? [[q.id, { answer, grade: grade(q, answer) }]] : [];
-    })),
+    answered: standings(questions(u), attempts),
   }),
   actions: {
-    answer: {
-      input: answerShape,
-      run: async ({ unit }, a) => { const q = find(questions(unit), a.question); return { result: grade(q, a), record: save(q, a) }; },
-    },
+    answer: { input: answerShape, run: async ({ unit, attempts }, a) => answer(find(questions(unit), a.question), attempts, a) },
+    reveal: { input: revealShape, run: async ({ unit, attempts }, { question }) => reveal(find(questions(unit), question), attempts) },
     run: {
       input: z.strictObject({ block: z.number().int(), code: z.string().max(100_000) }),
       run: async ({ unit, runner, errorNotes }, { block, code }) => {
@@ -69,7 +64,7 @@ const lesson: UnitType<Lesson> = {
   },
   finished: (u, attempts) => {
     const all = questions(u);
-    return all.length ? all.every(q => attempts.some(a => a.action === "answer" && a.data.question === q.id)) : attempts.some(a => a.action === "read");
+    return all.length ? all.every(q => settled(q.id, attempts)) : attempts.some(a => a.action === "read");
   },
   async check(u, c) {
     for (const [i, b] of u.blocks.entries()) {
@@ -81,6 +76,6 @@ const lesson: UnitType<Lesson> = {
       if (b.type === "diagram") await checkDiagram(c, b.diagram, `${label} diagram`, program(b));
     }
   },
-  answers: async u => questions(u).length ? `${questions(u).map(questionAnswer).join("\n\n")}\n\nA wrong answer is marked and explained. The unit is finished once every question has an answer, right or wrong.` : "Nothing to answer. Press “Mark as read”.",
+  answers: async u => questions(u).length ? `${questions(u).map(questionAnswer).join("\n\n")}\n\nA wrong answer is marked, without giving the right one away. The unit is finished once every question is answered right or its answer was shown.` : "Nothing to answer. Press “Mark as read”.",
 };
 export default lesson;

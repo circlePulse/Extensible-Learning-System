@@ -88,7 +88,7 @@
   </div>
 </div>
 {#if unit.view.followUp?.length && unit.status === "done"}
-  <section class="after well"><h2>One more thing</h2>{#each unit.view.followUp as q (q.id)}<Question question={q} onanswer={a => act("answer", a)} again />{/each}</section>
+  <section class="after well"><h2>One more thing</h2>{#each unit.view.followUp as q (q.id)}<Question question={q} standing={unit.view.answered[q.id]} onsend={act} again />{/each}</section>
 {/if}
 {#if unit.view.solutions}<Solutions solutions={unit.view.solutions} {language} />{/if}
 

@@ -4,23 +4,24 @@
   import Markdown from "../../engine/app/parts/Markdown.svelte";
   import Meter from "../../engine/app/parts/Meter.svelte";
   import Question from "../../engine/app/parts/Question.svelte";
-  import type { Answer, Grade } from "../../engine/questions.ts";
+  import type { Standing } from "../../engine/questions.ts";
   let { unit, act }: ScreenProps = $props();
   const { questions, needed, intro } = untrack(() => unit.view);
   let round = $state<number>(untrack(() => unit.view.round));
-  let answered = $state<Record<string, { answer: Answer; grade: Grade }>>(untrack(() => ({ ...unit.view.answered })));
-  const given = $derived(Object.keys(answered).length), score = $derived(Object.values(answered).filter(a => a.grade.correct).length);
-  async function answer(a: Answer) { const grade = await act<Grade>("answer", { ...a, round }); if (grade) answered[a.question] = { answer: a, grade }; return grade; }
+  let answered = $state<Record<string, Standing>>(untrack(() => ({ ...unit.view.answered })));
+  const given = $derived(Object.keys(answered).length), score = $derived(Object.values(answered).filter(s => s.over?.how === "right" && !s.wrong.length).length);
+  const open = $derived(Object.values(answered).some(s => !s.over));
+  async function send(action: string, input: { question: string }) { const s = await act<Standing>(action, { ...input, round }); if (s) answered[input.question] = s; return s; }
 </script>
 
 {#if intro}<div class="intro"><Markdown text={intro} /></div>{/if}
 {#key round}
-  <ol class="quiz">{#each questions as q (q.id)}<li><Question question={q} answered={answered[q.id]} onanswer={answer} /></li>{/each}</ol>
+  <ol class="quiz">{#each questions as q (q.id)}<li><Question question={q} standing={answered[q.id]} onsend={send} /></li>{/each}</ol>
 {/key}
 <div class="lcd score" role="status">
-  <Meter value={score} bad={given - score} total={questions.length} label="{score} right and {given - score} wrong of {questions.length}" />
-  {#if given < questions.length}{given} of {questions.length} answered. You need {needed} right to finish.
-  {:else}<span>{score} of {questions.length} right. {score >= needed ? "That is enough to finish this quiz." : `You need ${needed}. Read the reasons above, then try another round.`}</span>
+  <Meter value={score} bad={given - score} total={questions.length} label="{score} right and {given - score} wrong on the first try, of {questions.length}" />
+  {#if given < questions.length}{given} of {questions.length} answered. You need {needed} right on the first try to finish.
+  {:else}<span>{score} of {questions.length} right on the first try. {score >= needed ? "That is enough to finish this quiz." : `You need ${needed}. ${open ? "Finish the questions you missed" : "Read the reasons above"}, then try another round.`}</span>
     <button class="button" onclick={() => { round++; answered = {}; }}>New round</button>{/if}
 </div>
 

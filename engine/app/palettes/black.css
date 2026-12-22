@@ -1,0 +1,22 @@
+/* Dark mode in black: the palette in use. Panels are told apart by thin lines of light. main.ts says which palette is used. */
+:root {
+  --dark-bench: #070808; /* behind everything */
+  --dark-pn: #0f1112; /* pages and panels */
+  --dark-plate: #0b0d0e; /* lower edge of a module on the map */
+  --dark-pn2: #08090a; /* recessed areas */
+  --dark-key: #23272a; /* buttons */
+  --dark-key2: #1a1d1f; /* lower edge of a button */
+  --dark-ink: #f1f3f2; /* text */
+  --dark-mut: #9ba4a7; /* quieter text */
+  --dark-line: #282d30; /* dividers */
+  --dark-hair: #282d30; /* thin edge around dark areas */
+  --dark-edge: #000; /* shadow under a button */
+  --dark-shine: #ffffff17; /* light on an upper edge */
+  --dark-rack: #000; /* navigation */
+  --dark-rack2: #16191a; /* navigation, current item */
+  --dark-rline: #25292b; /* navigation, dividers */
+  --dark-code: #030404; /* code */
+  --dark-hl: #1f2527; /* code, current line */
+  --dark-lcd: #17200f; /* display */
+  --dark-lcd2: #212d17; /* display, lower edge */
+}

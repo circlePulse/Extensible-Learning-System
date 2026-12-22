@@ -8,6 +8,7 @@ export type Stage = {
   status(): Promise<string>; // "new", "started", "review" or "done"
   paste(text: string): Promise<void>; // replaces everything in the open editor, the way a person would
   answer(question: Question, right: boolean): Promise<void>;
+  reveal(question: Question): Promise<void>; // gives wrong answers until the app offers to show the right one, and takes the offer
   stepThrough(steps: number, diagram?: number): Promise<void>; // diagram: which one on the page, counted from 0
   whileFailing(address: string, then: () => Promise<void>): Promise<void>; // the app answers these requests with an error, as it does when the disk is full
   failing: boolean;
@@ -53,6 +54,21 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
     const uncovered = [...s.querySelectorAll("[data-uncovered]")].map(e => getComputedStyle(e).clipPath);
     return { text: JSON.stringify([parts, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name), unclear: [...crossed, ...hidden] };
   }, diagram);
+  type Given = (string | [string, string])[]; // the texts of the options, or the pairs
+  const solution = (q: Question): Given => q.kind === "connect" ? q.pairs : q.options.filter(o => o.correct).map(o => o.text);
+  // different wrong answers
+  function mistakes(q: Question): Given[] {
+    if (q.kind === "connect") return q.pairs.flatMap(([l, r], i) => q.right.filter(x => x !== r).map(x => q.pairs.map((p, j): [string, string] => i === j ? [l, x] : p)));
+    const wrong = q.options.filter(o => !o.correct).map(o => [o.text]), right = solution(q);
+    return right.length > 1 ? [...wrong, right.slice(1)] : wrong;
+  }
+  async function give(q: Question, answer: Given) {
+    const b = box(q), named = (kind: string, text: string) => b.locator(`[data-${kind}${kind === "option" ? "" : "][data-text"}=${JSON.stringify(text)}]`);
+    if (q.kind === "connect") for (const [l, r] of answer) { await named("left", l).click(); await named("right", r).click(); }
+    else if (solution(q).length === 1) return named("option", answer[0] as string).click();
+    else for (const o of q.options) if ((await named("option", o.text).getAttribute("aria-pressed") === "true") !== answer.includes(o.text)) await named("option", o.text).click();
+    await b.getByRole("button", { name: "Check answer" }).click();
+  }
   const t: Stage = {
     expect,
     failing: false,
@@ -71,20 +87,22 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       });
     },
     async answer(q, right) {
-      const b = box(q);
-      if (q.kind === "connect") {
-        // a wrong answer is the right one with the first two cables swapped
-        const pairs = q.pairs.map(p => [...p]);
-        if (!right) [pairs[0][1], pairs[1][1]] = [pairs[1][1], pairs[0][1]];
-        for (const [l, r] of pairs) { await b.locator(`[data-left][data-text=${JSON.stringify(l)}]`).click(); await b.locator(`[data-right][data-text=${JSON.stringify(r)}]`).click(); }
-        await b.getByRole("button", { name: "Check answer" }).click();
-      } else {
-        const good = q.options.filter(o => o.correct), pick = right ? good : [q.options.find(o => !o.correct)!];
-        for (const o of pick) await b.locator(`[data-option=${JSON.stringify(o.text)}]`).click();
-        if (good.length > 1) await b.getByRole("button", { name: "Check answer" }).click();
-      }
-      await b.locator(".result b").waitFor();
+      const b = box(q), before = Number(await b.getAttribute("data-tries"));
+      await give(q, right ? solution(q) : mistakes(q)[before]);
+      await (right ? b.and(page.locator("[data-over=right]")) : b.and(page.locator(`[data-tries="${before + 1}"]`))).waitFor({ timeout: 10_000 }).catch(() => {});
       expect(await b.getAttribute("data-correct") === String(right), `${q.id}: a ${right ? "right" : "wrong"} answer is marked ${right ? "right" : "wrong"}`);
+      if (!right) expect(!await b.locator(".right, .because").count() && await b.getAttribute("data-over") === null, `${q.id}: a wrong answer does not give the right one away`);
+    },
+    async reveal(q) {
+      const b = box(q), offer = b.getByRole("button", { name: "Show me the answer" }), enough = q.kind === "choice" && q.options.length === 2 ? 1 : 2;
+      for (let i = Number(await b.getAttribute("data-tries")); i < enough; i++) {
+        expect(!await offer.count(), `${q.id}: the answer is not offered after ${i} wrong`);
+        await t.answer(q, false);
+      }
+      await offer.click();
+      await b.and(page.locator("[data-over=shown]")).waitFor();
+      const shown = q.kind === "connect" ? await b.locator(".joined li").count() : await b.locator(".right").count();
+      expect(shown === solution(q).length, `${q.id}: the answer is shown when asked for`, `${shown} parts`);
     },
     async stepThrough(steps, diagram = 0) {
       const stepper = page.locator(".stepper").nth(diagram), next = stepper.getByRole("button", { name: "Next", exact: true }), back = stepper.getByRole("button", { name: "Back", exact: true }), settle = () => page.waitForTimeout(850);
