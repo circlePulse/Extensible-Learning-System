@@ -101,6 +101,7 @@ export type Action<U> = {
 
 export type CheckContext = {
   runner: BoundRunner;
+  many<T>(items: T[], each: (item: T, runner: BoundRunner) => Promise<void>): Promise<void>; // for long lists: several at a time, each with the runner it is given
   expect(ok: boolean, what: string, detail?: string): void;
 };
 

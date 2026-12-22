@@ -36,7 +36,7 @@
 </section>
 <section class="panel">
   <div class="head"><h1>Course check</h1><button class="button main" disabled={!setup?.ok || waiting.length > 0} onclick={() => check()}>{waiting.length ? `Checking, ${waiting.length} to go…` : "Check everything"}</button></div>
-  <p class="gap md">Every unit is tested with the real compiler before you see it. Listed correct answers must be accepted, listed wrong answers must be rejected, and code must do what the lesson says. A unit that fails is held back.</p>
+  <p class="gap md">Every unit is tested with the real compiler before you see it. Listed correct answers must be accepted, listed wrong answers must be rejected, and code must do what the lesson says. A unit that fails is held back. Coding tasks are tried with many answers, so checking everything takes several minutes.</p>
   {#if total.length}<p class="gap" role="status"><b class={bad ? "no" : "yes"}>{total.length - bad} of {total.length} checks passed on this computer.</b></p>{/if}
   {#if fault}<p class="lcd gap">{fault}</p>{/if}
   <ul class="plain gap">

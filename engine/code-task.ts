@@ -73,10 +73,10 @@ export async function checkTask(c: CheckContext, t: { name?: string; label: stri
   // The same, with many more answers. This is where a test that asks for too much or too little shows up.
   const { accept = [], reject = [] } = t.trials ?? {}, place = t.starter.find(f => f.editable)!.path;
   const wrongly: Record<"accepted" | "rejected", string[]> = { accepted: [], rejected: [] };
-  for (const [want, list] of [[true, accept], [false, reject]] as const) for (const { title, content } of list) {
-    const v = await judge(c.runner, { name: t.name, files: merge(t.starter, [{ path: place, content }]), tests: all, expect: t.expect });
+  await c.many([...accept.map(a => ({ ...a, want: true })), ...reject.map(a => ({ ...a, want: false }))], async ({ title, content, want }, runner) => {
+    const v = await judge(runner, { name: t.name, files: merge(t.starter, [{ path: place, content }]), tests: all, expect: t.expect });
     if (v.problem || v.passed !== want) wrongly[want || v.problem ? "rejected" : "accepted"].push(`${title} (${describe(v)})`);
-  }
+  });
   c.expect(accept.length >= fewestTrials && reject.length >= fewestTrials, `${t.label}at least ${fewestTrials} more right and ${fewestTrials} more wrong answers are tried`, `there are ${accept.length} and ${reject.length}`);
   c.expect(!wrongly.rejected.length, `${t.label}${accept.length} more right answers accepted`, wrongly.rejected.join("\n"));
   c.expect(!wrongly.accepted.length, `${t.label}${reject.length} more wrong answers rejected`, wrongly.accepted.join("\n"));
