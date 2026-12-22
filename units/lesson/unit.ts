@@ -28,7 +28,8 @@ const lesson: UnitType<Lesson> = {
       // outcome says what the code does, and the course check confirms it
       k.z.strictObject({ type: k.z.literal("code"), path: k.z.string().default("src/main.rs"), code: k.z.string(), actions: k.z.array(k.z.enum(["run"])).default([]), outcome: k.outcome.default({ builds: true, crashes: false }) }),
       k.z.strictObject({ type: k.z.literal("diagram"), path: k.z.string().optional(), code: k.z.string().optional(), ...k.traced, diagram: k.diagram })
-        .refine(k.oneFate, "give outcome or notRun, not both").refine(b => b.code !== undefined || !(b.outcome || b.notRun || b.path), "path, outcome and notRun need code"),
+        .refine(k.oneFate, "give outcome or notRun, not both").refine(b => b.code !== undefined || !(b.outcome || b.notRun || b.path), "path, outcome and notRun need code")
+        .refine(b => b.code === undefined || !(b.diagram as Diagram).program, "the diagram already has the code beside it, so it needs no program of its own"),
       k.z.strictObject({ type: k.z.literal("callout"), tone: k.z.enum(["note", "warning", "contrast", "rule"]), text: k.md }),
       k.z.strictObject({ type: k.z.literal("check"), question: k.question }),
     ])).min(1),

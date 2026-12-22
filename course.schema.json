@@ -867,6 +867,39 @@
                     ],
                     "additionalProperties": false
                    },
+                   "program": {
+                    "type": "object",
+                    "properties": {
+                     "path": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+                     },
+                     "content": {
+                      "type": "string"
+                     },
+                     "from": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+                     },
+                     "editable": {
+                      "default": false,
+                      "type": "boolean"
+                     }
+                    },
+                    "required": [
+                     "path"
+                    ],
+                    "additionalProperties": false
+                   },
+                   "leavesOut": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                     "type": "string"
+                    }
+                   },
                    "steps": {
                     "minItems": 1,
                     "type": "array",
@@ -941,6 +974,39 @@
                      "path"
                     ],
                     "additionalProperties": false
+                   },
+                   "program": {
+                    "type": "object",
+                    "properties": {
+                     "path": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+                     },
+                     "content": {
+                      "type": "string"
+                     },
+                     "from": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+                     },
+                     "editable": {
+                      "default": false,
+                      "type": "boolean"
+                     }
+                    },
+                    "required": [
+                     "path"
+                    ],
+                    "additionalProperties": false
+                   },
+                   "leavesOut": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                     "type": "string"
+                    }
                    },
                    "steps": {
                     "minItems": 1,
@@ -2507,6 +2573,39 @@
                ],
                "additionalProperties": false
               },
+              "program": {
+               "type": "object",
+               "properties": {
+                "path": {
+                 "type": "string",
+                 "maxLength": 200,
+                 "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+                },
+                "content": {
+                 "type": "string"
+                },
+                "from": {
+                 "type": "string",
+                 "maxLength": 200,
+                 "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+                },
+                "editable": {
+                 "default": false,
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "path"
+               ],
+               "additionalProperties": false
+              },
+              "leavesOut": {
+               "minItems": 1,
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
               "steps": {
                "minItems": 1,
                "type": "array",
@@ -2581,6 +2680,39 @@
                 "path"
                ],
                "additionalProperties": false
+              },
+              "program": {
+               "type": "object",
+               "properties": {
+                "path": {
+                 "type": "string",
+                 "maxLength": 200,
+                 "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+                },
+                "content": {
+                 "type": "string"
+                },
+                "from": {
+                 "type": "string",
+                 "maxLength": 200,
+                 "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+                },
+                "editable": {
+                 "default": false,
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "path"
+               ],
+               "additionalProperties": false
+              },
+              "leavesOut": {
+               "minItems": 1,
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
               },
               "steps": {
                "minItems": 1,

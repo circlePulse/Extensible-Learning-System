@@ -2,11 +2,11 @@
   import type { Setup } from "../../types.ts";
   import { api, lines, type CourseSummary } from "../api.ts";
   import Markdown from "../parts/Markdown.svelte";
-  type Row = { id: string; title: string; state: "passed" | "failed" | "unchecked"; version?: string; results?: { what: string; ok: boolean; detail?: string }[] };
+  type Row = { id: string; title: string; state: "passed" | "failed" | "unchecked"; version?: string; results?: { what: string; ok: boolean; detail?: string; note?: boolean }[] };
   let { course, refresh }: { course: CourseSummary; refresh: () => Promise<void> } = $props();
   let setup = $state<Setup>(), rows = $state<Row[]>([]), waiting = $state<string[]>([]), fault = $state("");
   const word = { passed: "Passed", failed: "Failed", unchecked: "Not checked" };
-  const total = $derived(rows.flatMap(r => r.results ?? [])), bad = $derived(total.filter(r => !r.ok).length);
+  const total = $derived(rows.flatMap(r => r.results ?? []).filter(r => !r.note)), bad = $derived(total.filter(r => !r.ok).length);
   // one group for each module, and the notes that belong to the whole course on their own
   const groups = $derived([{ id: "", title: "", rows: rows.filter(r => !course.modules.some(m => m.units.some(u => u.id === r.id))) }, ...course.modules.map(m => ({ id: m.id, title: m.title, rows: rows.filter(r => m.units.some(u => u.id === r.id)) }))].filter(g => g.rows.length));
   const count = (g: { rows: Row[] }, state: Row["state"]) => g.rows.filter(r => r.state === state).length;
@@ -31,7 +31,7 @@
         <details open={r.state === "failed"}>
           <summary><span>{r.title}</span><span class={["state", waiting.includes(r.id) ? "wait" : r.state === "passed" ? "yes" : "no"]}><i></i>{waiting.includes(r.id) ? "Waiting" : word[r.state]}</span></summary>
           {#if r.results}
-            <ul class="results">{#each r.results as x}<li class={x.ok ? "" : "no"}>{x.ok ? "✓" : "✗"} {x.what}{#if x.detail}<br><code>{x.detail}</code>{/if}</li>{/each}</ul>
+            <ul class="results">{#each r.results as x}<li class={x.ok ? "" : "no"}>{x.note ? "·" : x.ok ? "✓" : "✗"} {x.what}{#if x.detail}<br><code>{x.detail}</code>{/if}</li>{/each}</ul>
             {#if !r.results.length}<p class="small">Nothing here needs the compiler.</p>{/if}
           {:else if r.state === "passed"}<p class="small">Passed before the course was published, with version {r.version}. Check it here to see the details.</p>{/if}
           <p><button class="link" disabled={!setup?.ok || waiting.length > 0} onclick={() => check([r.id])}>Check this again</button></p>

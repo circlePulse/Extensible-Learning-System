@@ -32,6 +32,7 @@ refused("an exercise the learner cannot edit", c => { unit(c, "task").files[0].e
 refused("an exercise without a known answer", c => { unit(c, "task").solutions = []; }, /solutions/);
 refused("an expected error in code that builds", c => { unit(c, "task").expect = { builds: true, errorCode: "E1" }; }, /no error code/);
 refused("a pointer to nothing", c => { unit(c, "trace").diagram.steps[0].scene.stack[0].slots[0].pointsTo = "gone"; }, /points to "gone"/);
+refused("a hidden program for a diagram that already shows one", c => { unit(c, "trace").diagram.program = { path: "src/main.rs", content: "fn main() {}" }; }, /needs no program of its own/);
 refused("one id twice in a diagram step", c => { unit(c, "trace").diagram.steps[0].scene.heap[0].id = "a"; }, /used twice/);
 for (const path of ["../up.rs", "/etc/up.rs", "src/../../up.rs", "~/up.rs", "a\\b.rs", ".ssh/key", "src//a.rs", ""])
   refused(`the file path ${JSON.stringify(path)}`, c => { unit(c, "task").files[0].path = path; }, /relative path/);

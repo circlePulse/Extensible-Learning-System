@@ -59,6 +59,7 @@ Each course is also checked against itself before you see it:
 - At least 10 more right answers and 10 more wrong ones are tried on every coding task. They are best written by someone who knows the task and has not seen the tests.
 - The code in lessons has to do what the text says, and predictions have to match the real compiler.
 - Every step of a memory diagram has to follow the rules of the language. Two loans of the same part, a length that does not fit or a value that changes while it is only lent to look at is a mistake.
+- **A memory diagram is compared with its program while it runs.** The check runs a copy of the program that writes down, after every statement, which variables there are, what is in them, where every pointer leads and which blocks were freed. Each step of the picture has to be a moment of that run, in the right order. So a mistyped number, an arrow to the wrong place or a block that is freed one line too early is found, and so is a variable that the picture leaves out.
 - Every borrow in a borrow timeline is confirmed by the compiler. The check adds small probes between the lines of the program and compares what the compiler refuses with what the picture says.
 - A program that is shown as refused, crashing or never ending has to do exactly that.
 
@@ -101,6 +102,8 @@ Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A R
 
 A `trace`, and a diagram in a lesson, can show a program that does not run to its end. Say so with `"outcome": { "builds": false, "errorCode": "E0502" }`, or with `"crashes": true`. A program that nobody should run says `"notRun": { "because": "never-ends", "why": "..." }`, or `"must-not-run"`.
 
+A memory diagram in a lesson often has no code beside it. Give it a `"program": { "path": "src/main.rs", "content": "..." }` that goes through the same steps, so that it can be compared as well. Learners don't see that program. If a picture leaves something out on purpose, name it in `"leavesOut": ["args"]`. Anything that could not be compared is listed by `npm run check` with a dot in front. That is not a mistake, but nobody has confirmed it either.
+
 | Diagram | What it shows |
 | --- | --- |
 | `memory` | Variables, what they own and what they borrow, step by step. A variable can have `fields`, and a pointer can aim at a field, at a cell or at a `range` of cells. |
@@ -124,7 +127,7 @@ A unit, a module or the whole course can be reset, and every reset can be undone
 New kinds are folders, and they are picked up without changing the engine.
 
 - **A unit type** is `units/<name>/`: `unit.ts` describes its JSON, grades it and checks it, and `Screen.svelte` shows it. An `icon.svg` beside them becomes its sign in the unit list and on the map. A screen that needs the whole width says `export const wide = true`.
-- **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. It can also describe a `chart` that stays the same in every step, and list `problems` that make a picture meaningless. What a language guarantees belongs in its runner, as `diagramRules`, or as `evidence` that comes from its compiler. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
+- **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. It can also describe a `chart` that stays the same in every step, and list `problems` that make a picture meaningless. What a language guarantees belongs in its runner, as `diagramRules`, or as `evidence` that comes from its compiler or from running the program. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
 - **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it.
 - **The colours of dark mode** are a file in `engine/app/palettes/`, and `engine/app/main.ts` imports the one in use. `grey.css` is the first version, kept as an archive.
 

@@ -69,9 +69,12 @@ export interface Runner {
   sceneRules?: Record<string, (scenes: any[]) => string[]>;
   // the same for a diagram as a whole, together with the program it describes
   diagramRules?: Record<string, (diagram: any, code?: string) => string[]>;
-  // Asks the real tools whether a diagram tells the truth about its program. "compile" builds a changed copy without running it.
-  evidence?: Record<string, (diagram: any, code: string, compile: (code: string) => Promise<RunReport>) => Promise<string[]>>;
+  // Asks the real tools whether a diagram tells the truth about its program. "compile" builds a changed copy without
+  // running it, "run" runs one too. optional = a picture of this kind may stand on its own, without a program.
+  // runs = this can only be found out by running the program.
+  evidence?: Record<string, { ask(diagram: any, code: string, tools: { compile(code: string): Promise<RunReport>; run(code: string): Promise<RunReport> }): Promise<Evidence>; optional?: boolean; runs?: boolean }>;
 }
+export type Evidence = { doubts: string[]; unsure?: string[] }; // unsure = what could not be compared, which is no reason to turn the diagram down
 
 // ---- diagrams and units plug in here
 export interface DiagramKind {
@@ -89,7 +92,7 @@ export type BoundRunner = {
   test(job: Job & { tests: CodeFile[] }): Promise<TestReport>;
   projectFiles(name: string): CodeFile[];
   diagramProblems(diagram: Diagram, code?: string): string[];
-  evidence(diagram: Diagram, program?: CodeFile): Promise<string[] | undefined>; // nothing when this language can't confirm this kind of diagram
+  evidence(diagram: Diagram, program?: CodeFile & { fate?: "ends" | "never-ends" | "cannot-run" }): Promise<Evidence | undefined>; // nothing when this language can't confirm this kind of diagram
   testProblems(tests: CodeFile[]): string[];
 };
 
@@ -111,6 +114,7 @@ export type CheckContext = {
   runner: BoundRunner;
   many<T>(items: T[], each: (item: T, runner: BoundRunner) => Promise<void>): Promise<void>; // for long lists: several at a time, each with the runner it is given
   expect(ok: boolean, what: string, detail?: string): void;
+  note(what: string): void; // something the author should know, although nothing is wrong
 };
 
 export interface UnitType<U = any> {

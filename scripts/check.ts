@@ -16,10 +16,10 @@ for (const folder of folders) {
   if (!setup.ok) { failed = true; console.log(setup.tools.filter(t => !t.ok).map(t => `✗ ${t.name}: ${t.fix}`).join("\n")); continue; }
   console.log(`${loaded.course.title}, checked with ${setup.version}`);
   const done = await checkCourse(loaded, work, { only: only.length ? only : undefined, onDone: c => {
-    console.log(`${c.ok ? "✓" : "✗"} ${c.unit} (${c.results.length})`);
-    for (const r of c.results) if (!r.ok || process.env.VERBOSE) console.log(`    ${r.ok ? "✓" : "✗"} ${r.what}${r.detail ? `\n        ${r.detail}` : ""}`);
+    console.log(`${c.ok ? "✓" : "✗"} ${c.unit} (${c.results.filter(r => !r.note).length})`);
+    for (const r of c.results) if (!r.ok || r.note || process.env.VERBOSE) console.log(`    ${r.note ? "·" : r.ok ? "✓" : "✗"} ${r.what}${r.detail ? `\n        ${r.detail}` : ""}`);
   } });
-  const total = done.reduce((n, c) => n + c.results.length, 0), bad = done.reduce((n, c) => n + c.results.filter(r => !r.ok).length, 0);
+  const total = done.reduce((n, c) => n + c.results.filter(r => !r.note).length, 0), bad = done.reduce((n, c) => n + c.results.filter(r => !r.ok).length, 0);
   console.log(`${total - bad} of ${total} checks passed.`);
   failed ||= bad > 0;
   if (!only.length) {
