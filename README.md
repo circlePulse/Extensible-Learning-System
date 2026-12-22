@@ -128,6 +128,8 @@ New kinds are folders, and they are picked up without changing the engine.
 - **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it.
 - **The colours of dark mode** are a file in `engine/app/palettes/`, and `engine/app/main.ts` imports the one in use. `grey.css` is the first version, kept as an archive.
 
+Before you change a screen or a diagram, read the [interface guide](.claude/skills/ui/SKILL.md). It holds the rules for colour, motion, wording and accessibility.
+
 The interfaces are in `engine/types.ts`. Run `npm test` and `npm run types` after a change, and `npm run dev` to see changes at once.
 
 ## Not built yet
