@@ -62,7 +62,7 @@
 
 <style>
   .case { position: relative; padding: 16px 40px; border-radius: 14px; background: var(--rack); box-shadow: inset 0 1px #ffffff1f, 0 3px 0 light-dark(#0b0d0e, #000), 0 20px 44px #0b10133d }
-  .case::before, .case::after { content: ""; position: absolute; top: 18px; bottom: 18px; width: 12px; background: radial-gradient(ellipse at center, #050607 0 4px, #ffffff24 4.6px, #0000 5.4px) 0 0 / 12px 30px } .case::before { left: 14px } .case::after { right: 14px }
+  .case::before, .case::after { content: ""; position: absolute; top: 18px; width: 14px; height: round(down, 100% - 36px, 26px); background: radial-gradient(circle, #050607 4.7px, #2b3134 5.1px 5.9px, #0000 6.3px) 0 0 / 14px 26px } /* only whole holes */ .case::before { left: 13px } .case::after { right: 13px }
   .plate { background: linear-gradient(var(--pn), light-dark(#e9eceb, #202426)); border-radius: 6px; box-shadow: inset 0 1px var(--shine), 0 2px 5px #0009 }
   .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 20px 32px; align-items: center; padding: 24px 28px }
   h1 { font-size: clamp(34px, 4.6vw, 60px); font-stretch: 125%; font-weight: 700; line-height: 1 } .who p { margin-top: 12px; color: var(--mut); font-size: 16px; line-height: 1.45; max-width: 44ch }
@@ -70,7 +70,7 @@
   .go { min-height: 60px; padding-inline: 24px; font-size: 18px } .go svg, h3 svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round } .go svg { transition: translate .2s var(--out) } .go:hover svg { translate: 4px 0 }
 
   .part { color: var(--rink); margin-top: 22px } .part + .part { margin-top: 28px } header { display: flex; align-items: center; gap: 12px; padding: 0 6px 11px; --foc: #8ab8ff }
-  h2 { font-size: 18px } header .tally { margin-left: auto; color: var(--rmut) } .plug { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #fffa 0 3px, var(--cord) 3.8px); box-shadow: 0 0 0 2px #0a0c0d, 0 0 0 3.5px #59656a } .optional { font-size: 14px; color: var(--rmut) }
+  h2 { font-size: 18px } header .tally { margin-left: auto; color: var(--rmut) } .plug { width: 18px; height: 18px; border-radius: 50%; background: var(--cord); box-shadow: 0 0 0 2px #0a0c0d, 0 0 0 3.5px #59656a } .optional { font-size: 14px; color: var(--rmut) }
   .tally { font: 500 13px/1.3 var(--fm); font-stretch: 85%; white-space: nowrap }
   .module { color: var(--ink); scroll-margin-top: calc(var(--top) + 12px) } .module + .module { margin-top: 7px }
   .face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 76px; gap: 14px 24px; align-items: center; padding: 12px 20px 10px 8px } .face .tally { text-align: right; color: var(--mut) } .face b { color: var(--ok); font-weight: 600 }

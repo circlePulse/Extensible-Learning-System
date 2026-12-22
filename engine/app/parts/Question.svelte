@@ -60,8 +60,8 @@
   .options button:active:not(:disabled), .options .picked, .options button:disabled { transform: translateY(3px); box-shadow: 0 0 0 var(--edge) }
   .options button:disabled:not(.right, .wrong) { opacity: .62 } .options button b { margin-left: auto; font-size: 14px; font-weight: 620; white-space: nowrap }
   .lamp { flex: none; width: 13px; height: 13px; border-radius: 50%; background: light-dark(#0b10132e, #ffffff2b); box-shadow: inset 0 1px 2px #0006; transition: background .15s }
-  .options .right { border-color: #27b566; box-shadow: 0 0 0 2px #27b566 } .right b { color: var(--ok) } .right .lamp { background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 9px #27b566 }
-  .options .wrong { border-color: var(--err); box-shadow: 0 0 0 2px var(--err); animation: refuse .34s } .wrong b { color: var(--err) } .wrong .lamp { background: var(--err); box-shadow: inset 0 1px #fff6 } @keyframes refuse { 20% { translate: -7px 0 } 45% { translate: 6px 0 } 70% { translate: -3px 0 } }
+  .options .right { border-color: #27b566; box-shadow: 0 0 0 2px #27b566 } .right b { color: var(--ok) } .right .lamp { background: #27b566; box-shadow: 0 0 9px #27b566 }
+  .options .wrong { border-color: var(--err); box-shadow: 0 0 0 2px var(--err); animation: refuse .34s } .wrong b { color: var(--err) } .wrong .lamp { background: var(--err) } @keyframes refuse { 20% { translate: -7px 0 } 45% { translate: 6px 0 } 70% { translate: -3px 0 } }
   .box { flex: none; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 5px; background: var(--code); color: var(--glow); font: 560 14px/1 var(--fm); box-shadow: inset 0 2px 3px #000 }
   .because { padding: 11px 18px 5px 45px; font-size: 16px; color: var(--mut); max-width: 68ch; animation: rise .3s .1s var(--out) both }
   .result:empty { display: none }

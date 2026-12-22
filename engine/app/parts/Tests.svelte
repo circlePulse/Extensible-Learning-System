@@ -32,7 +32,7 @@
   .sum { --each: 26px; display: flex; align-items: center; gap: 14px; margin-bottom: 6px; font: 500 13px/1 var(--fm); font-stretch: 85%; color: var(--mut); white-space: nowrap }
   li { padding: 10px 0; border-bottom: 1px solid var(--line); animation: rise .3s calc(var(--i) * 55ms) var(--out) both }
   li > p:first-child { display: flex; align-items: baseline; gap: 11px } li > p > span:first-of-type { flex: 1 } b { white-space: nowrap; font-weight: 620 }
-  li i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--err); box-shadow: inset 0 1px #fff6 } .passed i { background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 8px #27b56688 }
+  li i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--err) } .passed i { background: #27b566; box-shadow: 0 0 8px #27b56688 }
   .passed b { color: var(--ok) } li:not(.passed) b { color: var(--err) }
   dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 16px; margin: 7px 0 0 22px; font-size: 15px } dt { color: var(--mut) } dd { font: 430 13px/1.75 var(--fm); font-stretch: 80%; overflow-wrap: anywhere; white-space: pre-wrap }
   .place { color: var(--mut) }

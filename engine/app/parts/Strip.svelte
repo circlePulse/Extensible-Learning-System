@@ -5,6 +5,7 @@
   import { passed } from "../course.ts";
   import Cord from "./Cord.svelte";
   import Glyph from "./Glyph.svelte";
+  import Socket from "./Socket.svelte";
   let { units, course, next }: { units: UnitSummary[]; course: string; next?: string } = $props();
   const GAP = 38, Y = 13, x = (i: number) => i * GAP + 19;
   const plugged = (i: number) => passed(units[i]) || passed(units[i - 1]);
@@ -12,9 +13,10 @@
 
 <div class="strip" aria-hidden="true" style:--n={units.length}>
   {#each units as u, i (u.id)}
-    <a href="#/{course}/unit/{u.id}" tabindex="-1" title="{u.title} ({u.label})" class={{ next: u.id === next, review: u.status === "review", held: u.check !== "passed" }}><i class="jack"></i><Glyph type={u.type} size={14} /></a>
+    <a href="#/{course}/unit/{u.id}" tabindex="-1" title="{u.title} ({u.label})" class={{ next: u.id === next, review: u.status === "review", held: u.check !== "passed" }}><i class={["jack", { taken: plugged(i) }]}></i><Glyph type={u.type} size={14} /></a>
   {/each}
   <svg width={units.length * GAP} height="60">
+    {#each units as u, i (u.id)}{#if plugged(i)}<Socket cx={x(i)} cy={Y} r={12.3} />{/if}{/each}
     {#each units as u, i (u.id)}
       {#if passed(u) && i < units.length - 1}<g class="patched" style:--i={i}><Cord d="M{x(i)},{Y}C{x(i) + 3},{Y + 25} {x(i + 1) - 3},{Y + 25} {x(i + 1)},{Y}" core="var(--cord)" width={5} dash={u.status === "skipped" ? "1 8" : undefined} /></g>{/if}
     {/each}
@@ -26,7 +28,7 @@
   .strip { position: relative; display: grid; grid-template-columns: repeat(var(--n), 38px); height: 60px }
   a { display: flex; flex-direction: column; justify-content: space-between; align-items: center; height: 60px; color: var(--mut); border-radius: 8px } a:hover { color: var(--ink); background: light-dark(#0b10130f, #ffffff12) }
   .jack { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, #07090a 0 5px, #3c4447 5.6px 6.4px, light-dark(#b9c2c5, #6b7579) 7px 9.4px, light-dark(#87929a, #454d51) 10px 12px, #0000 12.6px) }
-  .next .jack { box-shadow: 0 0 0 3px var(--own); animation: wait 2.4s ease-in-out infinite } .review .jack { box-shadow: 0 0 0 3px var(--bor) } .held .jack { box-shadow: 0 0 0 3px var(--err) }
+  .strip { --ring: light-dark(#b9c2c5, #6b7579); --rim: light-dark(#87929a, #454d51) } .taken { background: none } .next .jack { box-shadow: 0 0 0 3px var(--own); animation: wait 2.4s ease-in-out infinite } .review .jack { box-shadow: 0 0 0 3px var(--bor) } .held .jack { box-shadow: 0 0 0 3px var(--err) }
   @keyframes wait { 50% { box-shadow: 0 0 0 3px var(--own), 0 0 0 7px #ff5f1f2e } }
   svg { position: absolute; inset: 0; pointer-events: none; overflow: visible }
   circle { fill: var(--cord); stroke: #14181a; stroke-width: 1.5 } .tick { fill: none; stroke: #14181a; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round }

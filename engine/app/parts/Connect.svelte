@@ -4,6 +4,7 @@
   import { path, Ropes, type Point, type Wanted } from "../ropes.svelte.ts";
   import Cord from "./Cord.svelte";
   import Markdown from "./Markdown.svelte";
+  import Socket from "./Socket.svelte";
   let { question, shown, busy, onanswer }: { question: Extract<QuestionView, { kind: "connect" }>; shown?: { answer: Answer; grade: Grade }; busy: boolean; onanswer: (pairs: [number, number][]) => void } = $props();
 
   let pairs = $state<[number, number][]>([]);
@@ -56,17 +57,17 @@
 <div class={["bay", { holding: held !== undefined }]} bind:this={stage}>
   <ul>
     {#each question.left as i (i.at)}
-      <li><button data-left={i.at} data-text={i.text} class={{ held: held === i.at }} aria-pressed={held === i.at} disabled={!!shown || busy} onpointerdown={e => grab(e, i.at)} onclick={() => { if (dragged) dragged = false; else take(i.at); }}><span><Markdown inline text={i.text} /></span><i class="jack"></i></button></li>
+      <li><button data-left={i.at} data-text={i.text} class={{ held: held === i.at }} aria-pressed={held === i.at} disabled={!!shown || busy} onpointerdown={e => grab(e, i.at)} onclick={() => { if (dragged) dragged = false; else take(i.at); }}><span><Markdown inline text={i.text} /></span><i class={["jack", { taken: held === i.at || all.some(p => p[0] === i.at) }]}></i></button></li>
     {/each}
   </ul>
   <ul>
     {#each question.right as i (i.at)}
-      <li><button data-right={i.at} data-text={i.text} disabled={!!shown || busy || held === undefined} onclick={() => plug(i.at)}><i class="jack"></i><span><Markdown inline text={i.text} /></span></button></li>
+      <li><button data-right={i.at} data-text={i.text} disabled={!!shown || busy || held === undefined} onclick={() => plug(i.at)}><i class={["jack", { taken: all.some(p => p[1] === i.at) }]}></i><span><Markdown inline text={i.text} /></span></button></li>
     {/each}
   </ul>
   <svg aria-hidden="true">
     {#each ropes.all as r (`${r.key}${r.leaving ? "-out" : ""}`)}
-      <g style:opacity={r.leaving ? r.fade : undefined}><Cord d={path(r)} core={colour(r)} width={6.5} dash={r.state === "wrong" ? "9 9" : undefined} />{#each [r.a, r.b] as [x, y]}<circle cx={x} cy={y} r="7" fill={colour(r)} /><circle class="shine" cx={x - 1} cy={y - 2} r="2" />{/each}</g>
+      <g style:opacity={r.leaving ? r.fade : undefined}>{#if !r.leaving}<Socket cx={r.a[0]} cy={r.a[1]} r={11.6} />{#if !r.held}<Socket cx={r.b[0]} cy={r.b[1]} r={11.6} />{/if}{/if}<Cord d={path(r)} core={colour(r)} width={6.5} dash={r.state === "wrong" ? "9 9" : undefined} />{#each [r.a, r.b] as [x, y]}<circle cx={x} cy={y} r="7" fill={colour(r)} />{/each}</g>
     {/each}
   </svg>
 </div>
@@ -83,8 +84,8 @@
   .bay button[data-left]:not(:disabled) { cursor: grab } .holding, .holding button[data-left]:not(:disabled) { cursor: grabbing }
   .bay button[data-right] { justify-content: flex-start } .holding button[data-right]:hover { box-shadow: 0 0 0 3px var(--own) }
   .bay .held { box-shadow: 0 0 0 3px var(--own) }
-  .jack { flex: none; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, #050607 0 5px, #59646833 5.4px 5.8px, #98a3a7 6.4px 8.8px, #69757a 9.4px 11.4px, #0000 12px) }
-  svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } circle { stroke: #14181a; stroke-width: 1.6 } .shine { fill: #fff; opacity: .6; stroke: none }
+  .jack { flex: none; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, #050607 0 5px, #24292b 5.4px 5.8px, #98a3a7 6.4px 8.8px, #69757a 9.4px 11.4px, #0000 12px) }
+  .taken { background: none } svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } circle { stroke: #14181a; stroke-width: 1.6 }
   .fixes { margin-top: 14px } .fixes li { display: flex; gap: 11px; align-items: baseline; padding: 4px 0 } .fixes i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #27b566 }
   .send { margin: 16px 0 12px }
   @media (max-width: 640px) { .bay { padding: 10px; gap: 0 40px } .bay button { font-size: 15px; padding: 6px 8px } }
