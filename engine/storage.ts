@@ -42,6 +42,8 @@ export function openStorage(folder = dataFolder) {
   const q = {
     attempts: db.prepare("SELECT action, data, at FROM attempts WHERE course = ? AND unit = ? ORDER BY id"),
     actions: db.prepare("SELECT unit, data, at FROM attempts WHERE course = ? AND action = ? ORDER BY id DESC"),
+    hide: db.prepare("UPDATE attempts SET data = json_set(data, '$.removed', json('true')) WHERE course = ? AND unit = ? AND action = ? AND at = ?"),
+    show: db.prepare("UPDATE attempts SET data = json_remove(data, '$.removed') WHERE course = ? AND unit = ? AND action = ? AND at = ?"),
     record: db.prepare("INSERT INTO attempts (course, unit, action, data, at) VALUES (?, ?, ?, ?, ?)"),
     progress: db.prepare("SELECT unit, status, at FROM progress WHERE course = ?"),
     setProgress: db.prepare("INSERT INTO progress VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET status = excluded.status, at = excluded.at"),
@@ -61,6 +63,7 @@ export function openStorage(folder = dataFolder) {
     dropProgress: db.prepare("DELETE FROM progress WHERE course = ? AND unit = ?"),
     resets: db.prepare("SELECT id, unit, saved, at FROM resets WHERE course = ? ORDER BY at DESC, id"),
     addReset: db.prepare("INSERT INTO resets (course, unit, saved, at) VALUES (?, ?, ?, ?)"),
+    changeReset: db.prepare("UPDATE resets SET saved = ? WHERE id = ?"),
     dropReset: db.prepare("DELETE FROM resets WHERE id = ?"),
     checks: db.prepare("SELECT * FROM checks WHERE course = ?"),
     setCheck: db.prepare("INSERT INTO checks VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash, version = excluded.version, ok = excluded.ok, results = excluded.results, at = excluded.at"),
@@ -109,6 +112,18 @@ export function openStorage(folder = dataFolder) {
       ...q.actions.all(course, action).map((r: any) => ({ unit: r.unit as string, data: JSON.parse(r.data), at: r.at as string })),
       ...resets(course).flatMap(r => r.saved.attempts.filter(a => a.action === action).map(a => ({ unit: r.unit, data: a.data, at: a.at }))),
     ].sort((a, b) => b.at.localeCompare(a.at)),
+    // Takes an attempt off the list it is shown in, or puts it back. It stays in the history, so the unit does not change. Says if it was found.
+    setRemoved: (course: string, unit: string, action: string, at: string, removed: boolean): boolean => together(() => {
+      let found = Number((removed ? q.hide : q.show).run(course, unit, action, at).changes) > 0;
+      for (const { id, unit: u, saved } of resets(course)) {
+        const same = saved.attempts.filter(a => u === unit && a.action === action && a.at === at);
+        if (!same.length) continue;
+        for (const a of same) if (removed) a.data.removed = true; else delete a.data.removed;
+        q.changeReset.run(JSON.stringify(saved), id);
+        found = true;
+      }
+      return found;
+    }),
     // the units that hold any work, and those with a project folder
     used, folders, resets,
     // Clears the units that hold any work, or only those of them that are named. Nothing is deleted: putBack undoes it.
@@ -158,7 +173,10 @@ export function openStorage(folder = dataFolder) {
       for (const d of rows.drafts) q.setDraft.run(course, d.unit, JSON.stringify(d.files), d.at);
       if (rows.last === undefined) q.dropSetting.run(`last:${course}`); else q.setSetting.run(`last:${course}`, JSON.stringify(rows.last));
       for (const r of had) if (!rows.resets.some(x => same(x, r))) q.dropReset.run(r.id);
-      for (const r of rows.resets) if (!had.some(x => same(x, r))) q.addReset.run(course, r.unit, JSON.stringify(r.saved), r.at);
+      for (const r of rows.resets) {
+        const there = had.find(x => same(x, r));
+        if (there) q.changeReset.run(JSON.stringify(r.saved), there.id); else q.addReset.run(course, r.unit, JSON.stringify(r.saved), r.at);
+      }
       folders(resets(course), move, undo);
     }),
     close: () => db.close(),
