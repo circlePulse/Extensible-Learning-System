@@ -96,7 +96,7 @@
     ...[...now.slots.values()].map(v => `${v.name}: ${[v.value, tag(v)].filter(Boolean).join(", ")}`),
     ...[...now.blocks.values()].map(b => `${b.id} on the heap: ${b.state === "freed" ? "freed" : b.value ?? b.cells.map(c => c.value).join(", ")}`),
     ...now.links.map(l => `${l.from} ${l.kind === "owns" ? "owns" : "points to"} ${l.to}`),
-  ].join(". "));
+  ].join(". ") || "Nothing is in memory yet.");
   const cable = { owns: ["var(--own)", 8], shared: ["#4b8df5", 5], exclusive: ["#4b8df5", 8.5], weak: ["#ffab85", 4], raw: ["#a7b1b4", 4] } as const;
 </script>
 
