@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onDestroy, type Component } from "svelte";
+  import { onDestroy, tick, type Component } from "svelte";
   import CodeView from "./CodeView.svelte";
   import Markdown from "./Markdown.svelte";
+  import { still } from "../ropes.svelte.ts";
   import type { Diagram } from "../../schema.ts";
 
   // Each diagram folder brings its own drawing. One that shows the program itself says so with "export const showsCode = true".
@@ -16,7 +17,15 @@
   const step = $derived(diagram.steps[at]), last = $derived(diagram.steps.length - 1);
   const prints = $derived(diagram.steps.some(s => s.output));
 
-  function go(to: number) { at = Math.max(0, Math.min(last, to)); onstep?.(at); if (at === last) stop(); }
+  function go(to: number) { at = Math.max(0, Math.min(last, to)); onstep?.(at); if (at === last) stop(); tick().then(reveal); }
+  // In a long program the panel or the header can cover the line that runs. The page then scrolls just far enough to show it.
+  // With everything in one column it stays where it is, because there the picture would scroll away.
+  function reveal() {
+    const find = (what: string) => box?.querySelector(what)?.getBoundingClientRect(), row = find(".code [aria-current]"), panel = find(".desk"), picture = find(".drawing");
+    if (!row || !panel || !picture || picture.left < row.right) return;
+    const below = row.bottom + 10 - panel.top, above = row.top - 76, by = below > 0 ? below : Math.min(above, 0);
+    if (by) scrollBy({ top: by, behavior: still() ? "auto" : "smooth" });
+  }
   function stop() { clearTimeout(timer); timer = undefined; }
   // stays on a step for as long as its note takes to read
   function wait() { timer = setTimeout(() => { go(at + 1); if (timer) wait(); }, 1500 + diagram.steps[at].note.split(/\s+/).length * 230); }
@@ -35,42 +44,49 @@
 </script>
 
 <svelte:window onkeydown={keys} />
-<section bind:this={box} class={["stepper", { alone: !code || showsCode }]} aria-label="Step through the diagram">
-  {#if code && !showsCode}<div class="code"><CodeView {code} {language} line={step.line} label="Program" /></div>{/if}
-  <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} {code} {language} line={step.line} /></div>
-  <div class="controls">
-    {#if last > 0}
-      <button class="button" disabled={at === 0} onclick={() => { stop(); go(at - 1); }}>Back</button>
-      <button class="button play" onclick={play}><svg viewBox="0 0 12 12" aria-hidden="true">{#if timer}<path d="M2.500 1.500h2.500v9H2.500zM7 1.500h2.500v9H7z" />{:else}<path d="M2.500 1v10L10.500 6z" />{/if}</svg>{timer ? "Pause" : at === last ? "Replay" : "Play"}</button>
-      <button class={["button", { main: at < last }]} disabled={at === last} onclick={() => { stop(); go(at + 1); }}>Next</button>
-      <div class="steps">
-        <div aria-hidden="true">{#each diagram.steps as _, i}<i class={{ past: i < at, on: i === at }}></i>{/each}</div>
-        <input type="range" min="0" max={last} value={at} aria-label="Step" aria-valuetext="Step {at + 1} of {last + 1}" oninput={e => { stop(); go(+e.currentTarget.value); }} />
+<section bind:this={box} class={["stepper", { alone: !code || showsCode }]} aria-label={["Step through the diagram", diagram.steps[0].title?.replaceAll("`", "")].filter(Boolean).join(": ")}>
+  <div class="side">
+    {#if code && !showsCode}<div class="code"><CodeView {code} {language} line={step.line} label="Program" /></div>{/if}
+    <div class={["desk", { still: last === 0 }]}>
+      <div class="lcd say">
+        <!-- every note is laid out, so the display is as tall as the longest and nothing moves between steps -->
+        {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title"><Markdown inline text={s.title} /></p>{/if}<Markdown text={s.note} /></div>{/each}
       </div>
-      <output>{at + 1} of {last + 1}</output>
-    {/if}
+      {#if last > 0}
+        <div class="controls">
+          <button class="button" disabled={at === 0} onclick={() => { stop(); go(at - 1); }}>Back</button>
+          <button class="button play" onclick={play}><svg viewBox="0 0 12 12" aria-hidden="true">{#if timer}<path d="M2.500 1.500h2.500v9H2.500zM7 1.500h2.500v9H7z" />{:else}<path d="M2.500 1v10L10.500 6z" />{/if}</svg>{timer ? "Pause" : at === last ? "Replay" : "Play"}</button>
+          <button class={["button", { main: at < last }]} disabled={at === last} onclick={() => { stop(); go(at + 1); }}>Next</button>
+          <div class="steps">
+            <div aria-hidden="true">{#each diagram.steps as _, i}<i class={{ past: i < at, on: i === at }}></i>{/each}</div>
+            <input type="range" min="0" max={last} value={at} aria-label="Step" aria-valuetext="Step {at + 1} of {last + 1}" oninput={e => { stop(); go(+e.currentTarget.value); }} />
+          </div>
+          <output>{at + 1} of {last + 1}</output>
+        </div>
+      {/if}
+    </div>
+    {#if prints}<div class="screen out"><span>Program output</span>{step.output ?? ""}</div>{/if}
   </div>
-  <div class="lcd say">
-    <!-- every note is laid out, so the display is as tall as the longest and nothing moves between steps -->
-    {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title"><Markdown inline text={s.title} /></p>{/if}<Markdown text={s.note} /></div>{/each}
-  </div>
-  {#if prints}<div class="screen out"><span>Program output</span>{step.output ?? ""}</div>{/if}
+  <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} {code} {language} line={step.line} /></div>
 </section>
 
 <style>
-  /* The buttons stay in view, so a step can be watched while it happens, however long the program is. */
-  .stepper { display: flex; flex-direction: column; gap: 18px }
-  .controls { order: 1; position: sticky; z-index: 3; bottom: 80px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0b101326 }
-  .controls:empty { display: none } .play { min-width: 104px } .play svg { width: 12px; fill: currentColor }
+  /* The note and the buttons are one panel. It stays in view beside or below the picture, however long the program is. */
+  .stepper { display: flex; flex-direction: column; gap: 18px } .side { display: contents }
+  .drawing { order: 1 } .desk { order: 2 } .out { order: 3; min-height: 76px }
+  .desk:not(.still) { position: sticky; z-index: 3; bottom: 80px; display: grid; gap: 10px; padding: 10px; border-radius: 12px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0b101326 }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .play { min-width: 96px } .play svg { width: 12px; fill: currentColor }
   .say { display: grid } .say > div { grid-area: 1 / 1; visibility: hidden } .say > .on { visibility: visible; animation: tune .32s steps(5) } @keyframes tune { from { opacity: 0 } }
-  .out { order: 2; min-height: 76px } .alone .say { order: -1 }
   @container (min-width: 861px) {
     .stepper:not(.alone) {
-      display: grid; grid-template: auto 64px 1fr / minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 32px; align-items: start;
-      .code { grid-area: 1 / 1 } .drawing { grid-area: 1 / 2 / span 2 } .say { grid-area: 3 / 2 } .out { grid-area: 3 / 1 }
-      .controls { grid-area: 1 / 1 / span 2; align-self: end; flex-wrap: nowrap; gap: 8px; padding-inline: 10px } .button { padding: 0 13px } .play { min-width: 92px }
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px;
+      .side { display: flex; flex-direction: column; gap: 18px } .drawing { align-self: start; position: sticky; top: calc(var(--top) + 18px) }
+      .controls { flex-wrap: nowrap } .button { padding: 0 13px }
     }
   }
+  /* on a phone the panel would cover most of the picture, so it stays in its place under it */
+  @container (max-width: 520px) { .desk:not(.still) { position: static } }
+  @media (max-height: 600px) { .desk:not(.still), .stepper .drawing { position: static } }
   /* the steps as a row of pads, with an ordinary slider on top to take the mouse and the keys */
   .steps { position: relative; flex: 1 1 60px; height: 44px } .steps > div { display: flex; gap: 4px; height: 100%; align-items: center }
   .steps i { flex: 1; max-width: 46px; height: 18px; border-radius: 5px; background: var(--pn2); box-shadow: inset 0 1px 3px #0b101340, inset 0 0 0 1px #0b10131f; transition: background .2s, height .2s var(--snap) } .steps .past { background: light-dark(#ffb592, #8c4526) } .steps .on { height: 28px; background: var(--own); box-shadow: inset 0 1px #fff9, 0 0 12px #ff5f1f66 }
