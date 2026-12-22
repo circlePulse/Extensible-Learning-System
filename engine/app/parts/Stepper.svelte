@@ -58,14 +58,19 @@
 </section>
 
 <style>
-  .stepper { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto 1fr; gap: 18px 32px; align-items: start }
-  .code { grid-column: 1; grid-row: 1 / span 1 } .drawing { grid-column: 2; grid-row: 1 / span 2 }
-  .controls { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+  /* The buttons stay in view, so a step can be watched while it happens, however long the program is. */
+  .stepper { display: flex; flex-direction: column; gap: 18px }
+  .controls { order: 1; position: sticky; z-index: 3; bottom: 80px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0b101326 }
   .controls:empty { display: none } .play { min-width: 104px } .play svg { width: 12px; fill: currentColor }
-  .say { grid-column: 2; grid-row: 3; display: grid } .say > div { grid-area: 1 / 1; visibility: hidden } .say > .on { visibility: visible; animation: tune .32s steps(5) } @keyframes tune { from { opacity: 0 } }
-  .out { grid-column: 1; grid-row: 3; min-height: 76px }
-  .alone { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; max-width: 760px }
-  .alone > * { grid-column: 1; grid-row: auto }
+  .say { display: grid } .say > div { grid-area: 1 / 1; visibility: hidden } .say > .on { visibility: visible; animation: tune .32s steps(5) } @keyframes tune { from { opacity: 0 } }
+  .out { order: 2; min-height: 76px } .alone { max-width: 760px }
+  @container (min-width: 861px) {
+    .stepper:not(.alone) {
+      display: grid; grid-template: auto 64px 1fr / minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 32px; align-items: start;
+      .code { grid-area: 1 / 1 } .drawing { grid-area: 1 / 2 / span 2 } .say { grid-area: 3 / 2 } .out { grid-area: 3 / 1 }
+      .controls { grid-area: 1 / 1 / span 2; align-self: end; flex-wrap: nowrap; gap: 8px; padding-inline: 10px } .button { padding: 0 13px } .play { min-width: 92px }
+    }
+  }
   /* the steps as a row of pads, with an ordinary slider on top to take the mouse and the keys */
   .steps { position: relative; flex: 1 1 60px; height: 44px } .steps > div { display: flex; gap: 4px; height: 100%; align-items: center }
   .steps i { flex: 1; max-width: 46px; height: 18px; border-radius: 5px; background: var(--pn2); box-shadow: inset 0 1px 3px #0b101340, inset 0 0 0 1px #0b10131f; transition: background .2s, height .2s var(--snap) } .steps .past { background: light-dark(#ffb592, #8c4526) } .steps .on { height: 28px; background: var(--own); box-shadow: inset 0 1px #fff9, 0 0 12px #ff5f1f66 }
@@ -73,8 +78,4 @@
   output { font: 500 13px/1 var(--fm); font-stretch: 85%; color: var(--mut); white-space: nowrap }
   .title { font: 640 16px/1.4 var(--f); font-stretch: 108%; margin-bottom: 3px }
   .out span { display: block; color: var(--com); font-size: 13px }
-  /* in one column the buttons stay in view, so a step can be watched while it happens */
-  @container (max-width: 760px) {
-    .stepper { display: flex; flex-direction: column; align-items: stretch } .controls { order: 1; position: sticky; z-index: 3; bottom: 80px; padding: 10px 12px; border-radius: 10px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 8px 22px #0b101330 } .out { order: 2 }
-  }
 </style>
