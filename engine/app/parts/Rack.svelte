@@ -75,7 +75,7 @@
   li { position: relative } ol a, .higher button { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 40px; padding: 9px 10px 9px 8px; border: 0; border-radius: 8px; background: none; color: #d3d9da; text-decoration: none; text-align: left; line-height: 1.38 }
   ol a:hover, .higher button:hover { background: var(--rack2); color: #fff } .name { flex: 1 } a :global(.glyph) { margin-top: 2px; color: #7f8a8e }
   [aria-current], .higher .here { background: var(--rack2); color: #fff; font-weight: 620; box-shadow: inset 0 1px #ffffff17, 0 1px 3px #0007 } a[aria-current] :global(.glyph) { color: #fff }
-  .jack { position: relative; z-index: 1; flex: none; width: 24px; height: 24px; margin-top: -1px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.4px, #59646833 5px 5.4px, #59656a 6px 8.4px, #363f43 9px 11px, #0000 11.6px) }
+  .jack { position: relative; z-index: 1; flex: none; width: 24px; height: 24px; margin-top: -1px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.4px, #24292b 5px 5.4px, #59656a 6px 8.4px, #363f43 9px 11px, #0000 11.6px) }
   /* a finished unit carries a tick; a cable that only arrives from the unit before is a small plug */
   .plug::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--cord); box-shadow: 0 0 0 1.5px #0b0d0e; animation: plug .3s .45s var(--snap) both } @keyframes plug { from { scale: 0 } }
   .tick::after { inset: 4px } .tick svg { position: absolute; z-index: 1; inset: 4px; width: 16px; fill: none; stroke: #14181a; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round }

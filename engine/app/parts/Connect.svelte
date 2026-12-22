@@ -66,7 +66,7 @@
   </ul>
   <svg aria-hidden="true">
     {#each ropes.all as r (`${r.key}${r.leaving ? "-out" : ""}`)}
-      <g style:opacity={r.leaving ? r.fade : undefined}><Cord d={path(r)} core={colour(r)} width={6.5} dash={r.state === "wrong" ? "9 9" : undefined} />{#each [r.a, r.b] as [x, y]}<circle cx={x} cy={y} r="7" fill={colour(r)} /><circle class="shine" cx={x - 1} cy={y - 2} r="2" />{/each}</g>
+      <g style:opacity={r.leaving ? r.fade : undefined}><Cord d={path(r)} core={colour(r)} width={6.5} dash={r.state === "wrong" ? "9 9" : undefined} />{#each [r.a, r.b] as [x, y]}<circle cx={x} cy={y} r="7" fill={colour(r)} />{/each}</g>
     {/each}
   </svg>
 </div>
@@ -83,8 +83,8 @@
   .bay button[data-left]:not(:disabled) { cursor: grab } .holding, .holding button[data-left]:not(:disabled) { cursor: grabbing }
   .bay button[data-right] { justify-content: flex-start } .holding button[data-right]:hover { box-shadow: 0 0 0 3px var(--own) }
   .bay .held { box-shadow: 0 0 0 3px var(--own) }
-  .jack { flex: none; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, #050607 0 5px, #59646833 5.4px 5.8px, #98a3a7 6.4px 8.8px, #69757a 9.4px 11.4px, #0000 12px) }
-  svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } circle { stroke: #14181a; stroke-width: 1.6 } .shine { fill: #fff; opacity: .6; stroke: none }
+  .jack { flex: none; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, #050607 0 5px, #24292b 5.4px 5.8px, #98a3a7 6.4px 8.8px, #69757a 9.4px 11.4px, #0000 12px) }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } circle { stroke: #14181a; stroke-width: 1.6 }
   .fixes { margin-top: 14px } .fixes li { display: flex; gap: 11px; align-items: baseline; padding: 4px 0 } .fixes i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #27b566 }
   .send { margin: 16px 0 12px }
   @media (max-width: 640px) { .bay { padding: 10px; gap: 0 40px } .bay button { font-size: 15px; padding: 6px 8px } }

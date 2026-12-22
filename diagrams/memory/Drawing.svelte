@@ -148,7 +148,7 @@
       <g data-cable={c.leaving ? undefined : `${c.from}>${c.to}`} data-kind={c.kind} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
         <Cord d={path(c)} {core} {width} dash={c.kind === "weak" || c.kind === "raw" ? "1 9" : undefined} pulse={c.leaving ? 0 : sent.get(c.key)} />
         {#if c.kind === "exclusive"}<path class="stripe" d={path(c)} />{/if}
-        <circle cx={a[0]} cy={a[1]} r={c.kind === "owns" ? 7.5 : 6.5} fill={core} stroke="#14181a" stroke-width="1.6" /><circle cx={a[0] - 1} cy={a[1] - 2} r="2.2" fill="#fff" opacity=".6" />
+        <circle cx={a[0]} cy={a[1]} r={c.kind === "owns" ? 7.5 : 6.5} fill={core} stroke="#14181a" stroke-width="1.6" />
         <rect x={b[0] + 5} y={b[1] - 3.5} width="8" height="7" rx="1" fill="#c9d1d3" stroke="#14181a" stroke-width="1" /><rect data-plug x={b[0] - 9} y={b[1] - 8} width="15" height="16" rx="4" fill={core} stroke="#14181a" stroke-width="1.6" /><path class="grip" d="M{b[0] - 4} {b[1] - 4}v8M{b[0]} {b[1] - 4}v8" />
       </g>
     {/each}
@@ -172,9 +172,9 @@
   .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88% } .top span { font: 13px/1.4 var(--f); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   .top em { margin-left: auto; font: 560 13px/1 var(--f); display: flex; align-items: center; gap: 7px; white-space: nowrap }
   .top em:not(:empty)::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
-  .owns .top em::before { background: var(--own); box-shadow: inset 0 1px #fff9, 0 0 9px #ff5f1f99 } .shared .top em::before, .exclusive .top em::before { background: #4b8df5; box-shadow: inset 0 1px #fff9, 0 0 9px #4b8df599 }
+  .owns .top em::before { background: var(--own); box-shadow: 0 0 9px #ff5f1f99 } .shared .top em::before, .exclusive .top em::before { background: #4b8df5; box-shadow: 0 0 9px #4b8df599 }
   .value { display: flex; gap: 10px; align-items: center; font: 430 13px/1.5 var(--fm); font-stretch: 80%; min-height: 24px } .value .ptr { margin-left: auto; white-space: nowrap; color: var(--mut) }
-  .port { display: inline-block; flex: none; width: 21px; height: 21px; margin-left: 7px; vertical-align: -6px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.6px, #59646833 5px 5.2px, #98a3a7 5.8px 7.8px, #69757a 8.4px 10px, #0000 10.5px) } .value > .port { margin-left: -2px }
+  .port { display: inline-block; flex: none; width: 21px; height: 21px; margin-left: 7px; vertical-align: -6px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.6px, #24292b 5px 5.2px, #98a3a7 5.8px 7.8px, #69757a 8.4px 10px, #0000 10.5px) } .value > .port { margin-left: -2px }
   .moved .plate { background: repeating-linear-gradient(-45deg, #0000 0 7px, light-dark(#0b10130d, #ffffff0a) 7px 8.5px), var(--pn2); box-shadow: inset 0 0 0 1px var(--line) } .moved .top b, .moved .reading { opacity: .62 } .moved .top b { text-decoration: line-through; text-decoration-thickness: 1.5px }
   .dropped .plate { background: none; box-shadow: inset 0 0 0 1.5px var(--line) } .dropped .plate > * { opacity: .6 }
   .slot.none .plate { opacity: 0; translate: -26px 0; visibility: hidden; transition: translate .25s ease-in, opacity .2s, visibility 0s .25s }

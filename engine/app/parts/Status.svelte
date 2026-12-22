@@ -11,5 +11,5 @@
 <style>
   .status { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1.2 var(--fm); font-stretch: 85%; white-space: nowrap }
   i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: light-dark(#0b101338, #ffffff30); box-shadow: inset 0 1px 2px #0006 }
-  .done i { background: #27b566; box-shadow: inset 0 1px #fff8, 0 0 8px #27b56688 } .started i { background: linear-gradient(90deg, var(--own) 50%, #0000 50%) , light-dark(#0b101338, #ffffff30) } .review i { background: #4b8df5; box-shadow: inset 0 1px #fff8 } .skipped i { background: none; box-shadow: inset 0 0 0 2px var(--mut) } .held i { background: var(--err); border-radius: 2px }
+  .done i { background: #27b566; box-shadow: 0 0 8px #27b56688 } .started i { background: linear-gradient(90deg, var(--own) 50%, #0000 50%) , light-dark(#0b101338, #ffffff30) } .review i { background: #4b8df5 } .skipped i { background: none; box-shadow: inset 0 0 0 2px var(--mut) } .held i { background: var(--err); border-radius: 2px }
 </style>
