@@ -23,11 +23,12 @@ export async function download(path: string, name: string) {
 
 // reads a response that arrives line by line
 export async function lines(path: string, body: unknown, each: (line: any) => void) {
-  const r = await fetch(`/api/${path}`, { method: "POST", headers: { "x-els": "1", "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(`/api/${path}`, { method: "POST", headers: { "x-els": "1", "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => { throw new Error(gone); });
   if (!r.ok) throw new Error((await r.json()).error);
   const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
   let rest = "";
-  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+  const next = () => reader.read().catch(() => { throw new Error(gone); });
+  for (let part = await next(); !part.done; part = await next()) {
     const all = (rest + part.value).split("\n");
     rest = all.pop()!;
     for (const l of all) if (l) each(JSON.parse(l));
@@ -44,6 +45,8 @@ export type ScreenProps = {
   language: string;
   // runs one of the unit's actions. Gives nothing back when the app itself failed; the page then says so.
   act: <T = any>(action: string, input?: unknown) => Promise<T | undefined>;
+  // starts a program that the learner uses while it runs, and is done when the program is
+  live: (name: string, input: unknown, each: (line: any) => void) => Promise<void>;
   saveDraft: (files: { path: string; content: string }[] | null) => Promise<void>;
   reload: () => Promise<void>;
 };

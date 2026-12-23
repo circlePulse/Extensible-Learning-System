@@ -1,5 +1,5 @@
 // Small helpers for writing the answer sheet.
-import { caughtBy, type Verdict } from "./code-task.ts";
+import { caughtBy, misses, versionName, type Verdict } from "./code-task.ts";
 import type { Question } from "./schema.ts";
 import type { CodeFile } from "./types.ts";
 
@@ -27,19 +27,25 @@ export const testName = (name: string) => { const s = name.replaceAll("_", " ");
 // The details behind a rejection: what each failed test saw, and what the compiler said. All of it was on the learner's screen.
 export function whyItSaysSo(v: Verdict): string {
   const failed = v.tests?.tests.filter(t => t.state !== "passed") ?? [];
-  const errors = [...(v.tests?.diagnostics ?? []), ...(v.run?.diagnostics ?? [])].filter(d => d.level === "error").map(d => d.rendered.trimEnd());
+  const errors = [...(v.tests?.diagnostics ?? []), ...(v.run?.diagnostics ?? []), ...(v.own?.diagnostics ?? [])].filter(d => d.level === "error").map(d => d.rendered.trimEnd());
   const cut = (s: string) => s.length > 5000 ? `${s.slice(0, 5000)}\n… the rest is left out` : s;
   return [
     ...failed.map(t => [`${testName(t.name)}: ${t.state === "timed-out" ? "too slow" : t.state}`, t.called && `  Called: ${t.called}`, t.expected !== undefined && `  Expected: ${t.expected}\n  Got: ${t.got}`, t.message && `  ${t.message}`].filter(Boolean).join("\n")),
-    ...v.differences, ...new Set(errors),
+    ...(v.own?.state === "ok" ? v.own.versions.flatMap((r, i) => r.tests.map(t => `${versionName(v.own!, i)}, ${testName(t.name)}: ${t.message ?? t.state}`)) : []),
+    ...v.differences, ...new Set(errors), ...(v.style?.advice.map(d => d.rendered.trimEnd()) ?? []),
   ].map(cut).join("\n\n");
 }
 
 // Says what the app shows, taken from a real run and not from what the author hoped for.
 export function whatTheAppShows(v: Verdict): string {
   const failed = v.tests?.tests.filter(t => t.state !== "passed") ?? [], total = v.tests?.tests.length ?? 0;
+  if (v.passed && v.own) return "every right version was accepted and every broken one was caught";
   if (v.passed) return total ? `all ${total} tests pass` : "“Correct”";
   if (failed.length) return `${failed.length} of ${total} tests ${failed.length === 1 ? "fails" : "fail"}: ${failed.map(t => `“${testName(t.name)}”`).join(", ")}`;
+  if (v.own?.state === "no-tests") return "there are no tests yet";
+  if (v.own?.state === "only-mine") return "the tests only fit the learner's own code";
+  if (v.own?.state === "ok") return misses(v.own).map(i => `${versionName(v.own!, i)} was ${v.own!.versions[i].right ? "not accepted" : "not caught"}`).join(", ");
+  if (v.style) return `it works, but the style is not there yet: ${caughtBy(v).join(", ")}`;
   if (v.differences.length) return `“${v.differences.join(" ").replace(/\.$/, "")}”`;
   if (v.tests?.state === "tests-do-not-fit") return `the code compiles, but the tests cannot use it (${caughtBy(v).join(", ")})`;
   return `it does not compile, with error ${caughtBy(v).join(", ")}`;

@@ -1,5 +1,6 @@
 import type { Finished } from "../../engine/process.ts";
 import type { TestCase } from "../../engine/types.ts";
+import { inPackage } from "./cargo.ts";
 
 type Result = Omit<TestCase, "file" | "name">;
 
@@ -16,7 +17,8 @@ function reportOf(name: string, stdout: string): string | undefined {
 // Reads the plain-text report of one Rust test. Course tests are written as
 //   assert_eq!(what_the_code_returned, what_it_should_return, "how it was called")
 // so left is what the learner got and right is what was expected.
-export function readTestOutput(name: string, done: Finished): Result {
+// "own" is for tests that the learner wrote. Nobody knows what left and right mean there, so they are shown as Rust says it.
+export function readTestOutput(name: string, done: Finished, own = false): Result {
   if (done.end === "timed-out") return { state: "timed-out", message: "It was still running after several seconds, so it was stopped. Look for a loop that never ends, or for something that waits forever." };
   if (done.end === "too-much-output") return { state: "timed-out", message: "It printed without stopping, so it was stopped. Look for a loop that never ends." };
   if (done.end === "too-much-memory") return { state: "timed-out", message: "It kept asking for more memory, so it was stopped. Look for a loop that never ends and keeps adding or printing something." };
@@ -37,8 +39,9 @@ export function readTestOutput(name: string, done: Finished): Result {
   const unexpected = /^note: (panic did not contain expected string[\s\S]*|test did not panic as expected[^\n]*)/m.exec(body)?.[1];
   if (unexpected) return { state: "failed", message: start(unexpected.trim()) };
   if (!panic) return { state: "failed", message: start(body.trim()) || "The code panicked without saying why." };
-  const [heading, , path, line] = panic, output = end(body.slice(0, panic.index).trimEnd()) || undefined;
+  const [heading, , where, line] = panic, path = inPackage(where), output = end(body.slice(0, panic.index).trimEnd()) || undefined;
   const text = body.slice(panic.index + heading.length).split("\nnote: run with `RUST_BACKTRACE")[0].trimEnd();
+  if (own) return { state: "failed", message: start(text), at: { path, line: +line }, output };
   if (!path.startsWith("tests/")) return {
     state: "failed", message: text.startsWith("not yet implemented") ? "This part still contains todo!()." : `Your code panicked: ${start(text)}`, at: { path, line: +line }, output,
   };

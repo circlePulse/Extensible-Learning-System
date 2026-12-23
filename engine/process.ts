@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 
 export type Finished = {
   code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string; seconds: number;
@@ -7,8 +8,17 @@ export type Finished = {
     | "missing" | "starved" | "interrupted";
 };
 
+// what somebody types into a program while it runs
+export type Keys = { write(text: string): void; end(): void };
+
 const outputLimit = 8 * 1024 * 1024; // more than any honest program prints
 const longestWait = 30;
+
+// Programs run in groups of their own, so they would go on after the app is gone.
+const going = new Set<() => void>();
+process.on("exit", () => { for (const kill of going) kill(); });
+// Lets a signal end the app in the ordinary way, so that the line above gets its turn.
+export function endOnSignals() { for (const [name, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]] as const) process.on(name, () => process.exit(code)); }
 
 type Look = { memory: number; worked: number; ready: boolean };
 
@@ -23,16 +33,20 @@ const look = (pid: number) => new Promise<Look | undefined>(resolve => execFile(
 
 // "seconds" is how long the program may work. On a busy computer it may not have had its turn by then, so a program
 // that has hardly worked gets more time before it counts as stuck.
+// "onStart" makes it a program that somebody uses: its input stays open, and it may wait for them as long as it likes.
+// Only the time it really works counts then.
 export function run(command: string, args: string[], o: {
-  cwd: string; env?: NodeJS.ProcessEnv; seconds: number; megabytes?: number; stdin?: string; signal?: AbortSignal; limit?: number; onOutput?: (text: string) => void;
+  cwd: string; env?: NodeJS.ProcessEnv; seconds: number; megabytes?: number; stdin?: string; signal?: AbortSignal; limit?: number;
+  onOutput?: (text: string, from: "out" | "err") => void; onStart?: (keys: Keys) => void;
 }): Promise<Finished> {
   return new Promise(resolve => {
-    const started = performance.now(), limit = o.limit ?? outputLimit, longest = Math.max(o.seconds, longestWait);
+    const started = performance.now(), limit = o.limit ?? outputLimit, longest = o.onStart ? Infinity : Math.max(o.seconds, longestWait);
     // its own process group, so that stopping it also stops anything it started
     const child = spawn(command, args, { cwd: o.cwd, env: o.env ?? process.env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
     let end: Finished["end"] = "exited", size = 0, settled = false, timer: ReturnType<typeof setTimeout>;
     const out: Buffer[] = [], err: Buffer[] = [];
     const killGroup = () => { try { process.kill(-child.pid!, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
+    going.add(killGroup);
     const kill = (why: Finished["end"]) => {
       if (end !== "exited" || settled) return;
       end = why;
@@ -43,7 +57,7 @@ export function run(command: string, args: string[], o: {
       const late = passed() >= o.seconds, now = late || o.megabytes ? await look(child.pid!) : undefined;
       if (settled || end !== "exited" || child.exitCode !== null) return;
       if (now && o.megabytes && now.memory > o.megabytes) return kill("too-much-memory");
-      if (late && (!now || now.worked >= o.seconds * .6)) return kill("timed-out");
+      if (late && (o.onStart ? now && now.worked >= o.seconds : !now || now.worked >= o.seconds * .6)) return kill("timed-out");
       if (passed() >= longest) return kill(now?.ready ? "starved" : "timed-out");
       timer = setTimeout(watch, late ? 500 : Math.min(250, Math.max(1, (o.seconds - passed()) * 1000)));
     };
@@ -51,21 +65,24 @@ export function run(command: string, args: string[], o: {
     const stop = () => kill("stopped");
     o.signal?.addEventListener("abort", stop);
     if (o.signal?.aborted) stop();
-    const collect = (into: Buffer[]) => (chunk: Buffer) => {
+    const collect = (into: Buffer[], from: "out" | "err", letters = new StringDecoder("utf8")) => (chunk: Buffer) => {
       if (size >= limit) return;
       const part = chunk.subarray(0, limit - size);
       size += part.length;
       into.push(part);
-      o.onOutput?.(part.toString("utf8"));
+      const text = o.onOutput && letters.write(part); // a letter can arrive in two parts
+      if (text) o.onOutput!(text, from);
       if (size >= limit) kill("too-much-output");
     };
-    child.stdout.on("data", collect(out));
-    child.stderr.on("data", collect(err));
+    child.stdout.on("data", collect(out, "out"));
+    child.stderr.on("data", collect(err, "err"));
     child.stdin.on("error", () => { /* the program closed its input early, which is fine */ });
-    child.stdin.end(o.stdin ?? "");
+    if (o.onStart) o.onStart({ write: text => { if (child.stdin.writable) child.stdin.write(text); }, end: () => { child.stdin.end(); } });
+    else child.stdin.end(o.stdin ?? "");
     const finish = (code: number | null, signal: NodeJS.Signals | null) => {
       if (settled) return;
       settled = true;
+      going.delete(killGroup);
       clearTimeout(timer);
       o.signal?.removeEventListener("abort", stop);
       // a program that goes wrong ends itself with other signals than these

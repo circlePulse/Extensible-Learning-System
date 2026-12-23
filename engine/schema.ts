@@ -18,8 +18,10 @@ export const outcome = z.strictObject({
   stdout: z.string().optional(),
   stdoutAnyOf: z.array(z.string()).min(2).optional(),
   stderrIncludes: z.string().optional(),
+  exitCode: z.number().int().min(1).max(255).optional(), // it ends itself with this code, which is not a crash
 }).refine(o => o.builds || !(o.crashes || o.stdout !== undefined || o.stdoutAnyOf), "code that does not build cannot crash or print")
-  .refine(o => !(o.builds && o.errorCode), "code that builds has no error code");
+  .refine(o => !(o.builds && o.errorCode), "code that builds has no error code")
+  .refine(o => o.exitCode === undefined || (o.builds && !o.crashes), "only a program that builds and does not crash has an exit code of its own");
 export type Outcome = z.infer<typeof outcome>;
 
 // for a diagram of a program that can't be run to its end: it hangs, or running it could do anything
@@ -52,7 +54,19 @@ const task = {
   mustReject: z.array(z.strictObject({ title: z.string(), why: md, caughtBy: z.string().optional(), files })).default([]),
   // one file with many more right and wrong answers to try against the tests. Learners never see it
   trials: z.strictObject({ from: safePath }).optional(),
+  // the learner writes the tests. They have to accept every right version of the code and catch every broken one.
+  // The code that comes with the task, or the learner's own, is a right version too
+  ownTests: z.strictObject({
+    path: safePath,
+    versions: z.array(z.strictObject({ title: z.string(), right: z.boolean().default(false), why: md, files })).min(2),
+  }).refine(o => o.versions.some(v => v.right), "needs another right version, so that tests that ask for too much are noticed")
+    .refine(o => o.versions.some(v => !v.right), "needs a broken version").optional(),
 };
+// buttons that help with the code but do not judge it
+export const tool = z.enum(["test", "format", "style"]);
+const tools = z.array(tool).min(1).optional();
+// how the code has to look. Only the named rules of the linter count, because a newer one may have more of them
+const style = z.strictObject({ rules: z.array(z.string()).min(1).optional(), formatted: z.literal(true).optional() }).refine(s => s.rules || s.formatted, "give rules or formatted").optional();
 
 function kit(kinds: DiagramKind[]) {
   const diagram = z.discriminatedUnion("kind", kinds.map(k => z.strictObject({
@@ -69,17 +83,20 @@ function kit(kinds: DiagramKind[]) {
       scene: k.scene,
     })).min(1),
   }).superRefine((d: any, ctx) => { for (const message of k.problems?.(d) ?? []) ctx.addIssue({ code: "custom", message }); })) as any);
-  const base = { id, title: z.string().min(1), concepts: z.array(id).default([]) };
-  return { z, id, md, file, files, outcome, traced, oneFate, question, solutions, task, diagram, base };
+  // libraries: which of the course's libraries every program in this unit can use
+  const base = { id, title: z.string().min(1), concepts: z.array(id).default([]), libraries: z.array(z.string()).min(1).optional() };
+  return { z, id, md, file, files, outcome, traced, oneFate, question, solutions, task, tools, style, diagram, base };
 }
 export type Kit = ReturnType<typeof kit>;
 
 export type Diagram = { kind: string; chart?: any; proof?: { path: string; content: string }; program?: { path: string; content: string }; leavesOut?: string[]; steps: { line?: number; title?: string; note: string; output?: string; scene: any }[] };
-export type Unit = { id: string; type: string; title: string; concepts: string[]; [field: string]: any };
+export type Unit = { id: string; type: string; title: string; concepts: string[]; libraries?: string[]; [field: string]: any };
 export type Module = { id: string; part?: string; title: string; goal: string; units: Unit[] };
 export type Course = {
   formatVersion: 1; id: string; title: string; summary: string;
   runner: { id: string; options: any };
+  libraries?: Record<string, any>; // in the words of the runner
+  lock?: string; // their exact versions, from the file beside course.json
   parts: { id: string; title: string; optional: boolean }[];
   errorNotes: Record<string, { note: string; example: string }>;
   modules: Module[];
@@ -93,6 +110,7 @@ export function courseSchema(plugins: { units: UnitType[]; diagrams: DiagramKind
     formatVersion: z.literal(1),
     id, title: z.string(), summary: z.string(),
     runner: z.strictObject({ id: z.enum(plugins.runners.map(r => r.id)), options: z.record(z.string(), z.unknown()).default({}) }),
+    libraries: z.record(z.string(), z.unknown()).optional(), // outside libraries, and which version of each
     parts: z.array(z.strictObject({ id, title: z.string(), optional: z.boolean().default(false) })).default([]),
     errorNotes: z.record(z.string(), z.strictObject({ note: md, example: z.string() })).default({}), // the example must trigger the error
     modules: z.array(z.strictObject({ id, part: id.optional(), title: z.string(), goal: z.string(), units: z.array(unit).min(1) })).min(1),

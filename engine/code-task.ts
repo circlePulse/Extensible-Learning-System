@@ -1,16 +1,21 @@
 // What exercises and projects have in common: putting files together, and turning a run into a verdict.
 import { differences, errorCodes } from "./outcome.ts";
 import type { Outcome } from "./schema.ts";
-import type { BoundRunner, CheckContext, CodeFile, RunReport, SourceFile, TestReport, Trials } from "./types.ts";
+import type { BoundRunner, CheckContext, CodeFile, Diagnostic, Problem, RunReport, SourceFile, TestReport, TrialReport, Trials, Version } from "./types.ts";
 
 export type Solution = { title: string; tradeoff?: string; files: SourceFile[] };
 export type Reject = { title: string; why: string; caughtBy?: string; files: SourceFile[] };
+
+export type OwnTests = { path: string; versions: { title: string; right: boolean; why: string; files: CodeFile[] }[] };
+export type StyleRules = { rules?: string[]; formatted?: true };
 
 export type Verdict = {
   passed: boolean;
   problem: boolean; // the app failed, so nothing was judged
   tests?: TestReport;
   run?: RunReport;
+  own?: TrialReport; // how the learner's own tests did
+  style?: { advice: Diagnostic[]; untidy: string[]; unknown: string[]; unjudged?: true; problem?: Problem }; // only looked at when the rest is right
   differences: string[];
   notes: { code: string; note: string }[];
 };
@@ -24,60 +29,119 @@ export function learnerFiles(starter: SourceFile[], given: CodeFile[], mayAdd: b
   return merge(starter, allowed);
 }
 
-export async function judge(runner: BoundRunner, o: { name?: string; files: CodeFile[]; folder?: string; tests: CodeFile[]; expect?: Outcome; slot?: string }, errorNotes: Record<string, string> = {}): Promise<Verdict> {
+const isTest = (path: string) => path.startsWith("tests/");
+// The learner's own tests are the file that the task names, and what it may share with others in a folder below. Other
+// files may hold tests for things that only their code has.
+const isOwnTest = (path: string, own: OwnTests) => path === own.path || /^tests\/.+\//.test(path);
+export type Task = {
+  name?: string; files: CodeFile[]; folder?: string; tests: CodeFile[]; expect?: Outcome; slot?: string;
+  own?: OwnTests; // "files" holds the learner's tests, together with the code they are for
+  style?: StyleRules; editable?: string[]; // whose style counts. All files, if not given
+  solutions?: CodeFile[][]; // whole answers that are known to be right, for when the tools themselves have changed
+};
+
+export async function judge(runner: BoundRunner, o: Task, errorNotes: Record<string, string> = {}): Promise<Verdict> {
   const job = { name: o.name, files: o.files, folder: o.folder, slot: o.slot };
   const tests = o.tests.length ? await runner.test({ ...job, tests: o.tests }) : undefined;
   const run = o.expect ? await runner.run(job) : undefined;
   const wrong = run && run.state !== "problem" ? differences(o.expect!, run) : [];
-  const codes = [...new Set([...(tests?.diagnostics ?? []), ...(run?.diagnostics ?? [])].filter(d => d.level === "error").flatMap(d => d.code ?? []))];
-  const problem = tests?.state === "problem" || run?.state === "problem";
+  const own = o.own && await runner.tryTests({ ...job, files: [], folder: undefined, tests: o.files.filter(f => isOwnTest(f.path, o.own!)), versions: versionsOf(o) });
+  const codes = [...new Set([...(tests?.diagnostics ?? []), ...(run?.diagnostics ?? []), ...(own?.diagnostics ?? [])].filter(d => d.level === "error").flatMap(d => d.code ?? []))];
+  const problem = [tests?.state, run?.state, own?.state].some(s => s === "problem" || s === "task-at-fault");
+  const works = !problem && (!tests || tests.state === "passed") && !wrong.length && (!own || (own.state === "ok" && !misses(own).length));
+  const style = works && o.style ? await judgeStyle(runner, o) : undefined;
   return {
-    passed: !problem && (!tests || tests.state === "passed") && !wrong.length, problem,
-    tests, run, differences: wrong, notes: codes.filter(c => errorNotes[c]).map(code => ({ code, note: errorNotes[code] })),
+    passed: works && (!style || !!style.unjudged || !(style.problem || style.advice.length || style.untidy.length)), problem: problem || !!style?.problem,
+    tests, run, own, style, differences: wrong, notes: codes.filter(c => errorNotes[c]).map(code => ({ code, note: errorNotes[code] })),
   };
 }
+const versionsOf = (o: Task): Version[] => [
+  { files: o.files.filter(f => !isTest(f.path)), folder: o.folder, right: true, mine: !!o.folder || !o.editable || o.editable.some(p => !isTest(p)) },
+  ...o.own!.versions.map(v => ({ files: v.files, right: v.right })),
+];
+// the versions that were judged wrongly, by their place in the list
+export const misses = (r: TrialReport) => r.versions.flatMap((v, i) => (v.right ? v.tests.length : !v.caughtBy) ? [i] : []);
 
-export const caughtBy = (v: Verdict): string[] => [
+// Right and broken versions are counted by themselves, always in the same order.
+export const versionName = (r: TrialReport, i: number) => {
+  const { right, mine } = r.versions[i], n = r.versions.slice(0, i + 1).filter(v => v.right === right && !v.mine).length;
+  if (mine) return "Your own code";
+  return right ? `Right version ${n}` : `Broken version ${n}`;
+};
+
+async function judgeStyle(runner: BoundRunner, o: Task): Promise<NonNullable<Verdict["style"]>> {
+  const mine = (path: string) => !o.editable || o.editable.includes(path);
+  const look = async (files: CodeFile[]): Promise<NonNullable<Verdict["style"]>> => {
+    const formatted = o.style!.formatted ? await runner.format(files.filter(f => mine(f.path) || f.path.endsWith(".toml"))) : undefined;
+    const advised = o.style!.rules ? await runner.style({ name: o.name, files, slot: o.slot, rules: o.style!.rules }) : undefined;
+    return { advice: advised?.advice.filter(d => d.spans.some(s => s.primary && mine(s.path))) ?? [], unknown: advised?.unknown ?? [], untidy: formatted?.files.map(f => f.path) ?? [], problem: formatted?.problem ?? advised?.problem };
+  };
+  const found = await look(o.files);
+  // A newer linter can be stricter about the same rule, or a newer formatter can want something else. Then the
+  // answers that were right when the course was made fail as well, and nobody's style is judged.
+  if (!found.problem && (found.advice.length || found.untidy.length)) for (const s of o.solutions ?? []) {
+    const { advice, untidy } = await look(s);
+    if (advice.length || untidy.length) return { ...found, advice: [], untidy: [], unjudged: true };
+  }
+  return found;
+}
+
+export const caughtBy = (v: Verdict, titles: string[] = []): string[] => [
   ...(v.tests?.tests.filter(t => t.state !== "passed").map(t => t.name) ?? []),
-  ...(v.tests?.diagnostics.filter(d => d.level === "error").map(d => d.code ?? `“${d.message}”`) ?? []),
+  ...[...v.tests?.diagnostics ?? [], ...v.own?.diagnostics ?? []].filter(d => d.level === "error").map(d => d.code ?? `“${d.message}”`),
   ...(v.run ? errorCodes(v.run) : []),
+  ...(v.own?.state === "ok" ? misses(v.own).map(i => titles[i] ?? `version ${i + 1}`) : v.own?.state === "no-tests" ? ["no tests"] : v.own?.state === "only-mine" ? ["only mine"] : []),
+  ...new Set(v.style?.advice.map(d => d.code!) ?? []), ...(v.style?.untidy.length ? ["formatted"] : []),
 ];
 
-export const describe = (v: Verdict): string => {
-  if (v.problem) return `${(v.tests?.problem ?? v.run?.problem)?.title}: ${(v.tests?.problem ?? v.run?.problem)?.detail}`;
+export const problemOf = (v: Verdict) => v.tests?.problem ?? v.run?.problem ?? v.own?.problem ?? v.style?.problem;
+
+export const describe = (v: Verdict, titles?: string[]): string => {
+  if (v.problem) return `${problemOf(v)?.title}: ${problemOf(v)?.detail}`;
   if (v.passed) return "passed";
-  return [...v.differences, ...caughtBy(v)].join("; ") || v.tests?.state || "failed";
+  return [...v.differences, ...caughtBy(v, titles)].join("; ") || v.tests?.state || "failed";
 };
 
 const fewestTrials = 10;
 
 // The promise behind every coding task: starters fail, listed solutions pass, listed wrong answers are caught.
-export async function checkTask(c: CheckContext, t: { name?: string; label: string; starter: SourceFile[]; tests: CodeFile[]; earlier?: CodeFile[]; expect?: Outcome; solutions: Solution[]; mustReject: Reject[]; trials?: Trials }) {
-  const all = [...(t.earlier ?? []), ...t.tests];
-  const unreliable = c.runner.testProblems(t.tests);
+export async function checkTask(c: CheckContext, t: { name?: string; label: string; starter: SourceFile[]; tests: CodeFile[]; earlier?: CodeFile[]; expect?: Outcome; own?: OwnTests; style?: StyleRules; solutions: Solution[]; mustReject: Reject[]; trials?: Trials }) {
+  const all = [...(t.earlier ?? []), ...t.tests], editable = t.starter.filter(f => f.editable).map(f => f.path), titles = t.own && ["the code that comes with the task", ...t.own.versions.map(v => v.title)];
+  const task = (files: CodeFile[], tests = all): Task => ({ name: t.name, files, tests, expect: t.expect, own: t.own, style: t.style, editable });
+  // tests are written for code that works, so in such a task every answer comes with the code of the first solution
+  const base = t.own ? merge(t.starter, t.solutions[0].files) : t.starter;
+  const unreliable = c.runner.testProblems(t.tests), unknown = new Set<string>(), alone = new Set<number>(); // alone: broken versions that a listed answer misses, while it gets all others right
   c.expect(!unreliable.length, `${t.label}the tests do not depend on anything that varies`, unreliable.join("; "));
-  const start = await judge(c.runner, { name: t.name, files: merge(t.starter), tests: t.tests, expect: t.expect });
-  c.expect(!start.passed && !start.problem, `${t.label}the starting code does not pass yet`, describe(start));
+  const start = await judge(c.runner, task(merge(t.starter), t.tests));
+  c.expect(!start.passed && !start.problem, `${t.label}the starting code does not pass yet`, describe(start, titles));
+  const learnFrom = (v: Verdict) => { const missed = v.own?.state === "ok" ? misses(v.own) : []; if (missed.length === 1) alone.add(missed[0]); for (const u of v.style?.unknown ?? []) unknown.add(u); };
   for (const s of t.solutions) {
-    const v = await judge(c.runner, { name: t.name, files: merge(t.starter, s.files), tests: all, expect: t.expect });
-    c.expect(v.passed, `${t.label}correct answer accepted: ${s.title}`, describe(v));
-    const warnings = [...(v.tests?.diagnostics ?? []), ...(t.expect?.builds ? v.run?.diagnostics ?? [] : [])].filter(d => d.level === "warning");
+    const v = await judge(c.runner, task(merge(t.starter, s.files)));
+    learnFrom(v);
+    c.expect(v.passed, `${t.label}correct answer accepted: ${s.title}`, describe(v, titles));
+    const warnings = [...(v.tests?.diagnostics ?? []), ...(t.expect?.builds ? v.run?.diagnostics ?? [] : []), ...(v.own?.diagnostics ?? [])].filter(d => d.level === "warning");
     c.expect(!warnings.length, `${t.label}no compiler warnings: ${s.title}`, warnings.map(w => w.message).join("; "));
   }
   for (const r of t.mustReject) {
-    const v = await judge(c.runner, { name: t.name, files: merge(t.starter, r.files), tests: all, expect: t.expect });
-    const right = !r.caughtBy || caughtBy(v).includes(r.caughtBy);
-    c.expect(!v.passed && !v.problem && right, `${t.label}wrong answer rejected: ${r.title}`, right ? describe(v) : `expected ${r.caughtBy} to catch it, but got: ${describe(v)}`);
+    const v = await judge(c.runner, task(merge(base, r.files)));
+    learnFrom(v);
+    const right = !r.caughtBy || caughtBy(v, titles).includes(r.caughtBy);
+    c.expect(!v.passed && !v.problem && right, `${t.label}wrong answer rejected: ${r.title}`, right ? describe(v, titles) : `expected ${r.caughtBy} to catch it, but got: ${describe(v, titles)}`);
   }
 
   // The same, with many more answers. This is where a test that asks for too much or too little shows up.
-  const { accept = [], reject = [] } = t.trials ?? {}, place = t.starter.find(f => f.editable)!.path;
+  const { accept = [], reject = [] } = t.trials ?? {}, place = t.own?.path ?? editable[0];
   const wrongly: Record<"accepted" | "rejected", string[]> = { accepted: [], rejected: [] };
-  await c.many([...accept.map(a => ({ ...a, want: true })), ...reject.map(a => ({ ...a, want: false }))], async ({ title, content, want }, runner) => {
-    const v = await judge(runner, { name: t.name, files: merge(t.starter, [{ path: place, content }]), tests: all, expect: t.expect });
-    if (v.problem || v.passed !== want) wrongly[want || v.problem ? "rejected" : "accepted"].push(`${title} (${describe(v)})`);
+  await c.many([...accept.map(a => ({ ...a, want: true })), ...reject.map(a => ({ ...a, want: false }))], async ({ title, content, files = [], want }, runner) => {
+    const v = await judge(runner, task(merge(base, content.trim() || !files.length ? [{ path: place, content }] : [], files)));
+    learnFrom(v);
+    if (v.problem || v.passed !== want) wrongly[want || v.problem ? "rejected" : "accepted"].push(`${title} (${describe(v, titles)})`);
   });
   c.expect(accept.length >= fewestTrials && reject.length >= fewestTrials, `${t.label}at least ${fewestTrials} more right and ${fewestTrials} more wrong answers are tried`, `there are ${accept.length} and ${reject.length}`);
   c.expect(!wrongly.rejected.length, `${t.label}${accept.length} more right answers accepted`, wrongly.rejected.join("\n"));
   c.expect(!wrongly.accepted.length, `${t.label}${reject.length} more wrong answers rejected`, wrongly.accepted.join("\n"));
+  if (t.style?.rules) c.expect(!unknown.size, `${t.label}the linter knows every rule`, [...unknown].join(", "));
+  // a version that every wrong answer catches anyway, or misses together with another one, shows nothing by itself
+  const never = t.own?.versions.flatMap((v, i) => v.right || alone.has(i + 1) ? [] : [v.title]);
+  if (never) c.expect(!never.length, `${t.label}for every broken version, there is a wrong answer that misses only that one`, never.join("; "));
 }

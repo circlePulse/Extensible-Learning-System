@@ -1,16 +1,23 @@
 import { z } from "zod";
-import { checkTask, judge, learnerFiles, merge, type Reject, type Solution } from "../../engine/code-task.ts";
+import { assist, filesGiven, toolsOf, type Tool } from "../../engine/assist.ts";
+import { checkTask, judge, learnerFiles, merge, type OwnTests, type Reject, type Solution, type StyleRules, type Task } from "../../engine/code-task.ts";
 import { answer, answerShape, find, reveal, revealShape, standings, viewQuestion } from "../../engine/questions.ts";
-import { safePath, type Outcome, type Question } from "../../engine/schema.ts";
+import { safePath, tool, type Outcome, type Question } from "../../engine/schema.ts";
 import { codeBlocks, questionAnswer, whatTheAppShows, whyItSaysSo } from "../../engine/sheet.ts";
-import type { SourceFile, Trials, UnitType } from "../../engine/types.ts";
+import type { CodeFile, SourceFile, Trials, UnitType } from "../../engine/types.ts";
 
 type Exercise = {
   id: string; title: string; mode: "write" | "fix" | "break"; prompt: string; files: SourceFile[]; learnerMayAddFiles: boolean;
-  tests: SourceFile[]; expect?: Outcome; hints: string[]; mustReject: Reject[]; trials?: Trials; solutions: Solution[]; followUp: Question[];
+  tests: SourceFile[]; expect?: Outcome; ownTests?: OwnTests; style?: StyleRules; tools?: Tool[]; hints: string[]; mustReject: Reject[]; trials?: Trials; solutions: Solution[]; followUp: Question[];
 };
 
-const given = z.array(z.strictObject({ path: safePath, content: z.string().max(200_000) })).max(50);
+const given = filesGiven(safePath);
+const mine = (u: Exercise, files: CodeFile[]) => learnerFiles(u.files, files, u.learnerMayAddFiles);
+// everything that an answer to this exercise is judged by
+const task = (u: Exercise, files: CodeFile[]): Task => ({
+  files, tests: u.tests, expect: u.expect, own: u.ownTests, style: u.style,
+  editable: files.map(f => f.path).filter(p => u.files.find(f => f.path === p)?.editable ?? true), solutions: u.solutions.map(s => merge(u.files, s.files)),
+});
 
 const exercise: UnitType<Exercise> = {
   type: "exercise",
@@ -19,7 +26,9 @@ const exercise: UnitType<Exercise> = {
     ...k.base, type: k.z.literal("exercise"), mode: k.z.enum(["write", "fix", "break"]), ...k.task,
     files: k.files, learnerMayAddFiles: k.z.boolean().default(false),
     expect: k.outcome.optional(), solutions: k.solutions, followUp: k.z.array(k.question).default([]),
-  }).refine(u => u.tests.length > 0 || u.expect, "give tests or expect")
+    style: k.style, tools: k.tools,
+  }).refine(u => u.tests.length > 0 || u.expect || u.ownTests, "give tests, expect or ownTests")
+    .refine(u => !u.ownTests || (u.files as SourceFile[]).some(f => f.editable && f.path === u.ownTests!.path), "the file for the learner's own tests has to be one that they can edit")
     .refine(u => u.files.some(f => f.editable), "the learner needs at least one editable file"),
   view: (u, { attempts }) => {
     const over = exercise.finished(u, attempts) || attempts.some(a => a.action === "dispute");
@@ -27,16 +36,24 @@ const exercise: UnitType<Exercise> = {
     return {
       mode: u.mode, prompt: u.prompt, files: u.files, tests: u.tests, learnerMayAddFiles: u.learnerMayAddFiles,
       hints: { total: u.hints.length, opened: u.hints.slice(0, opened) },
-      solutions: over ? u.solutions : undefined, followUp: over ? u.followUp.map(viewQuestion) : undefined, answered: standings(u.followUp, attempts),
+      ownTests: u.ownTests && { path: u.ownTests.path, broken: u.ownTests.versions.filter(v => !v.right).length }, tools: [...new Set([...u.tools ?? [], ...u.style?.formatted ? ["format"] : []])], style: u.style,
+      versions: over ? u.ownTests?.versions : undefined, solutions: over ? u.solutions : undefined, followUp: over ? u.followUp.map(viewQuestion) : undefined, answered: standings(u.followUp, attempts),
     };
   },
   actions: {
     check: {
       input: z.strictObject({ files: given }),
       run: async ({ unit, runner, errorNotes }, { files }) => {
-        const mine = learnerFiles(unit.files, files, unit.learnerMayAddFiles);
-        const result = await judge(runner, { files: mine, tests: unit.tests, expect: unit.expect }, errorNotes);
-        return { result, record: result.problem ? undefined : { passed: result.passed, files: mine } };
+        const all = mine(unit, files), result = await judge(runner, task(unit, all), errorNotes);
+        return { result, record: result.problem ? undefined : { passed: result.passed, files: all } };
+      },
+    },
+    assist: {
+      input: z.strictObject({ files: given, tool }),
+      run: async ({ unit, runner, errorNotes }, { files, tool }) => {
+        if (!unit.tools?.includes(tool) && !(tool === "format" && unit.style?.formatted)) throw new Error("This exercise has no such button.");
+        const all = mine(unit, files), { editable } = task(unit, all);
+        return { result: await assist(runner, tool, { files: all, editable: all.filter(f => editable!.includes(f.path)) }, errorNotes) };
       },
     },
     hint: {
@@ -48,18 +65,19 @@ const exercise: UnitType<Exercise> = {
     dispute: {
       input: z.strictObject({ files: given, note: z.string().max(2000) }),
       run: async ({ unit, runner }, { files, note }) => {
-        const mine = learnerFiles(unit.files, files, unit.learnerMayAddFiles), v = await judge(runner, { files: mine, tests: unit.tests, expect: unit.expect });
-        return { result: {}, record: { files: mine.filter(f => unit.files.find(s => s.path === f.path)?.editable ?? true), note, shown: whatTheAppShows(v), why: whyItSaysSo(v) } };
+        const all = mine(unit, files), v = await judge(runner, task(unit, all));
+        return { result: {}, record: { files: all.filter(f => unit.files.find(s => s.path === f.path)?.editable ?? true), note, shown: whatTheAppShows(v), why: whyItSaysSo(v) } };
       },
     },
   },
+  needs: u => [...toolsOf(u.tools), ...u.style?.formatted ? ["format" as const] : [], ...u.style?.rules ? ["style" as const] : []],
   task: u => u.prompt,
   finished: (_, attempts) => attempts.some(a => a.action === "check" && a.data.passed),
   async check(u, c) {
-    await checkTask(c, { label: "", starter: u.files, tests: u.tests, expect: u.expect, solutions: u.solutions, mustReject: u.mustReject, trials: u.trials });
+    await checkTask(c, { label: "", starter: u.files, tests: u.tests, expect: u.expect, own: u.ownTests, style: u.style, solutions: u.solutions, mustReject: u.mustReject, trials: u.trials });
   },
   async answers(u, { runner }) {
-    const says = async (files: SourceFile[]) => whatTheAppShows(await judge(runner, { files: merge(u.files, files), tests: u.tests, expect: u.expect }));
+    const says = async (files: SourceFile[]) => whatTheAppShows(await judge(runner, task(u, merge(u.files, files))));
     const parts = [`If you change nothing: ${await says([])}.`];
     for (const s of u.solutions) parts.push(`#### Correct: ${s.title}\n\n${codeBlocks(s.files)}\n\nThe app should accept it: ${await says(s.files)}.`);
     for (const r of u.mustReject) parts.push(`#### Wrong: ${r.title}\n\n${codeBlocks(r.files)}\n\nThe app should reject it: ${await says(r.files)}.\n\nWhy it is wrong: ${r.why}`);

@@ -8,6 +8,17 @@
   "id": "rust",
   "options": {}
  },
+ "libraries": {
+  "regex": "1.10",
+  "tokio": {
+   "version": "1.40",
+   "features": [
+    "macros",
+    "rt-multi-thread",
+    "time"
+   ]
+  }
+ },
  "errorNotes": {},
  "modules": [
   {
@@ -2227,6 +2238,601 @@
        }
       ]
      }
+    }
+   ]
+  },
+  {
+   "id": "tools",
+   "title": "Programs and tools",
+   "goal": "Use every button that helps with code",
+   "units": [
+    {
+     "id": "several-files",
+     "type": "lesson",
+     "title": "A program in several files",
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "The square keeps its side to itself. Only what says `pub` can be used from another file."
+      },
+      {
+       "type": "program",
+       "files": [
+        {
+         "path": "src/main.rs",
+         "content": "use exercise::shapes::{Square, total};\n\nfn main() {\n    let squares = [Square::new(2), Square::new(3)];\n    println!(\"Together: {}\", total(&squares));\n}\n",
+         "editable": true
+        },
+        {
+         "path": "src/lib.rs",
+         "content": "pub mod shapes;\n"
+        },
+        {
+         "path": "src/shapes.rs",
+         "content": "pub struct Square {\n    side: u32,\n}\n\nimpl Square {\n    pub fn new(side: u32) -> Self {\n        Square { side }\n    }\n\n    pub fn area(&self) -> u32 {\n        self.side * self.side\n    }\n}\n\npub fn total(squares: &[Square]) -> u32 {\n    squares.iter().map(Square::area).sum()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn adds_the_areas() {\n        assert_eq!(total(&[Square::new(1), Square::new(2)]), 5);\n    }\n\n    #[test]\n    fn nothing_is_zero() {\n        assert_eq!(total(&[]), 0);\n    }\n}\n",
+         "editable": true
+        },
+        {
+         "path": "tests/outside.rs",
+         "content": "use exercise::shapes::Square;\n\n#[test]\nfn a_square_from_outside() {\n    assert_eq!(Square::new(4).area(), 16);\n}\n",
+         "editable": true
+        }
+       ],
+       "actions": [
+        "run",
+        "test"
+       ],
+       "outcome": {
+        "builds": true,
+        "stdout": "Together: 13\n"
+       }
+      },
+      {
+       "type": "prose",
+       "text": "A test can only find what it asks for. One of these two asks for the wrong thing."
+      },
+      {
+       "type": "program",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "pub fn twice(n: i32) -> i32 {\n    n * 2\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn doubles() {\n        assert_eq!(twice(4), 8);\n    }\n\n    #[test]\n    fn adds_two() {\n        assert_eq!(twice(4), 6, \"twice(4)\");\n    }\n}\n",
+         "editable": true
+        }
+       ],
+       "actions": [
+        "test"
+       ],
+       "failing": [
+        "tests::adds_two"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "talk",
+     "type": "lesson",
+     "title": "Talk to a program",
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "Names after the program's own name are its arguments. Everything you type goes to its input."
+      },
+      {
+       "type": "program",
+       "files": [
+        {
+         "path": "src/main.rs",
+         "content": "use std::io;\n\nfn main() {\n    let names: Vec<String> = std::env::args().skip(1).collect();\n    if names.is_empty() {\n        eprintln!(\"Give at least one name.\");\n        std::process::exit(2);\n    }\n    println!(\"Hello, {}. Tell me something.\", names.join(\" and \"));\n    for line in io::stdin().lines() {\n        println!(\"You said: {}\", line.unwrap());\n    }\n    println!(\"Goodbye.\");\n}\n",
+         "editable": true
+        }
+       ],
+       "actions": [
+        "run"
+       ],
+       "args": [
+        "Ann",
+        "Bo Li"
+       ],
+       "typed": "It rains.\nStill.\n",
+       "outcome": {
+        "builds": true,
+        "stdout": "Hello, Ann and Bo Li. Tell me something.\nYou said: It rains.\nYou said: Still.\nGoodbye.\n"
+       }
+      },
+      {
+       "type": "prose",
+       "text": "Without any name it gives up, and tells the terminal so with a number."
+      },
+      {
+       "type": "program",
+       "files": [
+        {
+         "path": "src/main.rs",
+         "content": "use std::io;\n\nfn main() {\n    let names: Vec<String> = std::env::args().skip(1).collect();\n    if names.is_empty() {\n        eprintln!(\"Give at least one name.\");\n        std::process::exit(2);\n    }\n    println!(\"Hello, {}. Tell me something.\", names.join(\" and \"));\n    for line in io::stdin().lines() {\n        println!(\"You said: {}\", line.unwrap());\n    }\n    println!(\"Goodbye.\");\n}\n"
+        }
+       ],
+       "actions": [
+        "run"
+       ],
+       "args": [],
+       "outcome": {
+        "builds": true,
+        "exitCode": 2,
+        "stderrIncludes": "at least one name"
+       }
+      }
+     ]
+    },
+    {
+     "id": "messy",
+     "type": "lesson",
+     "title": "Let the tools help",
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "This works, but it is hard to read, and it says something in a roundabout way."
+      },
+      {
+       "type": "program",
+       "files": [
+        {
+         "path": "src/main.rs",
+         "content": "fn main() {\n    let words = vec![\"one\",\"two\"];\n    if words.len() == 0 { println!(\"nothing\") }\n      else { println!(\"{} words\",words.len()); }\n}\n",
+         "editable": true
+        }
+       ],
+       "actions": [
+        "run",
+        "format",
+        "style"
+       ],
+       "messy": true,
+       "advice": [
+        "clippy::len_zero"
+       ],
+       "outcome": {
+        "builds": true,
+        "stdout": "2 words\n"
+       }
+      }
+     ]
+    },
+    {
+     "id": "catch-them",
+     "type": "exercise",
+     "mode": "write",
+     "title": "Catch the wrong calendars",
+     "prompt": "`leap` says whether a year has a 29 February. The rules, for years from 1583 on:\n\n- Every fourth year is a leap year, such as 2024.\n- Except for full centuries, such as 1900.\n- Every fourth century is one after all, such as 2000.\n\nEarlier years are left open: the function may say anything about them.\n\nWrite tests in `tests/mine.rs`. They have to accept every right `leap`, and catch four broken ones that you can't see.",
+     "files": [
+      {
+       "path": "tests/mine.rs",
+       "content": "use exercise::leap;\n\n#[test]\nfn an_ordinary_leap_year() {\n    assert!(leap(2024));\n}\n",
+       "editable": true
+      },
+      {
+       "path": "src/lib.rs",
+       "content": "pub fn leap(year: u32) -> bool {\n    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)\n}\n"
+      }
+     ],
+     "tools": [
+      "test"
+     ],
+     "hints": [
+      "Each sentence of the rules can be broken by itself."
+     ],
+     "ownTests": {
+      "path": "tests/mine.rs",
+      "versions": [
+       {
+        "title": "uses the older calendar for early years",
+        "right": true,
+        "why": "The task leaves years before 1583 open. This one follows the calendar of that time, in which 1500 was a leap year.",
+        "files": [
+         {
+          "path": "src/lib.rs",
+          "content": "pub fn leap(year: u32) -> bool {\n    year % 4 == 0 && (year < 1583 || year % 100 != 0 || year % 400 == 0)\n}\n"
+         }
+        ]
+       },
+       {
+        "title": "forgets the centuries",
+        "why": "It takes every fourth year, so 1900 is a leap year for it.",
+        "files": [
+         {
+          "path": "src/lib.rs",
+          "content": "pub fn leap(year: u32) -> bool {\n    year % 4 == 0\n}\n"
+         }
+        ]
+       },
+       {
+        "title": "no century at all",
+        "why": "It leaves out every century, also 2000.",
+        "files": [
+         {
+          "path": "src/lib.rs",
+          "content": "pub fn leap(year: u32) -> bool {\n    year % 4 == 0 && year % 100 != 0\n}\n"
+         }
+        ]
+       },
+       {
+        "title": "every ordinary year",
+        "why": "It only looks at centuries, so 2023 is a leap year for it.",
+        "files": [
+         {
+          "path": "src/lib.rs",
+          "content": "pub fn leap(year: u32) -> bool {\n    year % 100 != 0 || year % 400 == 0\n}\n"
+         }
+        ]
+       },
+       {
+        "title": "only every fourth century",
+        "why": "It forgets the ordinary leap years, such as 2024.",
+        "files": [
+         {
+          "path": "src/lib.rs",
+          "content": "pub fn leap(year: u32) -> bool {\n    year % 400 == 0\n}\n"
+         }
+        ]
+       }
+      ]
+     },
+     "mustReject": [
+      {
+       "title": "forgets 1900",
+       "why": "No test looks at a century that is no leap year.",
+       "caughtBy": "forgets the centuries",
+       "files": [
+        {
+         "path": "tests/mine.rs",
+         "content": "use exercise::leap;\n\n#[test]\nfn most() {\n    assert!(leap(2024) && !leap(2023) && leap(2000));\n}\n"
+        }
+       ]
+      },
+      {
+       "title": "asks about 1500",
+       "why": "The task leaves that year open.",
+       "caughtBy": "uses the older calendar for early years",
+       "files": [
+        {
+         "path": "tests/mine.rs",
+         "content": "use exercise::leap;\n\n#[test]\nfn all() {\n    assert!(leap(2024) && !leap(2023) && !leap(1900) && leap(2000));\n}\n\n#[test]\nfn long_ago() {\n    assert!(!leap(1500));\n}\n"
+        }
+       ]
+      }
+     ],
+     "trials": {
+      "from": "code/leap/trials.rs"
+     },
+     "solutions": [
+      {
+       "title": "One test for each rule",
+       "files": [
+        {
+         "path": "tests/mine.rs",
+         "content": "use exercise::leap;\n\n#[test]\nfn every_fourth_year() {\n    assert!(leap(2024));\n    assert!(!leap(2023));\n}\n\n#[test]\nfn not_the_centuries() {\n    assert!(!leap(1900));\n}\n\n#[test]\nfn but_every_fourth_century() {\n    assert!(leap(2000));\n}\n"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tidy-up",
+     "type": "exercise",
+     "mode": "fix",
+     "title": "Listen to the linter",
+     "prompt": "`clean` works. Make it easier to read without changing what it does: follow the linter's advice, and leave the layout to the formatter.",
+     "files": [
+      {
+       "path": "src/lib.rs",
+       "from": "code/tidy/start.rs",
+       "editable": true
+      }
+     ],
+     "tools": [
+      "style"
+     ],
+     "style": {
+      "rules": [
+       "clippy::needless_return",
+       "clippy::len_zero"
+      ],
+      "formatted": true
+     },
+     "tests": [
+      {
+       "path": "tests/clean.rs",
+       "content": "use exercise::clean;\n\n#[test]\nfn takes_the_spaces_off() {\n    assert_eq!(clean(\"  a b \"), Some(\"a b\"), \"clean(\\\"  a b \\\")\");\n}\n\n#[test]\nfn nothing_is_left() {\n    assert_eq!(clean(\" \\n \"), None, \"clean(\\\" \\\\n \\\")\");\n}\n\n#[test]\nfn an_empty_text() {\n    assert_eq!(clean(\"\"), None, \"clean(\\\"\\\")\");\n}\n"
+      }
+     ],
+     "mustReject": [
+      {
+       "title": "keeps the return",
+       "why": "The last line of a function needs no return.",
+       "caughtBy": "clippy::needless_return",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "pub fn clean(text: &str) -> Option<&str> {\n    let text = text.trim();\n    if text.is_empty() {\n        return None;\n    }\n    return Some(text);\n}\n"
+        }
+       ]
+      },
+      {
+       "title": "squeezes it together",
+       "why": "The formatter would write it differently.",
+       "caughtBy": "formatted",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "pub fn clean(text: &str)->Option<&str> { Some(text.trim()).filter(|t| !t.is_empty()) }\n"
+        }
+       ]
+      }
+     ],
+     "trials": {
+      "from": "code/tidy/trials.rs"
+     },
+     "solutions": [
+      {
+       "title": "Leave early",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "/// Takes the spaces off both ends, and gives back the text if anything is left.\npub fn clean(text: &str) -> Option<&str> {\n    let text = text.trim();\n    if text.is_empty() {\n        return None;\n    }\n    Some(text)\n}\n"
+        }
+       ]
+      },
+      {
+       "title": "One expression",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "pub fn clean(text: &str) -> Option<&str> {\n    let text = text.trim();\n    if text.is_empty() { None } else { Some(text) }\n}\n"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "with-library",
+     "type": "exercise",
+     "mode": "write",
+     "title": "Use a library",
+     "libraries": [
+      "regex"
+     ],
+     "prompt": "Add the library `regex` to `Cargo.toml`, in any version 1. Then write `years`, which finds every number of exactly four digits that stands by itself, in the order of the text. Any way of solving it is fine.",
+     "files": [
+      {
+       "path": "src/lib.rs",
+       "content": "pub fn years(text: &str) -> Vec<u32> {\n    todo!()\n}\n",
+       "editable": true
+      },
+      {
+       "path": "Cargo.toml",
+       "content": "[package]\nname = \"exercise\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\n",
+       "editable": true
+      }
+     ],
+     "tests": [
+      {
+       "path": "tests/years.rs",
+       "content": "use exercise::years;\n\n#[test]\nfn two_years() {\n    assert_eq!(years(\"From 1999 to 1984.\"), [1999, 1984], \"years(\\\"From 1999 to 1984.\\\")\");\n}\n\n#[test]\nfn other_numbers() {\n    assert_eq!(years(\"12 apples, 12345 pears, a1234\"), [0u32; 0], \"years(\\\"12 apples, 12345 pears, a1234\\\")\");\n}\n"
+      }
+     ],
+     "mustReject": [
+      {
+       "title": "misspells the name",
+       "why": "There is no library called regexp here.",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "pub fn years(text: &str) -> Vec<u32> {\n    regex::Regex::new(r\"\\b\\d{4}\\b\").unwrap().find_iter(text).map(|m| m.as_str().parse().unwrap()).collect()\n}\n"
+        },
+        {
+         "path": "Cargo.toml",
+         "content": "[package]\nname = \"exercise\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nregexp = \"1\"\n"
+        }
+       ]
+      }
+     ],
+     "trials": {
+      "from": "code/years/trials.rs"
+     },
+     "solutions": [
+      {
+       "title": "A pattern for four digits",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "use regex::Regex;\n\npub fn years(text: &str) -> Vec<u32> {\n    let pattern = Regex::new(r\"\\b\\d{4}\\b\").unwrap();\n    pattern.find_iter(text).map(|m| m.as_str().parse().unwrap()).collect()\n}\n"
+        },
+        {
+         "path": "Cargo.toml",
+         "content": "[package]\nname = \"exercise\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nregex = \"1\"\n"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "async-library",
+     "type": "predict",
+     "title": "Two at the same time",
+     "libraries": [
+      "tokio"
+     ],
+     "code": "use std::time::Duration;\nuse tokio::time::sleep;\n\n#[tokio::main]\nasync fn main() {\n    let slow = async {\n        sleep(Duration::from_millis(60)).await;\n        println!(\"slow\");\n    };\n    let quick = async {\n        println!(\"quick\");\n    };\n    tokio::join!(slow, quick);\n}\n",
+     "question": {
+      "id": "order",
+      "ask": "What does this print?",
+      "options": [
+       {
+        "text": "`quick`, then `slow`",
+        "correct": true,
+        "why": "While the first one waits, the other gets its turn."
+       },
+       {
+        "text": "`slow`, then `quick`",
+        "why": "The first one has to wait, and the other goes on meanwhile."
+       },
+       {
+        "text": "Only `quick`",
+        "why": "`join!` waits until both are done."
+       }
+      ]
+     },
+     "outcome": {
+      "builds": true,
+      "stdout": "quick\nslow\n"
+     },
+     "explain": "While `slow` waits, `quick` gets its turn."
+    },
+    {
+     "id": "till",
+     "type": "project",
+     "title": "A small till",
+     "intro": "A program that says how much to give back.",
+     "learnerMayAddFiles": true,
+     "run": {
+      "args": [
+       " EUR"
+      ],
+      "stdin": "7 10\n7 5\nhello\n"
+     },
+     "tools": [
+      "test",
+      "format",
+      "style"
+     ],
+     "files": [
+      {
+       "path": "src/lib.rs",
+       "content": "pub fn change(paid: u32, price: u32) -> Option<u32> {\n    todo!()\n}\n",
+       "editable": true
+      },
+      {
+       "path": "src/main.rs",
+       "content": "use std::io;\nuse till::change;\n\nfn main() {\n    let sign = std::env::args().nth(1).unwrap_or_default();\n    println!(\"Type the price and what was paid.\");\n    for line in io::stdin().lines().map_while(Result::ok) {\n        let numbers: Vec<u32> = line.split_whitespace().filter_map(|n| n.parse().ok()).collect();\n        match numbers[..] {\n            [price, paid] => match change(paid, price) {\n                Some(rest) => println!(\"Give back {rest}{sign}\"),\n                None => println!(\"That is not enough.\"),\n            },\n            _ => println!(\"Two numbers, please.\"),\n        }\n    }\n}\n",
+       "editable": true
+      },
+      {
+       "path": "tests/mine.rs",
+       "content": "use till::change;\n\n// Your tests for the second milestone go here.\n",
+       "editable": true
+      }
+     ],
+     "milestones": [
+      {
+       "id": "change",
+       "title": "The change",
+       "prompt": "Write `change`: what is left of `paid` after the `price`, or `None` if it is not enough. Press **Run** to try it.",
+       "trials": {
+        "from": "code/till/trials.rs"
+       },
+       "tests": [
+        {
+         "path": "tests/change.rs",
+         "content": "use till::change;\n\n#[test]\nfn gives_the_rest() {\n    assert_eq!(change(10, 7), Some(3), \"change(10, 7)\");\n}\n\n#[test]\nfn the_exact_amount() {\n    assert_eq!(change(7, 7), Some(0), \"change(7, 7)\");\n}\n\n#[test]\nfn not_enough() {\n    assert_eq!(change(6, 7), None, \"change(6, 7)\");\n}\n"
+        }
+       ],
+       "mustReject": [
+        {
+         "title": "stops at the exact amount",
+         "why": "The exact amount is enough.",
+         "caughtBy": "the_exact_amount",
+         "files": [
+          {
+           "path": "src/lib.rs",
+           "content": "pub fn change(paid: u32, price: u32) -> Option<u32> {\n    if paid <= price { None } else { Some(paid - price) }\n}\n"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "own-tests",
+       "title": "Your own tests",
+       "prompt": "Write tests for `change` in `tests/mine.rs`. They have to accept every right `change` and catch the broken ones.",
+       "trials": {
+        "from": "code/till/own-trials.rs"
+       },
+       "ownTests": {
+        "path": "tests/mine.rs",
+        "versions": [
+         {
+          "title": "compares first",
+          "right": true,
+          "why": "Another way to write the same.",
+          "files": [
+           {
+            "path": "src/lib.rs",
+            "content": "pub fn change(paid: u32, price: u32) -> Option<u32> {\n    if paid < price { None } else { Some(paid - price) }\n}\n"
+           }
+          ]
+         },
+         {
+          "title": "the exact amount is not enough",
+          "why": "It says no to the exact amount.",
+          "files": [
+           {
+            "path": "src/lib.rs",
+            "content": "pub fn change(paid: u32, price: u32) -> Option<u32> {\n    if paid <= price { None } else { Some(paid - price) }\n}\n"
+           }
+          ]
+         },
+         {
+          "title": "never says no",
+          "why": "It gives back nothing instead of saying that it is not enough.",
+          "files": [
+           {
+            "path": "src/lib.rs",
+            "content": "pub fn change(paid: u32, price: u32) -> Option<u32> {\n    Some(paid.saturating_sub(price))\n}\n"
+           }
+          ]
+         },
+         {
+          "title": "gives back too much",
+          "why": "It forgets to take off the price, except for the exact amount.",
+          "files": [
+           {
+            "path": "src/lib.rs",
+            "content": "pub fn change(paid: u32, price: u32) -> Option<u32> {\n    if paid == price { Some(0) } else { (paid > price).then_some(paid) }\n}\n"
+           }
+          ]
+         }
+        ]
+       },
+       "mustReject": [
+        {
+         "title": "forgets the exact amount",
+         "why": "No test pays exactly.",
+         "caughtBy": "the exact amount is not enough",
+         "files": [
+          {
+           "path": "tests/mine.rs",
+           "content": "use till::change;\n\n#[test]\nfn most() {\n    assert_eq!((change(10, 7), change(6, 7)), (Some(3), None));\n}\n"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "solutions": [
+      {
+       "title": "Checked subtraction",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "pub fn change(paid: u32, price: u32) -> Option<u32> {\n    paid.checked_sub(price)\n}\n"
+        },
+        {
+         "path": "tests/mine.rs",
+         "content": "use till::change;\n\n#[test]\nfn gives_the_rest() {\n    assert_eq!(change(10, 7), Some(3));\n}\n\n#[test]\nfn the_exact_amount() {\n    assert_eq!(change(7, 7), Some(0));\n}\n\n#[test]\nfn too_little() {\n    assert_eq!(change(6, 7), None);\n}\n"
+        }
+       ]
+      }
+     ]
     }
    ]
   }

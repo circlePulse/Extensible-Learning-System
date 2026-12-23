@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bindRunner } from "../engine/bind.ts";
 import { findCourses, isBroken, loadCourse } from "../engine/load.ts";
+import { endOnSignals } from "../engine/process.ts";
 import { unitType } from "../engine/registry.ts";
 
+endOnSignals();
 // npm run answers -- path/to/course. Writes ANSWERS.md, using what the app really says to each answer.
 for (const folder of findCourses(process.argv.slice(2))) {
   const loaded = loadCourse(folder);
