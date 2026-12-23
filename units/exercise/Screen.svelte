@@ -90,10 +90,11 @@
       {#if before}<button class="button" onclick={undo}>Put my code back</button>{:else}<button class="button" disabled={!changed} onclick={reset}>Reset code</button>{/if}</p>
     <div class={["results", { stale }]} data-verdict={busy ? "busy" : help ? "helped" : !verdict ? "none" : verdict.problem ? "problem" : verdict.passed ? "passed" : "failed"}>
       {#if busy || (!verdict?.problem && (!help || stale))}
-        <Display verdict={busy ? "busy" : help ? "old" : !verdict ? "none" : verdict.passed ? "passed" : "failed"} stale={stale && !busy} title={busy || !verdict ? "" : verdict.passed ? "Correct" : unstyled ? "It works, but the style is not there yet" : "Not yet"}>
+        <Display verdict={busy ? "busy" : help ? "old" : !verdict ? "none" : verdict.passed ? "passed" : "failed"} stale={stale && !busy} title={busy || !verdict ? "" : verdict.passed ? "Correct" : "Not yet"}>
           {#if busy}<p>{busy === "format" ? "Tidying up your code" : busy === "style" ? "Asking the linter about your code" : "Compiling and testing your code"}</p>
           {:else if !verdict && !help}<p>Your code is compiled and tested on this computer. The results appear here. Command and Enter also checks it.</p>
-          {:else if stale}<p>You changed the code since this result.</p>{/if}
+          {:else if stale}<p>You changed the code since this result.</p>
+          {:else if unstyled}<p>It works. Only the style is not there yet.</p>{/if}
         </Display>
       {/if}
       {#if verdict}
@@ -108,7 +109,7 @@
           {#if unstyled}{@render tests()}{/if}
           {#if !verdict.passed && !verdict.problem && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
         </div>
-      {:else if help}<section class="detail" aria-label="Result"><h2>{toolNames[help.tool]}</h2><Help {help} /></section>{/if}
+      {:else if help}<section class="detail" aria-label="Result"><h2 class="result-name">{toolNames[help.tool]}</h2><Help {help} /></section>{/if}
     </div>
   </div>
 </div>

@@ -3,13 +3,16 @@
   import { tick } from "svelte";
   import type { LiveRun } from "../live.svelte.ts";
   import type { Piece } from "../log.ts";
+  import { still } from "../ropes.svelte.ts";
   import Report from "./Report.svelte";
   let { run, typing }: { run: LiveRun; typing: boolean } = $props();
-  let screen = $state<HTMLElement>(), text = $state(""), ended = $state(false), follow = true;
+  let glass = $state<HTMLElement>(), screen = $state<HTMLElement>(), text = $state(""), ended = $state(false), follow = true;
 
-  $effect(() => { if (run.state === "building") { ended = false; text = ""; follow = true; } });
+  $effect(() => { if (run.state === "building") { ended = false; text = ""; follow = true; tick().then(reveal); } });
+  // The line to type into can start below the edge of the window, and output pushes it down. After the start the page only moves for somebody who is typing.
+  function reveal() { glass?.scrollIntoView({ block: "nearest", behavior: still() ? "instant" : "smooth" }); }
   // stays with the newest line, unless the learner is reading further up
-  $effect(() => { void run.log; if (follow) tick().then(() => { if (screen) screen.scrollTop = screen.scrollHeight; }); });
+  $effect(() => { void run.log; if (follow) tick().then(() => { if (screen) screen.scrollTop = screen.scrollHeight; if (glass?.querySelector("form")?.contains(document.activeElement)) reveal(); }); });
   // both stay where the keyboard can reach them when the program is over, so that the focus is not lost
   const open = $derived(run.state === "running" && !ended);
   function send(e: SubmitEvent) { e.preventDefault(); if (!open) return; follow = true; run.type(text); text = ""; }
@@ -31,7 +34,7 @@
 {:else}
   <div class="console">
     {#if report?.state !== "build-failed"}
-      <div class={["glass", { typing }]}>
+      <div class={["glass", { typing }]} bind:this={glass}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
         <pre class="screen" role="log" aria-label="Program output" tabindex="0" bind:this={screen} onscroll={() => { if (screen) follow = screen.scrollHeight - screen.scrollTop - screen.clientHeight < 40; }}><span>Program output</span>{#each run.log.head as p}{@render piece(p)}{/each}{#if run.log.left}<i>{`\n… ${run.log.left.toLocaleString("en")} characters left out …\n`}</i>{/if}{#each run.log.tail as p}{@render piece(p)}{/each}</pre>
         {#if typing}
@@ -48,7 +51,7 @@
 {/if}
 
 <style>
-  .glass { background: var(--code); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hair), inset 0 3px 7px #000a, 0 1px var(--shine); overflow: hidden }
+  .glass { scroll-margin: calc(var(--top) + 12px) 0 124px; background: var(--code); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hair), inset 0 3px 7px #000a, 0 1px var(--shine); overflow: hidden }
   .screen { background: none; box-shadow: none; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 118px; max-height: 340px; overflow: auto } .screen > span:first-child { display: block; color: var(--com); font-size: 12.5px }
   pre em { font-style: normal; color: var(--errc) } pre b { font-weight: 560; color: var(--glow) } pre i { font-style: normal; color: var(--com) }
   form { display: flex; align-items: center; gap: 10px; padding: 8px 10px 11px 17px; border-top: 1px solid #ffffff1f } label { flex: 1; display: flex; align-items: center; gap: 9px; color: var(--glow); font: 560 13.5px/1.7 var(--fm); font-stretch: 80% }

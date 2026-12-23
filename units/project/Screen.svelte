@@ -143,8 +143,8 @@
             {#if verdict.tests}<Tests report={verdict.tests} />{/if}
             <Report report={{ diagnostics: [...verdict.tests?.diagnostics ?? [], ...verdict.own?.diagnostics ?? []], state: "build-failed", stdout: "", stderr: "" }} notes={verdict.notes} warn={verdict.own?.state === "no-tests"} />
             {#if !verdict.passed && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
-          {:else if ran}<section aria-label="Result"><h2>Run</h2><Console run={program} typing /></section>
-          {:else if help}<section aria-label="Result"><h2>{toolNames[help.tool]}</h2><Help {help} /></section>{/if}
+          {:else if ran}<section aria-label="Result"><h2 class="result-name">Run</h2><Console run={program} typing /></section>
+          {:else if help}<section aria-label="Result"><h2 class="result-name">{toolNames[help.tool]}</h2><Help {help} /></section>{/if}
         </div>
       </div>
     </div>

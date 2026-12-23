@@ -1,6 +1,6 @@
 <script lang="ts">
   // A program of several files that the learner can change, run and try things on. Nothing here is judged.
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import type { ScreenProps } from "../../engine/app/api.ts";
   import { join, split } from "../../engine/app/arguments.ts";
   import { LiveRun } from "../../engine/app/live.svelte.ts";
@@ -9,6 +9,7 @@
   import Files, { type Tab } from "../../engine/app/parts/Files.svelte";
   import Help from "../../engine/app/parts/Help.svelte";
   import RunButton from "../../engine/app/parts/RunButton.svelte";
+  import { still } from "../../engine/app/ropes.svelte.ts";
   import { toolNames, toolsBusy } from "../../engine/app/tools.ts";
   import type { Help as Answer, Tool } from "../../engine/assist.ts";
   import type { SourceFile } from "../../engine/types.ts";
@@ -17,7 +18,7 @@
 
   const starter = untrack(() => block.files.map(f => ({ path: f.path, content: f.content, readonly: !f.editable, note: f.editable ? undefined : "given" })));
   let files = $state.raw<Tab[]>(starter), args = $state(untrack(() => join(block.args ?? [])));
-  let busy = $state<Tool>(), help = $state.raw<Answer>(), last = $state<"run" | Tool>(), judged = $state("");
+  let busy = $state<Tool>(), help = $state.raw<Answer>(), last = $state<"run" | Tool>(), judged = $state(""), result = $state<HTMLElement>();
   const run = new LiveRun(untrack(() => live));
   onDestroy(() => run.stop());
   const tools = $derived(block.actions.filter(a => a !== "run")), canRun = $derived(block.actions.includes("run"));
@@ -41,6 +42,8 @@
     help = r;
     if (!r) last = undefined;
     busy = undefined;
+    await tick();
+    result?.scrollIntoView({ block: "nearest", behavior: still() ? "instant" : "smooth" }); // it can come up below the edge of the window
   }
 </script>
 
@@ -53,8 +56,8 @@
     {#if files.some((f, i) => f.content !== starter[i].content)}<button class="button" disabled={!!busy || run.busy} onclick={() => { files = starter; last = undefined; help = undefined; }}>Reset code</button>{/if}
   </div>
   {#if last}
-    <div role="group" class={["result", { stale }]} data-result={busy || run.busy ? "busy" : last} aria-label="Result">
-      <h2>{last === "run" ? "Run" : toolNames[last]}{#if stale}<small>You changed the code since this result.</small>{/if}</h2>
+    <div role="group" bind:this={result} class={["result", { stale }]} data-result={busy || run.busy ? "busy" : last} aria-label="Result">
+      <h2 class="result-name">{last === "run" ? "Run" : toolNames[last]}{#if stale}<small>You changed the code since this result.</small>{/if}</h2>
       {#if last === "run"}<Console {run} typing={block.typing} />
       {:else if help}<Help {help} />
       {:else}<p role="status">{toolsBusy[last]}</p>{/if}
@@ -63,6 +66,6 @@
 </div>
 
 <style>
-  .row { margin-top: 14px } .result { margin-top: 18px } h2 { font-size: 17px; font-weight: 640; font-stretch: normal; letter-spacing: normal; line-height: 1.3; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 9px } small { font-size: 15px; font-weight: 400; color: var(--mut) }
+  .row { margin-top: 14px } .result { margin-top: 18px; scroll-margin: calc(var(--top) + 12px) 0 90px } h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 9px } small { font-size: 15px; font-weight: 400; color: var(--mut) }
   .program :global(.cm-editor) { min-height: 0 } .stale > :global(:not(h2)) { opacity: .5 }
 </style>
