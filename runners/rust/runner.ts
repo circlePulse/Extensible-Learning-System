@@ -11,7 +11,10 @@ import { loanRules } from "./loan-rules.ts";
 import { memoryEvidence } from "./memory-evidence.ts";
 import { memoryRules } from "./memory-rules.ts";
 import { format, style } from "./tools.ts";
+import { flowEvidence } from "./flow-evidence.ts";
+import { timelineEvidence } from "./watch.ts";
 import { offers } from "./offers.ts";
+import { flowLines, timelineLines } from "./step-lines.ts";
 import { tryTests } from "./trial-tests.ts";
 
 const oldest: Record<Options["edition"], [number, number]> = { "2021": [1, 80], "2024": [1, 85] }; // track.rs needs 1.80
@@ -147,10 +150,12 @@ const runner: Runner = {
   testProblems,
   offers,
   sceneRules: { memory: memoryRules },
-  diagramRules: { loans: loanRules },
+  diagramRules: { loans: loanRules, timeline: timelineLines, flow: flowLines },
   evidence: {
     loans: { ask: async (d, code, tools) => ({ doubts: await loanEvidence(d, code, tools.compile) }) },
     memory: { ask: memoryEvidence, optional: true, runs: true },
+    timeline: { ask: timelineEvidence, optional: true, runs: true },
+    flow: { ask: flowEvidence, optional: true, runs: true },
   },
 };
 export default runner;

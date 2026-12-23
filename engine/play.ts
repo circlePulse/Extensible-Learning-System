@@ -28,7 +28,8 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
     const s = document.querySelectorAll(".stepper .drawing")[diagram]!, o = s.getBoundingClientRect(), n = (v: number) => Math.round(v);
     // class names in a fixed order, without the ones that only scope styles
     const names = (e: Element) => [...e.classList].filter(c => !c.startsWith("svelte-")).sort().join(" ");
-    const parts = [...s.querySelectorAll("[data-slot],[data-field],[data-block],[data-frame],[data-reading]")].map(e => `${names(e)} ${getComputedStyle(e).opacity} ${(e as HTMLElement).innerText}`);
+    const parts = [...s.querySelectorAll("[data-slot],[data-field],[data-block],[data-frame],[data-reading],[data-words]")].map(e => `${names(e)} ${getComputedStyle(e).opacity} ${(e as HTMLElement).innerText}`);
+    const placed = [...s.querySelectorAll("[data-item],[data-pipe],[data-stop]")].map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-item") ?? e.getAttribute("data-pipe") ?? e.getAttribute("data-stop"), names(e), getComputedStyle(e).opacity, (e as HTMLElement).innerText, n(r.x - o.x), n(r.y - o.y), n(r.width)]; });
     const cables = [...s.querySelectorAll("[data-cable]")].map(g => {
       const target = g.getAttribute("data-cable")!.split(">")[1], from = g.getAttribute("data-cable")!.split(">")[0];
       const plug = g.querySelector("[data-plug]")!.getBoundingClientRect(), start = g.querySelector("circle")!.getBoundingClientRect();
@@ -54,8 +55,18 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       ...(a.right > o.right || a.left < o.left ? ["a name tag sticks out"] : []),
       ...tags.slice(i + 1).filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(() => "two name tags overlap"),
     ]);
+    // words that are cut off, or that are written over other words, over a cord or over something that moves
+    const seen = (e: Element) => getComputedStyle(e).opacity !== "0", written = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+    const meet = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
+    const words = [...s.querySelectorAll<HTMLElement>("[data-words]")].filter(seen).map(e => ({ e, text: e.innerText, r: written(e) })), items = [...s.querySelectorAll<HTMLElement>("[data-item]")].filter(seen).map(e => ({ e, text: e.innerText, r: e.getBoundingClientRect() }));
+    const covered = [
+      ...[...words, ...items].filter(({ e }) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(w => `"${w.text}" is cut off`),
+      ...words.flatMap((a, i) => words.slice(i + 1).filter(b => meet(a.r, b.r)).map(b => `"${a.text}" and "${b.text}" overlap`)),
+      ...items.flatMap((a, i) => items.slice(i + 1).filter(b => meet(a.r, b.r)).map(b => `"${a.text}" and "${b.text}" overlap`)),
+      ...[...s.querySelectorAll("[data-pipe] path:first-of-type")].flatMap(p => { const line = p as SVGPathElement, at = line.ownerSVGElement!.getBoundingClientRect(), long = line.getTotalLength(), over = Array.from({ length: 60 }, (_, i) => line.getPointAtLength(long * i / 59)); return words.filter(w => over.some(q => q.x + at.x > w.r.left - 2 && q.x + at.x < w.r.right + 2 && q.y + at.y > w.r.top + 2 && q.y + at.y < w.r.bottom - 2)).map(w => `a cord runs through "${w.text}"`); }),
+    ];
     const uncovered = [...s.querySelectorAll("[data-uncovered]")].map(e => getComputedStyle(e).clipPath);
-    return { text: JSON.stringify([parts, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name), unclear: [...crossed, ...hidden] };
+    return { text: JSON.stringify([parts, placed, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name), unclear: [...new Set([...crossed, ...hidden, ...covered])] };
   }, diagram);
   type Given = (string | [string, string])[]; // the texts of the options, or the pairs
   const solution = (q: Question): Given => q.kind === "connect" ? q.pairs : q.options.filter(o => o.correct).map(o => o.text);
