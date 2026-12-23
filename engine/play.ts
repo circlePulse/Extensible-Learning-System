@@ -1,5 +1,6 @@
 // What a unit type gets when the automated browser plays it.
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
+import { join } from "./app/arguments.ts";
 import type { Question } from "./schema.ts";
 
 export type Player = (page: Page, unit: any, t: Stage) => Promise<void>;
@@ -7,6 +8,8 @@ export type Stage = {
   expect(ok: boolean, what: string, detail?: string): void;
   status(): Promise<string>; // "new", "started", "review" or "done"
   paste(text: string): Promise<void>; // replaces everything in the open editor, the way a person would
+  put(files: { path: string; content: string }[], where?: Locator): Promise<void>; // opens each file and replaces what is in it. where: when the page has more than one set of files
+  use(program: Locator, given: { args?: string[]; typed?: string }): Promise<string>; // starts a program, types into it and waits for its end. Returns everything on its screen
   answer(question: Question, right: boolean): Promise<void>;
   reveal(question: Question): Promise<void>; // gives wrong answers until the app offers to show the right one, and takes the offer
   stepThrough(steps: number, diagram?: number): Promise<void>; // diagram: which one on the page, counted from 0
@@ -78,13 +81,34 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       try { await then(); } finally { await page.unroute(address); t.failing = false; }
     },
     status: async () => await article.getAttribute("data-status") ?? "",
-    paste(text) {
+    paste: text => t.put([{ path: "", content: text }]),
+    put(files, where = page.locator("body")) {
       return clipboard = clipboard.catch(() => {}).then(async () => {
-        await page.evaluate(x => navigator.clipboard.writeText(x), text);
-        await page.locator(".cm-content").first().click();
-        await page.keyboard.press("ControlOrMeta+a");
-        await page.keyboard.press("ControlOrMeta+v");
+        for (const f of files) {
+          if (f.path && await where.getByRole("tab").count()) await where.locator('[role="tab"]').filter({ hasText: new RegExp(`^${f.path.replace(/[.]/g, "\\.")}`) }).first().click();
+          await page.evaluate(x => navigator.clipboard.writeText(x), f.content);
+          await where.locator(".cm-content").first().click();
+          await page.keyboard.press("ControlOrMeta+a");
+          await page.keyboard.press("ControlOrMeta+v");
+        }
       });
+    },
+    async use(program, { args, typed }) {
+      const button = program.locator("[data-action=run]"), screen = program.locator(".screen").first();
+      if (args) await program.getByRole("textbox", { name: "Arguments" }).fill(join(args));
+      await button.click();
+      expect(await button.innerText() === "Stop", "a program that was started can be stopped");
+      if (typed !== undefined) {
+        // a program that reads nothing can be over before there is anything to type into
+        const line = program.getByRole("textbox", { name: "Type into the program" }).and(page.locator(":not([readonly])")), ended = button.filter({ hasText: "Run" });
+        await line.or(ended).first().waitFor({ timeout: 60_000 });
+        if (typed || await line.count()) {
+          for (const text of typed.split("\n").slice(0, -1)) { await line.fill(text); await line.press("Enter"); }
+          await program.getByRole("button", { name: "End input" }).click({ timeout: typed ? undefined : 1000 }).catch(e => { if (typed) throw e; });
+        }
+      }
+      await button.filter({ hasText: "Run" }).waitFor({ timeout: 60_000 });
+      return await screen.count() ? screen.innerText() : "";
     },
     async answer(q, right) {
       const b = box(q), before = Number(await b.getAttribute("data-tries")), said = (await b.locator(".result").innerText()).trim();

@@ -4,21 +4,34 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { ScreenProps } from "../../engine/app/api.ts";
+  import { join, split } from "../../engine/app/arguments.ts";
+  import { LiveRun } from "../../engine/app/live.svelte.ts";
+  import Arguments from "../../engine/app/parts/Arguments.svelte";
+  import Broken from "../../engine/app/parts/Broken.svelte";
+  import Console from "../../engine/app/parts/Console.svelte";
   import Dispute from "../../engine/app/parts/Dispute.svelte";
   import Display from "../../engine/app/parts/Display.svelte";
   import Files, { type Tab } from "../../engine/app/parts/Files.svelte";
+  import Help from "../../engine/app/parts/Help.svelte";
   import Hints from "../../engine/app/parts/Hints.svelte";
   import Markdown from "../../engine/app/parts/Markdown.svelte";
   import Report from "../../engine/app/parts/Report.svelte";
+  import RunButton from "../../engine/app/parts/RunButton.svelte";
   import Solutions from "../../engine/app/parts/Solutions.svelte";
   import Tests from "../../engine/app/parts/Tests.svelte";
-  import type { Verdict } from "../../engine/code-task.ts";
-  let { unit, language, act, reload }: ScreenProps = $props();
+  import Versions from "../../engine/app/parts/Versions.svelte";
+  import { toolNames, toolsBusy } from "../../engine/app/tools.ts";
+  import type { Help as Answer, Tool } from "../../engine/assist.ts";
+  import { problemOf, type Verdict } from "../../engine/code-task.ts";
+  let { unit, language, act, live, reload }: ScreenProps = $props();
 
   type File = { path: string; content: string; disk?: string; theirs?: string }; // disk: what the folder held when last seen
   const seen = (files: { path: string; content: string }[]): File[] => files.map(f => ({ ...f, disk: f.content }));
   let files = $state.raw<File[]>(untrack(() => seen(unit.view.files)));
-  let verdict = $state.raw<Verdict & { milestones: Record<string, boolean> }>(), checked = $state(""), judged = $state(""), busy = $state(""), ran = $state.raw<any>();
+  let verdict = $state.raw<Verdict & { milestones: Record<string, boolean> }>(), checked = $state(""), judged = $state(""), busy = $state<"" | "check" | "run" | Tool>(""), ran = $state(false), help = $state.raw<Answer>();
+  let args = $state(untrack(() => join(unit.view.run?.args ?? [])));
+  const program = new LiveRun(untrack(() => live));
+  onDestroy(() => program.stop());
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const milestones = $derived(unit.view.milestones as any[]);
@@ -31,7 +44,7 @@
     ...files.map(f => ({ path: f.path, content: f.content, readonly: unit.view.readOnly.includes(f.path), note: unit.view.readOnly.includes(f.path) ? "given" : f.theirs !== undefined ? "changed elsewhere" : undefined })),
     ...milestone.tests.map((t: any) => ({ path: t.path, content: t.content, readonly: true, note: "tests" })),
   ]);
-  const now = $derived(JSON.stringify(files.map(f => [f.path, f.content]))), stale = $derived((!!verdict || !!ran) && judged !== now); // a result belongs to the code that was sent
+  const now = $derived(JSON.stringify(files.map(f => [f.path, f.content]))), stale = $derived((!!verdict || !!help || (ran && !program.busy)) && judged !== now); // a result belongs to the code that was sent
   const clash = $derived(files.find(f => f.theirs !== undefined));
 
   async function save() {
@@ -65,19 +78,31 @@
     busy = "check";
     if (!await save()) { busy = ""; return; }
     const id = milestone.id, sent = now, r = await act("check", { milestone: id });
-    if (r) { ran = undefined; verdict = r; judged = sent; checked = id; if (!r.problem) latest = { ...latest, ...r.milestones }; if (r.passed) chosen = undefined; if (unit.status === "done" && !unit.view.solutions) await reload(); }
+    if (r) { ran = false; help = undefined; verdict = r; judged = sent; checked = id; if (!r.problem) latest = { ...latest, ...r.milestones }; if (r.passed) chosen = undefined; if (unit.status === "done" && !unit.view.solutions) await reload(); }
     busy = "";
   }
   async function run() {
-    if (busy) return;
+    const given = split(args);
+    if (busy || !given) return;
     busy = "run";
+    if (await save()) { verdict = undefined; help = undefined; ran = true; judged = now; await program.run("run", { args: given }); }
+    busy = "";
+  }
+  async function use(tool: Tool) {
+    if (busy) return;
+    busy = tool;
     if (!await save()) { busy = ""; return; }
-    const sent = now, r = await act("run");
-    if (r) { verdict = undefined; ran = r; judged = sent; }
+    const sent = now, r = await act<Answer>("assist", { tool });
+    if (r) {
+      judged = sent;
+      if (r.tool === "format" && r.format.files.length && now === sent) { for (const f of r.format.files) change(f.path, f.content); judged = now; }
+      ran = false; verdict = undefined; help = r;
+    }
     busy = "";
   }
   async function dispute(note: string) { if (await act("dispute", { milestone: checked, note })) await reload(); }
-  const report = $derived(verdict?.tests ?? ran?.report), problem = $derived(verdict?.tests?.problem ?? ran?.report.problem);
+  const problem = $derived(verdict && problemOf(verdict));
+  const diagnostics = $derived(verdict ? [...verdict.tests?.diagnostics ?? [], ...verdict.own?.diagnostics ?? []] : ran ? program.report?.diagnostics ?? [] : help?.tool === "test" ? help.tests.diagnostics : help?.tool === "style" ? [...help.style.diagnostics, ...help.style.advice] : []);
 </script>
 
 <svelte:window onfocus={look} />
@@ -99,29 +124,33 @@
     </div>
     <div>
       {#if clash}<div class="lcd clash" role="alert"><p>{clash.path} was changed outside the app while you were editing it here.</p><p class="row"><button class="button" onclick={() => settle(clash, false)}>Use the other version</button><button class="button" onclick={() => settle(clash, true)}>Keep this version</button></p></div>{/if}
-      <Files {tabs} {language} diagnostics={stale ? [] : report?.diagnostics ?? []} onchange={change} onrun={check} onadd={unit.view.learnerMayAddFiles ? add : undefined} />
+      <Files {tabs} {language} diagnostics={stale ? [] : diagnostics} onchange={change} onrun={check} onadd={unit.view.learnerMayAddFiles ? add : undefined} />
       <p class="row"><button class="button main" disabled={!!busy} onclick={check} data-action="check">{busy === "check" ? "Checking…" : `Check milestone ${milestones.indexOf(milestone) + 1}`}</button>
-        {#if unit.view.canRun}<button class="button" disabled={!!busy} onclick={run} data-action="run">{busy === "run" ? "Running…" : "Run"}</button>{/if}</p>
-      <div class={["results", { stale }]} data-verdict={busy ? "busy" : ran ? "ran" : !verdict ? "none" : verdict.problem ? "problem" : verdict.passed ? "passed" : "failed"}>
-        {#if busy || !(ran || verdict?.problem) || stale}
-          <Display verdict={busy ? "busy" : ran || verdict?.problem ? "old" : !verdict ? "none" : verdict.passed ? "passed" : "failed"} stale={stale && !busy} title={busy || !verdict || verdict.problem ? "" : verdict.passed ? "Milestone reached" : "Not yet"}>
-            {#if busy}<p>{busy === "run" ? "Compiling and running your program" : "Compiling and testing your code"}</p>
-            {:else if !verdict && !ran}<p>Checking a milestone also tests the ones before it.</p>
+        {#each unit.view.tools as Tool[] as t}<button class="button" disabled={!!busy} onclick={() => use(t)} data-action={t}>{busy === t ? toolsBusy[t] : toolNames[t]}</button>{/each}
+        {#if unit.view.run}<span class="row launch"><RunButton run={program} onrun={run} disabled={(!!busy && busy !== "run") || !split(args)} /><Arguments bind:value={args} onrun={run} /></span>{/if}</p>
+      <div class={["results", { stale }]} data-verdict={busy ? "busy" : ran ? "ran" : help ? "helped" : !verdict ? "none" : verdict.problem ? "problem" : verdict.passed ? "passed" : "failed"}>
+        {#if (busy && busy !== "run") || !(ran || help || verdict?.problem || busy) || stale}
+          <Display verdict={busy ? "busy" : ran || help || verdict?.problem ? "old" : !verdict ? "none" : verdict.passed ? "passed" : "failed"} stale={stale && !busy} title={busy || !verdict || verdict.problem ? "" : verdict.passed ? "Milestone reached" : "Not yet"}>
+            {#if busy}<p>{busy === "format" ? "Tidying up your code" : busy === "style" ? "Asking the linter about your code" : "Compiling and testing your code"}</p>
+            {:else if !verdict && !ran && !help}<p>Checking a milestone also tests the ones before it.</p>
             {:else if stale}<p>You changed the code since this result.</p>{/if}
           </Display>
         {/if}
         <div class="detail">
           {#if problem}<Report {problem} />
-          {:else if verdict?.tests}
-            <Tests report={verdict.tests} />
-            <Report report={{ ...verdict.tests, state: "build-failed", stdout: "", stderr: "" }} notes={verdict.notes} />
+          {:else if verdict}
+            {#if verdict.own}<Versions own={verdict.own} path={milestones.find(m => m.id === checked)?.ownTests?.path ?? "tests"} />{/if}
+            {#if verdict.tests}<Tests report={verdict.tests} />{/if}
+            <Report report={{ diagnostics: [...verdict.tests?.diagnostics ?? [], ...verdict.own?.diagnostics ?? []], state: "build-failed", stdout: "", stderr: "" }} notes={verdict.notes} warn={verdict.own?.state === "no-tests"} />
             {#if !verdict.passed && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
-          {:else if ran}<Report report={ran.report} notes={ran.notes} />{/if}
+          {:else if ran}<section aria-label="Result"><h2 class="result-name">Run</h2><Console run={program} typing /></section>
+          {:else if help}<section aria-label="Result"><h2 class="result-name">{toolNames[help.tool]}</h2><Help {help} /></section>{/if}
         </div>
       </div>
     </div>
   </div>
 {/if}
+{#each milestones.filter(m => m.versions) as m (m.id)}<Broken versions={m.versions} given={false} {language} />{/each}
 {#if unit.view.solutions}<Solutions solutions={unit.view.solutions} {language} />{/if}
 
 <style>
@@ -131,7 +160,7 @@
   .milestones [aria-pressed=true] { background: light-dark(#1c2022, #edf0ef); color: light-dark(#fff, #14181a); transform: translateY(3px); box-shadow: none }
   .milestones i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: light-dark(#dbe0e1, #14181a); color: light-dark(#14181a, #edf0ef); font: 560 13px/1 var(--fm) } .milestones .done i { background: #27b566; color: #04200f }
   .start { display: flex; justify-content: space-between; align-items: center; gap: 16px 28px; flex-wrap: wrap } .clash { margin-bottom: 12px } .clash .row { margin: 10px 0 0 }
-  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 24px 36px; align-items: start } .brief { position: sticky; top: calc(var(--top) + 22px); display: grid; gap: 20px; max-height: calc(100vh - var(--top) - 130px); overflow: auto; scrollbar-width: thin; padding: 2px 4px 6px 2px } .row { margin: 14px 0 18px } .folder { margin: 0 }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 24px 36px; align-items: start } .brief { position: sticky; top: calc(var(--top) + 22px); display: grid; gap: 20px; max-height: calc(100vh - var(--top) - 130px); overflow: auto; scrollbar-width: thin; padding: 2px 4px 6px 2px } .row { margin: 14px 0 18px } .launch { flex: 1 1 380px; margin: 0; flex-wrap: nowrap } .detail h2 { margin-bottom: 10px } .folder { margin: 0 }
   .detail { display: grid; gap: 16px; margin-top: 16px } .detail :global(ul:empty) { display: none } .stale .detail { opacity: .5 }
   @container (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr) } .brief { position: static; max-height: none } }
 </style>

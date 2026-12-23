@@ -11,11 +11,12 @@ const some = (n: number, kind: string, code: (i: number) => string) => Array.fro
 const right = some(10, "accept", i => `pub fn one() -> i32 { ${i} + 1 - ${i} }`), wrong = some(10, "reject", i => `pub fn one() -> i32 { ${i + 2} }`);
 
 // Checks the made-up exercise with the given trial answers and tests, and returns what failed.
-async function complaints(trials: string, tests?: string) {
+async function complaints(trials: string, tests?: string, style?: object) {
   const folder = temp("check"), c = course(), task = unit(c, "task");
   writeFileSync(join(folder, "trials.rs"), trials);
   task.trials = { from: "trials.rs" };
   if (tests) task.tests[0].content = tests;
+  if (style) task.style = style;
   const loaded = parseCourse(c, folder);
   assert.ok(!isBroken(loaded), JSON.stringify(loaded));
   const [done] = await checkCourse(loaded, temp("work"), { only: ["task"] });
@@ -45,4 +46,12 @@ test("a test that lets a wrong answer through is caught", async () => {
 test("a test that compares addresses is caught", async () => {
   const all = await complaints(right + wrong, '#[test] fn is_one() { let a = Box::new(exercise::one()); assert_eq!(*a, 1); let _ = std::ptr::eq(&*a, &*a); }');
   assert.match(all.join("\n"), /do not depend on anything that varies: tests\/one\.rs compares memory addresses/);
+});
+
+test("a rule of style that no wrong answer breaks by itself is caught", async () => {
+  const fine = some(10, "accept", i => `pub fn one() -> i32 {\n    ${i} + 1 - ${i}\n}`), rules = ["clippy::needless_return"], bad = answer("reject", 20, "pub fn one() -> i32 {\n    return 1;\n}"), squeezed = answer("reject", 21, "pub fn one()->i32{1}"), both = answer("reject", 22, "pub fn one()->i32{return 1;}");
+  const style = async (trials: string, more: string[] = []) => (await complaints(fine + wrong + trials, undefined, { rules: [...rules, ...more], formatted: true })).filter(c => !c.startsWith("correct answer"));
+  assert.deepEqual(await style(bad + squeezed), []);
+  assert.deepEqual(await style(both), ["for every rule of style, there is a wrong answer that breaks only that one: clippy::needless_return, formatted"]);
+  assert.match((await style(bad + squeezed, ["clippy::if_let_redundant_pattern_matching"])).join("\n"), /breaks only that one: clippy::if_let_redundant_pattern_matching/);
 });

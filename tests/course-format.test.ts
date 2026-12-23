@@ -27,7 +27,7 @@ refused("the same option twice", c => { unit(c, "quiz").questions[0].options[1].
 refused("a pair that uses an unlisted item", c => { unit(c, "quiz").questions[2].pairs[0][1] = "w"; }, /listed items/);
 refused("a left item without a pair", c => { unit(c, "quiz").questions[2].pairs.pop(); }, /exactly one pair/);
 refused("two questions with one id", c => { unit(c, "quiz").questions[1].id = "a"; }, /two questions/);
-refused("an exercise that nothing judges", c => { unit(c, "task").tests = []; }, /give tests or expect/);
+refused("an exercise that nothing judges", c => { unit(c, "task").tests = []; }, /give tests, expect or ownTests/);
 refused("an exercise the learner cannot edit", c => { unit(c, "task").files[0].editable = false; }, /editable/);
 refused("an exercise without a known answer", c => { unit(c, "task").solutions = []; }, /solutions/);
 refused("an expected error in code that builds", c => { unit(c, "task").expect = { builds: true, errorCode: "E1" }; }, /no error code/);

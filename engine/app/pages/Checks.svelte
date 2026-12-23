@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import type { Setup } from "../../types.ts";
   import { api, lines, type CourseSummary } from "../api.ts";
   import Markdown from "../parts/Markdown.svelte";
@@ -11,13 +12,17 @@
   const groups = $derived([{ id: "", title: "", rows: rows.filter(r => !course.modules.some(m => m.units.some(u => u.id === r.id))) }, ...course.modules.map(m => ({ id: m.id, title: m.title, rows: rows.filter(r => m.units.some(u => u.id === r.id)) }))].filter(g => g.rows.length));
   const count = (g: { rows: Row[] }, state: Row["state"]) => g.rows.filter(r => r.state === state).length;
 
+  // Libraries are fetched while this page is open, so it asks again until they are there.
+  let timer: ReturnType<typeof setTimeout> | undefined, gone = false;
+  const look = () => api<Setup>(`courses/${course.id}/setup`).then(s => { setup = s; if (!gone && s.tools.some(t => t.busy)) timer = setTimeout(look, 1500); }, e => { fault = e.message; });
+  onDestroy(() => { gone = true; clearTimeout(timer); });
   $effect(() => {
-    api<Setup>(`courses/${course.id}/setup`).then(s => { setup = s; }, e => { fault = e.message; });
+    look();
     api<Row[]>(`courses/${course.id}/checks`).then(r => { rows = r; }, e => { fault = e.message; });
   });
   async function check(only?: string[]) {
     fault = ""; waiting = only ?? rows.map(r => r.id);
-    try { await lines(`courses/${course.id}/checks`, only ? { only } : {}, (r: Row) => { rows = rows.map(x => x.id === r.id ? r : x); waiting = waiting.filter(w => w !== r.id); }); }
+    try { await lines(`courses/${course.id}/checks`, only ? { only } : {}, (r: Row & { fault?: string }) => { if (r.fault) fault = r.fault; else rows = rows.map(x => x.id === r.id ? r : x); if (r.id) waiting = waiting.filter(w => w !== r.id); }); }
     catch (e) { fault = (e as Error).message; }
     waiting = [];
     await refresh();
@@ -48,7 +53,7 @@
   {:else}
     <ul class="plain gap tools">
       {#each setup.tools as t}
-        <li><span><b>{t.name}</b><br><span class="small">{t.found ?? `Needs ${t.needed}`}</span>{#if t.fix}<Markdown text={t.fix} />{/if}</span><b class={["state", t.ok ? "yes" : "no"]}><i></i>{t.ok ? "Ready" : "Missing"}</b></li>
+        <li><span><b>{t.name}</b><br><span class="small">{t.found ?? `Needs ${t.needed}`}</span>{#if t.busy}<p role="status">Fetching this from the internet and getting it ready. It happens once and can take a minute.</p>{:else if t.fix}<Markdown text={t.fix} />{/if}{#if !t.ok && !t.busy && t.some}<p class="small">Only some units need it. The others work without it.</p><p><button class="link" onclick={() => { setup = undefined; look(); }}>Look again</button></p>{/if}</span><b class={["state", t.ok ? "yes" : t.busy ? "wait" : "no"]}><i></i>{t.ok ? "Ready" : t.busy ? "Fetching" : "Missing"}</b></li>
       {/each}
     </ul>
   {/if}
@@ -73,7 +78,7 @@
 <style>
   .head { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap }
   .tools li { display: flex; justify-content: space-between; gap: 20px; align-items: start } .tools .small { margin: 0 }
-  .state { display: inline-flex; align-items: center; gap: 9px } .state i { width: 11px; height: 11px; border-radius: 50%; background: var(--err) } .yes i { background: #27b566; box-shadow: 0 0 8px #27b56688 } .wait i { background: var(--own); animation: wait 1s ease-in-out infinite alternate } @keyframes wait { from { opacity: .25 } }
+  .state { display: inline-flex; align-items: center; gap: 9px } .state i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--err) } .yes i { background: #27b566; box-shadow: 0 0 8px #27b56688 } .wait i { background: var(--own); animation: wait 1s ease-in-out infinite alternate } @keyframes wait { from { opacity: .25 } }
   summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; list-style: none } summary::-webkit-details-marker { display: none } summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 -4px 0 2px; border: solid var(--mut); border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate .2s var(--out) } details[open] > summary::before { rotate: 45deg } summary > :first-child { flex: 1 }
   .module { margin-top: 10px; padding: 6px 18px; border-radius: 9px; background: var(--pn2); box-shadow: inset 0 2px 5px #0b101326 } .module > summary { min-height: 40px; font-weight: 640 } .module > :global(ul) { padding-bottom: 8px }
   .results { padding: 0 0 6px 20px; font-size: 16px } .results li { border: 0; padding: 2px 0 } code { font-size: 13px; white-space: pre-wrap }

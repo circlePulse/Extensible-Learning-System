@@ -2,7 +2,7 @@
   import type { TestReport } from "../../types.ts";
   import Meter from "./Meter.svelte";
   let { report }: { report: TestReport } = $props();
-  const name = (s: string) => { const t = s.replaceAll("_", " "); return t[0].toUpperCase() + t.slice(1); };
+  const name = (s: string) => { const t = s.split("::").at(-1)!.replaceAll("_", " "); return t[0].toUpperCase() + t.slice(1); };
   const good = $derived(report.tests.filter(t => t.state === "passed").length);
   const word = { passed: "Passed", failed: "Failed", crashed: "Crashed", "timed-out": "Too slow" };
 </script>

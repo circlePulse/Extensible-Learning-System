@@ -9,6 +9,34 @@ const play: Player = async (page, unit, t) => {
     const text = await block.locator(".ran").innerText();
     t.expect(b.outcome.builds ? text.includes(b.outcome.stdout.trim()) : text.includes(b.outcome.errorCode), `block ${i + 1}: running it shows the promised result`, text);
   }
+  for (const [i, b] of unit.blocks.entries()) {
+    if (b.type !== "program") continue;
+    const block = page.locator(`.program[data-block="${i}"]`), said = async (what: string) => { await block.locator(`[data-result="${what}"]`).waitFor({ timeout: 60_000 }); return block.locator("[data-result]").innerText(); };
+    if (b.actions.includes("run")) {
+      const screen = await t.use(block, b), text = await said("run"), o = b.outcome, squeeze = (s: string) => s.replace(/\s+/g, " ").trim();
+      if (o.stdout && b.typed === undefined) t.expect(squeeze(screen).includes(squeeze(o.stdout)), `block ${i + 1}: running it shows the promised result`, screen);
+      else for (const line of (o.stdout ?? "").split("\n")) t.expect(squeeze(screen).includes(squeeze(line)), `block ${i + 1}: the screen shows: ${line}`, screen);
+      for (const line of (b.typed ?? "").split("\n").slice(0, -1)) t.expect(screen.includes(line), `block ${i + 1}: what was typed is on the screen: ${line}`, screen);
+      if (!o.builds) t.expect(text.includes(o.errorCode ?? "error"), `block ${i + 1}: the learner sees the error`, text);
+      else if (!o.crashes) t.expect(text.includes(`exit code ${o.exitCode ?? 0}`), `block ${i + 1}: the learner sees how it ended`, text);
+    }
+    if (b.actions.includes("test")) {
+      await block.locator("[data-action=test]").click();
+      const text = await said("test"), failed = await block.locator(".tests > li:not(.passed)").count();
+      t.expect(failed === (b.failing?.length ?? 0), `block ${i + 1}: the tests end as promised`, text);
+    }
+    if (b.actions.includes("style")) {
+      await block.locator("[data-action=style]").click();
+      const text = await said("style");
+      t.expect(b.advice ? b.advice.every((a: string) => text.includes(a)) : text.includes("no advice"), `block ${i + 1}: the linter says what was promised`, text);
+    }
+    if (b.actions.includes("format")) {
+      await block.locator("[data-action=format]").click();
+      const text = await said("format");
+      t.expect(text.includes(b.messy ? "Tidied up" : "tidy already"), `block ${i + 1}: the formatter does what was promised`, text);
+      if (b.messy) { await block.locator("[data-action=format]").click(); await block.getByText("tidy already").waitFor(); await block.getByRole("button", { name: "Reset code" }).click(); }
+    }
+  }
   for (const [i, b] of unit.blocks.filter((b: any) => b.type === "diagram").entries()) {
     await t.stepThrough(b.diagram.steps.length, i);
     if (b.outcome?.builds === false) {

@@ -1,9 +1,10 @@
 import type { z } from "zod";
-import type { Diagram, Kit } from "./schema.ts";
+import type { Keys } from "./process.ts";
+import type { Diagram, Kit, Unit } from "./schema.ts";
 
 export type SourceFile = { path: string; content: string; editable: boolean };
 export type CodeFile = { path: string; content: string };
-export type Trials = Record<"accept" | "reject", { title: string; content: string }[]>;
+export type Trials = Record<"accept" | "reject", { title: string; content: string; files?: CodeFile[] }[]>; // files: when an answer needs more than one
 
 // ---- what a runner reports back. "problem" always means the app or the setup is at fault, never the learner.
 export type Span = { path: string; line: number; column: number; endLine: number; endColumn: number; label?: string; primary: boolean };
@@ -16,6 +17,7 @@ export type RunReport = {
   stdout: string;
   stderr: string;
   exitCode?: number;
+  exited?: boolean; // it did not go wrong, but ended itself with an exit code other than 0. The state is "crashed" then
   seconds?: number;
   problem?: Problem;
 };
@@ -39,7 +41,23 @@ export type TestReport = {
   problem?: Problem;
 };
 
-export type Tool = { name: string; ok: boolean; found?: string; needed: string; fix?: string };
+// Tests that somebody wrote themselves, tried on several versions of the code. A good test accepts every right version
+// and catches every broken one. "only-mine" = the tests use something that no version but the
+// learner's own has. "task-at-fault" = the versions do not fit together, so nothing can be judged.
+export type Version = { files: CodeFile[]; folder?: string; right: boolean; mine?: boolean }; // mine: the code is the learner's own
+export type TrialReport = {
+  state: "ok" | "build-failed" | "no-tests" | "only-mine" | "task-at-fault" | "problem";
+  diagnostics: Diagnostic[]; // of the tests, or of the learner's own code
+  ignored: string[]; // tests that are switched off
+  versions: { right: boolean; mine?: boolean; tests: TestCase[]; caughtBy?: string; why?: string }[]; // tests: what went wrong in a right version. why: a broken one was nearly caught
+  problem?: Problem;
+};
+
+// files: only those that change. at: the first file that could not be read. skipped: files that tell the formatter to leave some of them alone, and how
+export type FormatReport = { state: "ok" | "broken" | "problem"; files: CodeFile[]; at?: string; skipped?: { path: string; by: string }[]; problem?: Problem };
+export type StyleReport = { state: "ok" | "build-failed" | "problem"; diagnostics: Diagnostic[]; advice: Diagnostic[]; unknown: string[]; problem?: Problem }; // unknown: rules that the linter does not have
+
+export type Tool = { name: string; ok: boolean; found?: string; needed: string; fix?: string; some?: boolean; busy?: boolean }; // some: only some units need it. busy: it is being fetched
 export type Setup = { ok: boolean; version: string; tools: Tool[] };
 
 export type Job = {
@@ -52,19 +70,46 @@ export type Job = {
   seconds?: number;
   buildOnly?: boolean; // for a program that must not be started
   signal?: AbortSignal;
-  onOutput?: (text: string) => void;
+  onOutput?: (text: string, from: "out" | "err") => void;
+  onStart?: (keys: Keys) => void; // somebody uses the program while it runs: they can type into it, and it may wait for them
+  libraries?: Libraries;
+};
+
+// The outside libraries of a course. They are fetched once and kept in "folder", so that they work without internet.
+export type Libraries = {
+  folder: string;
+  course: string;
+  list: Record<string, any>; // everything the course uses, in the runner's own words
+  lock: string; // the exact versions, as the runner's tool wrote them down
+  sets: string[][]; // every combination that a unit of the course uses
+  use: string[]; // what this unit uses
+  others: boolean; // a project may bring in more
 };
 
 export interface Runner {
   id: string;
   options: z.ZodType;
-  setup(options: unknown, workFolder: string): Promise<Setup>;
+  setup(options: unknown, workFolder: string, needs?: Needs): Promise<Setup>;
   run(job: Job, options: unknown, workFolder: string): Promise<RunReport>;
   test(job: Job & { tests: CodeFile[] }, options: unknown, workFolder: string): Promise<TestReport>;
+  // runs the tests that come with the code itself
+  ownTests?(job: Job, options: unknown, workFolder: string): Promise<TestReport>;
+  // tries the tests of a learner on several versions of the code
+  tryTests?(job: Job & { tests: CodeFile[]; versions: Version[] }, options: unknown, workFolder: string): Promise<TrialReport>;
+  format?(files: CodeFile[], options: unknown, workFolder: string, trusted?: string[]): Promise<FormatReport>; // trusted = the only files whose settings count. All of them, if not given
+  // rules: look for nothing but these, whatever the code or this computer says about them
+  style?(job: Job & { rules?: string[] }, options: unknown, workFolder: string): Promise<StyleReport>;
+  libraries?: {
+    entry: z.ZodType; // how a course names one library
+    lockFile: string;
+    lock(list: Libraries["list"], workFolder: string): Promise<string>; // works out the exact versions. Needs the internet
+    ready(l: Libraries): Promise<Problem | undefined>;
+  };
   // what makes the tests of a course unreliable, such as depending on memory addresses or on the clock
   testProblems?(tests: CodeFile[]): string[];
+  offers?(files: CodeFile[]): string[]; // everything that code outside of these files can use, one line for each
   // files a learner needs to open a project on its own, outside the app
-  projectFiles?(name: string, options: unknown): CodeFile[];
+  projectFiles?(name: string, options: unknown, libraries?: Libraries): CodeFile[];
   // rules of the language that a diagram has to obey; returns what is wrong
   sceneRules?: Record<string, (scenes: any[]) => string[]>;
   // the same for a diagram as a whole, together with the program it describes
@@ -84,12 +129,22 @@ export interface DiagramKind {
   problems?(diagram: any): string[]; // mistakes that only show when all steps are seen together
 }
 
+// what the units of a course need besides the language itself
+export type Needs = { format?: boolean; style?: boolean; libraries?: Libraries };
+
 export type Attempt = { action: string; data: any; at: string };
 
 export type BoundRunner = {
   setup(): Promise<Setup>;
   run(job: Job): Promise<RunReport>;
   test(job: Job & { tests: CodeFile[] }): Promise<TestReport>;
+  ownTests(job: Job): Promise<TestReport>;
+  tryTests(job: Job & { tests: CodeFile[]; versions: Version[] }): Promise<TrialReport>;
+  format(files: CodeFile[], trusted?: string[]): Promise<FormatReport>;
+  offers?(files: CodeFile[]): string[];
+  style(job: Job & { rules?: string[] }): Promise<StyleReport>;
+  for(unit: Unit): BoundRunner; // the same, with the libraries that this unit uses
+  librariesMissing(): Promise<Problem | undefined>; // waits until they are ready, or says why they can't be
   projectFiles(name: string): CodeFile[];
   diagramProblems(diagram: Diagram, code?: string): string[];
   evidence(diagram: Diagram, program?: CodeFile & { fate?: "ends" | "never-ends" | "cannot-run" }): Promise<Evidence | undefined>; // nothing when this language can't confirm this kind of diagram
@@ -110,6 +165,9 @@ export type Action<U> = {
   run(context: ActionContext<U>, input: any): Promise<{ result: unknown; record?: unknown }>;
 };
 
+// A program that the learner uses while it runs. Nothing about it is judged or saved.
+export type Live<U> = { input: z.ZodType; job(context: ActionContext<U>, input: any): Job };
+
 export type CheckContext = {
   runner: BoundRunner;
   many<T>(items: T[], each: (item: T, runner: BoundRunner) => Promise<void>): Promise<void>; // for long lists: several at a time, each with the runner it is given
@@ -123,6 +181,9 @@ export interface UnitType<U = any> {
   shape(kit: Kit): z.ZodType;
   view(unit: U, context: ActionContext<U>): Promise<unknown> | unknown; // what the browser may see: no answers
   actions: Record<string, Action<U>>;
+  live?: Record<string, Live<U>>;
+  mayAddLibraries?: true; // learners may bring in others than the course's own
+  needs?(unit: U): ("format" | "style")[]; // tools besides the language itself
   finished(unit: U, attempts: Attempt[]): boolean;
   task?(unit: U, record: any): string | undefined; // what the learner was asked to do, as Markdown, for an answer they set aside. Nothing when that part of the unit is gone
   check(unit: U, context: CheckContext): Promise<void>;

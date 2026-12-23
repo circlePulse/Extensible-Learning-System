@@ -10,7 +10,7 @@ You need three things:
 
 1. **Apple's command line tools.** Run `xcode-select --install`. If it says they are already installed, you are done.
 2. **Node 22.18 or newer.** Run `node --version` to see what you have. Get it from [nodejs.org](https://nodejs.org), or run `brew install node`.
-3. **Rust 1.85 or newer**, for the Rust course. If `rustc --version` answers, run `rustup update stable`. If not, install Rust and then open a new Terminal window:
+3. **Rust 1.85 or newer**, for the Rust course. If `rustc --version` answers, run `rustup update stable`. If not, install Rust and then open a new Terminal window. The formatter and the linter come with it:
 
    ```sh
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
@@ -34,6 +34,8 @@ To update, run `git pull` in both folders, then `npm install` and `npm start`.
 
 Progress, drafts and projects are in `els-data` in your home folder. Updating or deleting the player does not touch them. Set `ELS_DATA` to use another folder and `PORT` to use another port.
 
+A course can use outside libraries. They are fetched from the internet once, when the app starts, and are kept in `els-data/.libraries`. After that everything works without internet. You can delete that folder at any time, and the app makes it again.
+
 The page **Progress** saves everything you did in one course as one file: the history, the code, the projects and what a reset set aside. Bring the file in on another computer, or on the same one later, and choose between merging and replacing. You see what will change first.
 
 - **Merging** keeps every answer and every finished unit of both sides. Where both changed the same code or project, the version that was changed last stays. A reset also counts for older work on the other side.
@@ -49,6 +51,8 @@ A wrong verdict is worse than none, so nothing is graded by comparing your code 
 - **Everything the tests ask for is in the task.** A rule that is only in the tests is a mistake in the course.
 - **Nothing that can vary counts.** Whether a value is the same one or a copy is followed from the moment it is made, not guessed from its address in memory. Tests that look at addresses, spare room or the clock are refused.
 - **Luck does not pass.** Every test runs 12 times, each time in a fresh folder.
+- **Your own tests are tried on real code.** In a task that asks you to write tests, they have to accept every right version of the code and catch every broken one. A test counts as catching a version when it fails on it in all 12 runs. Running out of time or ending the whole program does not count, and a test that refuses a right version catches nothing.
+- **Style comes last.** Where a task asks for it, the formatter and the named rules of the linter are only looked at once the code works, and the result says so. If a newer version of these tools no longer accepts the course's own answers, nobody's style is judged.
 - **Your computer is not your mistake.** A full disk, a broken installation, a crash of the compiler or a computer that is too busy is reported as a problem with the setup, and never counted as a wrong answer.
 
 Each course is also checked against itself before you see it:
@@ -57,6 +61,8 @@ Each course is also checked against itself before you see it:
 - Every listed correct answer has to pass, without compiler warnings.
 - Every listed wrong answer has to be rejected, by the test that was written to catch it.
 - At least 10 more right answers and 10 more wrong ones are tried on every coding task. They are best written by someone who knows the task and has not seen the tests.
+- Where the learner writes the tests, every broken version needs a listed wrong answer that misses only that one. So each of them is known to matter. All versions have to offer the same functions, types and traits, because a good test may use any of them. The check points out where they seem not to.
+- Where a task asks for style, every rule needs a listed wrong answer that breaks only that one. A rule with an old or misspelled name can't have one.
 - The code in lessons has to do what the text says, and predictions have to match the real compiler.
 - Every step of a memory diagram has to follow the rules of the language. Two loans of the same part, a length that does not fit or a value that changes while it is only lent to look at is a mistake.
 - **A memory diagram is compared with its program while it runs.** The check runs a copy of the program that writes down, after every statement, which variables there are, what is in them, where every pointer leads and which blocks were freed. Each step of the picture has to be a moment of that run, in the right order. So a mistyped number, an arrow to the wrong place or a block that is freed one line too early is found, and so is a variable that the picture leaves out.
@@ -93,12 +99,55 @@ Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A R
 
 | Unit | What the learner does |
 | --- | --- |
-| `lesson` | Reads, with code to run, diagrams and short questions in between |
+| `lesson` | Reads, with code to run, programs to use, diagrams and short questions in between |
 | `trace` | Steps through a program and watches memory change |
 | `predict` | Says what a program will do, then sees it happen |
 | `exercise` | Writes code, fixes it, or breaks it on purpose |
 | `quiz` | Answers questions, by choosing or by connecting |
 | `project` | Builds a program in milestones, in a real folder |
+
+### Programs to use
+
+A lesson can hold a `program` of several files. `actions` lists its buttons: `run`, `test` for the tests that come with it, `format` and `style`.
+
+```json
+{ "type": "program", "actions": ["run", "test"], "args": ["Ann"], "typed": "hello\n",
+  "files": [{ "path": "src/main.rs", "from": "code/talk/main.rs", "editable": true }, { "path": "src/lib.rs", "from": "code/talk/lib.rs" }],
+  "outcome": { "builds": true, "stdout": "Hi Ann\nYou said hello\n" } }
+```
+
+With `args` the learner can change the arguments, and with `typed` they can type into the program while it runs. The course check uses both as they stand here. A program may wait for its user as long as it likes, and only a minute of real work ends it. An `outcome` can name an `exitCode`. If something is meant to be wrong, say so: `failing` names the tests that fail, `"messy": true` says that the formatter has something to do, and `advice` lists the rules that the linter has to name.
+
+Exercises and projects can have the buttons too, as `"tools": ["test", "format", "style"]`. They help and never judge. A project with `run` has a **Run** button with arguments and typed input.
+
+### Tasks about tests and style
+
+In an exercise or a milestone with `ownTests`, the learner writes the tests, in the file that `path` names. Right versions should differ in whatever the task leaves open, because that is how a test that asks for too much is noticed. The code that comes with the task counts as a right version too.
+
+```json
+"ownTests": { "path": "tests/mine.rs", "versions": [
+  { "title": "rounds up", "right": true, "why": "The task leaves this open.", "files": [{ "path": "src/lib.rs", "content": "..." }] },
+  { "title": "forgets zero", "why": "It divides before it looks.", "files": [{ "path": "src/lib.rs", "content": "..." }] }
+] }
+```
+
+The learner sees "Broken version 1", and the title and the reason only once the unit is finished.
+
+An exercise can also ask for style: `"style": { "rules": ["clippy::needless_return"], "formatted": true }`. Only the rules that you name count.
+
+### Outside libraries
+
+List them once for the whole course, then name the ones a unit may use:
+
+```json
+"libraries": { "regex": "1.10", "tokio": { "version": "1.40", "features": ["macros", "rt-multi-thread", "time"] } }
+```
+
+A unit says `"libraries": ["regex"]`. Run `npm run libraries -- path/to/course` after every change to the list. It writes `Cargo.lock` with the exact versions, which belongs to the course. If a task has an editable `Cargo.toml`, the learner adds the library there. In a project they can add any other library as well, while there is internet.
+
+An answer in a `trials` file that needs a second file goes on with a line such as `// --- file: Cargo.toml`.
+
+### Programs that do not run to their end
 
 A `trace`, and a diagram in a lesson, can show a program that does not run to its end. Say so with `"outcome": { "builds": false, "errorCode": "E0502" }`, or with `"crashes": true`. A program that nobody should run says `"notRun": { "because": "never-ends", "why": "..." }`, or `"must-not-run"`.
 
@@ -114,6 +163,7 @@ A memory diagram in a lesson often has no code beside it. Give it a `"program": 
 | Command | What it does |
 | --- | --- |
 | `npm run check -- path/to/course` | Runs every check and records the result in `checked.json`. Add unit ids to check only those. |
+| `npm run libraries -- path/to/course` | Writes the exact versions of the course's outside libraries. Needs internet. |
 | `npm run answers -- path/to/course` | Writes `ANSWERS.md`, with what the app really says to each right and wrong answer |
 | `npm run play -- path/to/course` | Plays every unit in a real browser. Run `npm run build` first. Needs Chrome; set `CHROME` if it is not found. |
 | `npm run schema` | Writes `course.schema.json`, so an editor can complete and check `course.json` while you type |
@@ -130,7 +180,8 @@ New kinds are folders, and they are picked up without changing the engine.
 
 - **A unit type** is `units/<name>/`: `unit.ts` describes its JSON, grades it and checks it, and `Screen.svelte` shows it. An `icon.svg` beside them becomes its sign in the unit list and on the map. A screen that needs the whole width says `export const wide = true`.
 - **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. It can also describe a `chart` that stays the same in every step, and list `problems` that make a picture meaningless. What a language guarantees belongs in its runner, as `diagramRules`, or as `evidence` that comes from its compiler or from running the program. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
-- **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it.
+- **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it. A formatter, a linter, trying out a learner's tests and outside libraries are optional parts of it.
+- **A program that is used while it runs** is a `live` entry of a unit type. The engine starts it, passes on what is typed, and ends it when the page is left.
 - **The colours of dark mode** are a file in `engine/app/palettes/`, and `engine/app/main.ts` imports the one in use. `grey.css` is the first version, kept as an archive.
 
 Before you change a screen or a diagram, read the [interface guide](.claude/skills/ui/SKILL.md). It holds the rules for colour, motion, wording and accessibility.
@@ -140,5 +191,4 @@ The interfaces are in `engine/types.ts`. Run `npm test` and `npm run types` afte
 ## Not built yet
 
 - Flow diagrams, and diagrams of things that happen at the same time.
-- Rust exercises that use outside libraries.
 - Compiler messages while you type. They appear when you run or check.

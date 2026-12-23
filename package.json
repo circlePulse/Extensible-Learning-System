@@ -13,6 +13,7 @@
     "dev": "node --disable-warning=ExperimentalWarning scripts/dev.ts",
     "check": "node scripts/check.ts",
     "answers": "node scripts/answers.ts",
+    "libraries": "node scripts/libraries.ts",
     "schema": "node scripts/schema.ts",
     "play": "node scripts/play.ts",
     "types": "tsc --noEmit --runExternalCode && svelte-check --fail-on-warnings",

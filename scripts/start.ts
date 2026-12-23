@@ -4,10 +4,12 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { added } from "../engine/library.ts";
 import { findCourses, isBroken, loadCourse } from "../engine/load.ts";
+import { endOnSignals } from "../engine/process.ts";
 import { root } from "../engine/registry.ts";
 import { createApp } from "../engine/server.ts";
 import { openStorage } from "../engine/storage.ts";
 
+endOnSignals();
 const args = process.argv.slice(2), flag = (name: string) => { const i = args.indexOf(name); return i >= 0 && !!args.splice(i, 1); };
 const quiet = flag("--no-open"), port = Number(process.env.PORT ?? 4747);
 

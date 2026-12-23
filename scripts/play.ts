@@ -8,10 +8,12 @@ import { serve } from "@hono/node-server";
 import { chromium } from "playwright-core";
 import { allUnits, findCourses, isBroken, loadCourse } from "../engine/load.ts";
 import { stage, type Player } from "../engine/play.ts";
+import { endOnSignals } from "../engine/process.ts";
 import { root } from "../engine/registry.ts";
 import { createApp } from "../engine/server.ts";
 import { openStorage } from "../engine/storage.ts";
 
+endOnSignals();
 // npm run play -- path/to/course [unit ...]
 // Opens the built app in a real browser and plays every unit from start to end, with right and wrong answers.
 const [given, ...only] = process.argv.slice(2);

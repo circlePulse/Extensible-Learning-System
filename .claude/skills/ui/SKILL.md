@@ -26,6 +26,9 @@ Look in `engine/app/parts/` before you draw something new.
 | --- | --- |
 | A cable, and anything that swings or gets plugged in | `Cord`, `Socket` and `Ropes` from `ropes.svelte.ts` |
 | Results and messages from the app | `.lcd`, or `Display` for the verdict of a check |
+| A program somebody uses while it runs | `RunButton`, `Arguments` and `Console`, with one `LiveRun` for all three. Run and Stop are one button, so the focus stays |
+| What a helping button found (tests, formatter, linter) | `Help`, under a heading with the name of the button. All buttons of one program share one place for results |
+| How the learner's own tests did | `Versions`, and `Broken` once the unit is finished. What is wrong with a version is never sent before that |
 | Program output and code | `.screen`, `CodeView`, `Editor` |
 | Text from a course | `Markdown`. It gives code blocks their colours. Code inside a sentence stays plain |
 | Something recessed, something raised | `.well`, `.panel` |

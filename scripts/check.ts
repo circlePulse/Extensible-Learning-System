@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { bindRunner } from "../engine/bind.ts";
 import { checkCourse } from "../engine/check.ts";
 import { allUnits, findCourses, isBroken, loadCourse } from "../engine/load.ts";
+import { endOnSignals } from "../engine/process.ts";
 
+endOnSignals();
 // npm run check -- path/to/course [unit ...]
 const [given, ...only] = process.argv.slice(2);
 const folders = findCourses(given ? [given] : []), work = mkdtempSync(join(tmpdir(), "els-check-"));

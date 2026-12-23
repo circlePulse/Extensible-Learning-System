@@ -14,8 +14,10 @@ const states: Record<RunReport["state"], string> = {
 // Compares what really happened with what the course promised. Returns every difference.
 export function differences(want: Outcome, got: RunReport): string[] {
   if (got.state === "problem") return [`${got.problem?.title}: ${got.problem?.detail}`];
-  const wanted = !want.builds ? "build-failed" : want.crashes ? "crashed" : "ok";
-  if (got.state !== wanted) return [`Expected: ${states[wanted]}. What happened: ${states[got.state]}${got.state === "build-failed" ? ` (${errorCodes(got).join(", ")})` : ""}.`];
+  const said = got.exited ? `it ended with exit code ${got.exitCode}` : states[got.state];
+  if (want.exitCode !== undefined && !(got.exited && got.exitCode === want.exitCode)) return [`Expected: it ends with exit code ${want.exitCode}. What happened: ${said}${got.state === "build-failed" ? ` (${errorCodes(got).join(", ")})` : ""}.`];
+  const wanted = !want.builds ? "build-failed" : want.crashes || want.exitCode ? "crashed" : "ok";
+  if (got.state !== wanted) return [`Expected: ${states[wanted]}. What happened: ${said}${got.state === "build-failed" ? ` (${errorCodes(got).join(", ")})` : ""}.`];
   const wrong: string[] = [];
   if (want.errorCode) {
     const codes = errorCodes(got);
