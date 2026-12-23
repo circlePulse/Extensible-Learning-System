@@ -44,7 +44,8 @@ for (const folder of findCourses(given ? [given] : [])) {
       try {
         await page.goto(`http://localhost:${port}/#/${loaded.course.id}/unit/${u.id}`);
         await page.locator(`article[data-type="${u.type}"]`).waitFor();
-        const shown = async () => { await page.waitForTimeout(400); return page.locator("article .body").innerText(); }, fresh = await shown();
+        // from the top, because the button "More" of a long task comes and goes with the position
+        const shown = async () => { await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); return page.locator("article .body").innerText(); }, fresh = await shown();
         if (u.optional) {
           const skip = page.locator("[data-action=skip]"), turns = async (status: string) => { await page.locator(`article[data-status=${status}]`).waitFor(); await page.waitForTimeout(100); return openStorage(data).progress(loaded.course.id)[u.id] as string | undefined ?? "new"; };
           await skip.click();
