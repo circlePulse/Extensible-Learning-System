@@ -48,8 +48,8 @@
   const now = $derived(look(scenes[at]));
   // a variable with fields is known by the strongest pointer in it
   const kindOf = (id: string, at = now) => { const parts = [id, ...(at.slots.get(id)?.fields ?? []).map(f => f.id)], mine = at.links.filter(l => parts.includes(l.from)); return (["owns", "exclusive", "shared", "weak", "raw"] as const).find(k => mine.some(l => l.kind === k)); };
-  const said = { owns: "owner", shared: "borrows", exclusive: "borrows to change", weak: "watches", raw: "raw pointer", none: "" };
-  const states = ["", "ended", "owner", "moved", "borrows", "watches", "raw pointer", "borrows to change"]; // from narrow to wide
+  const said = { owns: "owner", shared: "borrows", exclusive: "borrows mutably", weak: "watches", raw: "raw pointer", none: "" };
+  const states = ["", "ended", "owner", "moved", "borrows", "watches", "raw pointer", "borrows mutably"]; // from narrow to wide
   const tag = (v: Slot, at = now) => v.state === "moved" ? "moved" : v.state === "dropped" ? "ended" : said[kindOf(v.id, at) ?? "none"];
 
   // What this step changed. It is lit up for a moment, because the change is what the step is about.
