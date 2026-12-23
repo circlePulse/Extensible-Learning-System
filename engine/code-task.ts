@@ -147,7 +147,8 @@ export async function checkTask(c: CheckContext, t: { name?: string; label: stri
   const names = t.own && c.runner.offers && [...t.starter.some(f => f.editable && !isTest(f.path)) ? [] : [{ title: "the given code", files: t.starter as CodeFile[] }], ...t.own.versions].map(v => ({ title: v.title, has: new Set(c.runner.offers!(v.files.filter(f => !isTest(f.path)))) }));
   if (names) {
     const all = [...new Set(names.flatMap(n => [...n.has]))], differ = all.filter(x => names.some(n => !n.has.has(x)));
-    c.expect(!differ.length, `${t.label}all versions of the code offer the same to the tests`, differ.map(x => `${x} is only in ${names.filter(n => n.has.has(x)).map(n => `“${n.title}”`).join(" and ")}`).join("; "));
+    // only a hint, because two ways of writing the same can look different here
+    if (differ.length) c.note(`${t.label}the versions of the code may not offer the same to the tests: ${differ.map(x => `${x} is only in ${names.filter(n => n.has.has(x)).map(n => `“${n.title}”`).join(" and ")}`).join("; ")}`);
   }
   if (t.style) {
     const never = [...t.style.rules ?? [], ...t.style.formatted ? ["formatted"] : []].filter(r => !felt.has(r));

@@ -163,7 +163,7 @@ async function complaints(change: (task: any) => void) {
   const loaded = parseCourse(c, folder);
   assert.ok(!isBroken(loaded), JSON.stringify(loaded));
   const [done] = await checkCourse(loaded, temp("work"), { only: ["task"] });
-  return done.results.filter(r => !r.ok).map(r => `${r.what}: ${r.detail}`);
+  return done.results.filter(r => !r.ok || r.note).map(r => `${r.what}: ${r.detail}`);
 }
 
 test("the course check accepts a sound task, and finds a broken version that no wrong answer misses", async () => {
@@ -177,9 +177,9 @@ test("the course check finds a version that is not what it says", async () => {
   assert.match(all.join("\n"), /correct answer accepted: Both: also right/);
 });
 
-test("the course check finds names that only some versions have, because a good test could use them", async () => {
+test("the course check points out what only some versions have, because a good test could use it", async () => {
   const task = (t: any) => t.ownTests.versions[0].files[0], first = "pub const FIRST: i32 = 0;";
-  assert.match((await complaints(t => { t.files[1].content += first; })).join("\n"), /all versions of the code offer the same to the tests: const FIRST: i32 is only in “the given code”/);
+  assert.match((await complaints(t => { t.files[1].content += first; })).join("\n"), /the versions of the code may not offer the same to the tests: const FIRST: i32 is only in “the given code”/);
   assert.match((await complaints(t => { task(t).content += "#[derive(Debug)] pub struct Year(pub i32);"; })).join("\n"), /Debug for Year is only in “also right”/);
   assert.deepEqual(await complaints(t => { for (const f of [t.files[1], ...t.ownTests.versions.map((v: any) => v.files[0])]) f.content += first; task(t).content += "fn hidden() {} pub(crate) fn also_hidden() { hidden() }"; }), []);
 });
@@ -189,6 +189,8 @@ test("versions that are the same for a test count as the same, however they are 
   for (const [what, a, b] of [
     ["private things", "pub fn a() {}", "mod x { pub fn h() {} } enum Q { A } #[derive(Debug)] struct R; impl Clone for R {} pub(crate) fn h() {} pub fn a() { x::h() } #[cfg(test)] mod tests { pub fn x() {} }"],
     ["made in a private module and given on", "pub struct P { pub n: u8 } impl P { pub fn a(&self) {} }", "mod x { pub struct Q { pub n: u8, m: u8 } impl Q { pub fn a(&self) {} fn b() {} } } pub use x::Q as P;"],
+    ["a private helper of the same name", "pub fn a() {}", "pub fn a() { x::a() } mod x { pub fn a() {} }"], ["and before it", "pub fn a() {}", "mod x { pub fn a() {} } pub fn a() { x::a() }"],
+    ["nothing comes out", "pub struct P; impl P { pub fn a(&self) {} }", "pub struct P; impl P { pub fn a(self: &Self) -> () {} } impl Drop for P {}"], ["a trait by hand, with a letter", "#[derive(Debug, PartialEq)] pub struct P<T>(T);", "pub struct P<T>(T); impl<T: Debug> Debug for P<T> {} impl<T> PartialEq for P<T> {}"],
     ["one use or two, or all", "mod x { pub fn a() {} pub fn b() {} } pub use x::{a, b};", "mod x { pub fn a() {} pub fn b() {} } pub use x::a; pub use x::b;"],
     ["with a star", "pub fn a() {}", "mod x { pub fn a() {} } pub use x::*;"],
     ["a trait by hand", "#[derive(Clone, Debug)] pub struct P;", "use std::fmt; pub struct P; impl fmt::Debug for P {} impl Clone for P {}"],
@@ -204,8 +206,10 @@ test("whatever a test could feel is a difference between two versions", () => {
     ["pub fn a(x: u8) {}", "pub fn a(x: u16) {}"], ["pub fn a() -> u8 { 1 }", "pub fn a() -> u16 { 1 }"], ["pub fn a(x: &mut u8) {}", "pub fn a(x: &u8) {}"], ["pub fn a<T>(x: T) {}", "pub fn a<T>(x: T, y: T) {}"], ["pub fn a() {}", "fn a() {}"],
     ["pub struct P(pub u8);", "pub struct P(u8);"], ["pub struct P { pub x: u8 }", "pub struct P { x: u8 }"], ["pub enum E { A, B }", "pub enum E { A }"], ["pub enum E { A(u8) }", "pub enum E { A }"], ["#[derive(PartialEq)] pub struct P;", "pub struct P;"],
     ["pub struct P; impl P { pub fn a(self) {} }", "pub struct P; impl P { pub fn a(&self) {} }"], ["pub struct P; pub struct Q; impl P { pub fn a() {} } impl Q { pub fn a() {} }", "pub struct P; pub struct Q; impl P { pub fn a() {} }"],
-    ["pub trait T { fn a(&self); fn b(&self) {} }", "pub trait T { fn a(&self); }"], ["pub struct P; impl From<u8> for P {}", "pub struct P; impl From<u16> for P {}"], ["#[macro_export] macro_rules! m { () => {} }", ""], ["pub const A: u8 = 1;", "pub const A: u16 = 1;"],
+    ["pub trait T { fn a(&self); fn b(&self) {} }", "pub trait T { fn a(&self); }"], ["pub struct P; impl From<u8> for P {}", "pub struct P; impl From<u16> for P {}"], ["#[macro_export] macro_rules! m { () => {} }", ""], ["pub mod x { pub fn a() {} }", "pub mod y { pub fn a() {} }"], ["pub mod x { pub fn a() {} } pub mod y { pub fn a() {} }", "pub mod x { pub fn a() {} } pub mod y {}"], ["pub const A: u8 = 1;", "pub const A: u16 = 1;"],
   ]) assert.notDeepEqual(offered(a), offered(b), a);
+  const whole = "#[derive(Debug)] pub struct P<T> { pub x: Vec<T> } impl<T> From<u8> for P<T> { fn from(x: u8) -> Self { a() } } pub use x::{a, b as c}; pub trait T { fn a(&self); }";
+  for (let n = 0; n < whole.length; n++) offered(whole.slice(0, n)); // code that ends in the middle does not stop it
 });
 
 test("the format wants another right version and a broken one, and a file for the tests", () => {

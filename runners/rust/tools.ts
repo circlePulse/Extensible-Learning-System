@@ -41,16 +41,13 @@ export async function style(job: Job & { rules?: string[] }, o: Options, workFol
   // "force-warn" can't be switched off by a line in the code, or by [lints] in Cargo.toml. With "cap-lints", advice that
   // the code itself calls an error does not stop the linter before it has seen the rest, which includes the tests.
   const after = ["--", "--cap-lints=warn", ...job.rules ? ["-A", "clippy::all", ...job.rules.flatMap(r => ["--force-warn", r])] : []];
-  const look = (...targets: string[]) => build(["clippy", ...targets], slot.folder, slot, o, workFolder, { signal: job.signal, after, testWarnings: true, env: { CLIPPY_CONF_DIR: settings } });
-  let built = await look("--all-targets");
-  // tests or examples of the learner's own that don't build must not keep the linter from the rest
-  if (job.rules && !built.ok && !built.problem && !missing.test(built.doubtful ?? "")) built = await look();
+  // with "keep-going", a part that does not build, such as a test or a second program, does not keep the linter from the rest
+  const built = await build(["clippy", "--all-targets", "--keep-going"], slot.folder, slot, o, workFolder, { signal: job.signal, after, testWarnings: true, env: { CLIPPY_CONF_DIR: settings } });
   if (!built.ok && missing.test(built.doubtful ?? "")) return { ...nothing, state: "problem", problem: notThere("linter", "clippy") };
   if (built.problem) return { ...nothing, state: "problem", problem: built.problem };
   const of = (code = "") => code.startsWith("clippy::"), broken = built.diagnostics.filter(d => d.level === "error" && !of(d.code));
-  if (broken.length) return { ...nothing, state: "build-failed", diagnostics: broken };
   const unknown = built.diagnostics.flatMap(d => ["unknown_lints", "E0602"].includes(d.code ?? "") ? /`(clippy::\w+)`/.exec(d.message)?.[1] ?? [] : []);
   const seen = new Set<string>(), once = (d: { code?: string; spans: unknown }) => { const key = JSON.stringify([d.code, d.spans]); return !seen.has(key) && !!seen.add(key); }; // the same code can be looked at twice, with its tests and without them
   const advice = built.diagnostics.filter(once).filter(d => job.rules ? job.rules.includes(d.code ?? "") : d.code !== "E0602").map(d => ({ ...d, level: "warning" as const }));
-  return { ...nothing, state: "ok", advice, unknown };
+  return { state: broken.length ? "build-failed" : "ok", diagnostics: broken, advice: broken.length && !job.rules ? [] : advice, unknown };
 }

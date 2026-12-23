@@ -1,18 +1,22 @@
 // What a package offers to code outside of it, one line for each thing: functions with the types of what goes in and comes
 // out, types with their public fields, variants and methods, and the traits they have. Two versions of the same code that
-// offer the same can be tried with the same tests. It leaves out what is private, and evens out what makes no difference.
+// offer the same can be tried with the same tests. It leaves out what is private, and evens out most of what makes no
+// difference. Only the compiler could tell for certain, so this can point at something, but it decides nothing.
 import type { CodeFile } from "../../engine/types.ts";
 import { tokens, type Token } from "./outline.ts";
 
-type Thing = { name: string; open: boolean; says: ((name: string) => string)[] }; // open = can be reached from outside
+type Thing = { name: string; path?: string; open: boolean; says: ((name: string) => string)[] }; // open = can be reached from outside
 const pairs: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 
 export function offers(files: Pick<CodeFile, "path" | "content">[]): string[] {
-  const things: Thing[] = [], traits: { of: string; trait: string; name: string }[] = [], given = new Map<string, string>(), reachable = new Set<string>(), found = new Set<string>();
-  const read = files.filter(f => /^src\/.*\.rs$/.test(f.path) && !/^src\/(main\.rs$|bin\/)/.test(f.path)).map(f => ({ all: tokens(f.content), in: f.path.replace(/^src\/|(\/mod)?\.rs$/g, "").split("/").filter(m => m !== "lib") }));
+  try { return read(files); } catch { return []; } // code that ends in the middle. It doesn't build either, and that is said elsewhere
+}
+function read(files: Pick<CodeFile, "path" | "content">[]): string[] {
+  const things: Thing[] = [], traits: { of: string; trait: string; name: string }[] = [], given = new Map<string, string>(), reachable = new Set<string>(), named = new Set<string>(), found = new Set<string>();
+  const sources = files.filter(f => /^src\/.*\.rs$/.test(f.path) && !/^src\/(main\.rs$|bin\/)/.test(f.path)).map(f => ({ all: tokens(f.content), in: f.path.replace(/^src\/|(\/mod)?\.rs$/g, "").split("/").filter(m => m !== "lib") }));
   const reaches = (modules: string[]) => modules.every(m => reachable.has(m));
   // twice, because a module can be opened after it has been read
-  for (const last of [false, true]) for (const f of read) items(f.all, 0, f.all.length, f.in, last);
+  for (const last of [false, true]) for (const f of sources) items(f.all, 0, f.all.length, f.in, last);
 
   function items(t: Token[], i: number, end: number, modules: string[], last: boolean) {
     const open = reaches(modules), is = (n: number, ...texts: string[]) => texts.includes(t[n]?.text);
@@ -33,16 +37,16 @@ export function offers(files: Pick<CodeFile, "path" | "content">[]): string[] {
       return { n, derived, test, macro, pub };
     };
     // a type as it can be compared: without paths, lifetimes and names that only matter inside
-    const type = (from: number, to: number, self = "Self", free: string[] = []) => t.slice(from, to).flatMap((x, k, all) => /^'/.test(x.text) || x.text === "::" || all[k + 1]?.text === "::" && all[k + 2]?.text !== "<" || x.text === "mut" && all[k - 1]?.text !== "&" && !/^'/.test(all[k - 1]?.text ?? "") && all[k - 1]?.text !== "*" ? [] : [x.text === "Self" ? self : free.includes(x.text) ? "_" : x.text]).join(" ").replace(/< ,/g, "<").replace(/ ?< >/g, "").replace(/, ([>)\]])/g, "$1").replace(/ ?([<:;]) ?/g, (_, m) => m === "<" ? m : `${m} `).replace(/([(\[&*]) /g, "$1").replace(/ ([>)\],])/g, "$1");
+    const type = (from: number, to: number, self = "Self", free: string[] = []) => t.slice(from, to).flatMap((x, k, all) => /^'/.test(x.text) || x.text === "::" || all[k + 1]?.text === "::" && all[k + 2]?.text !== "<" || x.text === "mut" && all[k - 1]?.text !== "&" && !/^'/.test(all[k - 1]?.text ?? "") && all[k - 1]?.text !== "*" ? [] : [x.text === "Self" ? self : free.includes(x.text) ? "_" : x.text]).join(" ").replace(/< ,/g, "<").replace(/ ?< >/g, "").replace(/, ([>)\]])/g, "$1").replace(/ ?([<:;]) ?/g, (_, m) => m === "<" ? m : `${m} `).replace(/([(\[&*]) /g, "$1").replace(/ ([>)\],])/g, "$1").replace(/ \+(?=$|[>),])/g, "");
     const names = (from: number) => is(from, "<") ? parts(from + 1, close(from)).map(([a]) => t[is(a, "const") ? a + 1 : a].text) : [];
     const fn = (n: number, self?: string): { name: string; line: (owner?: string) => string; end: number } => { // n is at "fn"
       const name = t[n + 1].text, generic = names(n + 2).some(x => !x.startsWith("'")), open = next(angles(n + 2), "("), shut = close(open), body = next(shut + 1, "{", ";", "where"), done = next(shut + 1, "{", ";");
-      const takes = parts(open + 1, shut).map(([a, b]) => { const colon = next(a, ":"); return colon < b ? type(colon + 1, b, self) : type(a, b, self).replace(/^mut /, ""); }), gives = is(shut + 1, "->") ? type(shut + 2, body, self) : "";
+      const takes = parts(open + 1, shut).map(([a, b]) => { const colon = next(a, ":"); return colon < b ? is(a, "self") || is(a + 1, "self") ? type(colon + 1, b, "self") : type(colon + 1, b, self) : type(a, b, self).replace(/^mut /, ""); }), gives = is(shut + 1, "->") ? type(shut + 2, body, self).replace(/^\(\)$/, "") : "";
       // what is left open can be written in several ways that come to the same, so there only the number counts
       const same = generic || t.slice(open, body).some(x => x.text === "impl") ? `${takes.length} values` : takes.join(", ");
       return { name, line: owner => `fn ${owner ? `${owner}::` : ""}${name}(${same})${gives && !generic && !gives.includes("impl") ? ` -> ${gives}` : gives ? " -> …" : ""}`, end: is(done, "{") ? close(done) + 1 : done + 1 };
     };
-    const add = (name: string, pub: boolean, ...says: Thing["says"]) => { if (last) things.push({ name, open: pub && open, says }); };
+    const add = (name: string, pub: boolean, ...says: Thing["says"]) => { if (last) things.push({ name, path: modules.filter(m => named.has(m)).map(m => `${m}::`).join(""), open: pub && open, says }); };
 
     while (i < end) {
       const { n: at, derived, test, macro, pub } = start(i);
@@ -50,7 +54,7 @@ export function offers(files: Pick<CodeFile, "path" | "content">[]): string[] {
       while (is(n, "async", "unsafe", "extern", "default") || t[n]?.kind === "literal" || (is(n, "const") && is(n + 1, "fn", "unsafe", "async", "extern"))) n++;
       const name = t[n + 1]?.text;
       if (is(n, "mod")) {
-        if (pub) reachable.add(name);
+        if (pub) { reachable.add(name); named.add(name); }
         if (!is(n + 2, "{")) { i = n + 3; continue; }
         i = close(n + 2) + 1;
         if (!test) items(t, n + 3, i - 1, [...modules, name], last);
@@ -59,7 +63,7 @@ export function offers(files: Pick<CodeFile, "path" | "content">[]): string[] {
         if (pub && open) tree(n + 1, i - 1, []);
       } else if (is(n, "fn")) {
         const f = fn(n);
-        if (!test) add(f.name, pub, () => f.line());
+        if (!test) add(f.name, pub, own => f.line().replace(f.name, own));
         i = f.end;
       } else if (is(n, "struct", "enum", "union")) {
         const kind = t[n].text, free = names(n + 2), body = next(angles(n + 2), "{", ";", "("), shut = is(body, ";") ? body : close(body), says: Thing["says"] = [own => `${kind} ${own}`, ...derived.map(d => (own: string) => `${d} for ${own}`)];
@@ -110,9 +114,11 @@ export function offers(files: Pick<CodeFile, "path" | "content">[]): string[] {
     }
   }
 
-  const known = new Map(things.filter(x => !x.name.startsWith(":")).map(x => [x.name, x])), outside = (name: string) => { const x = known.get(name); return given.get(name) ?? (x?.open ? name : undefined); };
-  for (const x of things) { const name = outside(x.name.replace(/^:/, "")); if (name) for (const say of x.says) found.add(say(name)); }
-  for (const x of traits) if (![x.of, x.trait].some(n => known.has(n) && !outside(n))) found.add(x.name);
+  // several can have one name, such as a private helper in a module
+  const known = new Map<string, Thing[]>(); for (const x of things) if (!x.name.startsWith(":")) known.set(x.name, [...known.get(x.name) ?? [], x]);
+  const outside = (name: string) => { const open = known.get(name)?.find(x => x.open); return open ? `${open.path}${name}` : given.get(name); };
+  for (const x of things) { const own = x.name.startsWith(":"), name = own ? outside(x.name.slice(1)) : x.open ? `${x.path}${x.name}` : known.get(x.name)!.some(y => y.open) ? undefined : given.get(x.name); if (name) for (const say of x.says) found.add(say(name)); }
+  for (const x of traits) if (x.trait !== "Drop" && ![x.of, x.trait].some(n => known.has(n) && !outside(n))) found.add(x.name.replace(/^(\w+)<(\w+)> for \2$/, "$1 for $2").replace(/<_(, _)*>$/, ""));
   for (const [name, as] of given) if (!known.has(name)) found.add(`use ${as}`); // from somewhere else, such as a library
   return [...found];
 }

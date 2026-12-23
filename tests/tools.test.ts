@@ -111,12 +111,13 @@ test("the linter also looks at tests, and one rule that counts as an error does 
   assert.deepEqual(await where([lib(`#![deny(clippy::pedantic)]\npub fn one() -> i32 {\n    1\n}\n`), lib(`fn main() {\n    println!("{}", two());\n}\n${bad}`, "src/main.rs")]), ["src/main.rs"]);
   assert.deepEqual(await where([lib(`pub ${bad}`)]), ["src/lib.rs"]); // once, although it is looked at with the tests and without
 });
-test("tests or examples that do not build do not keep the linter from the rest", async () => {
+test("tests, examples or programs that do not build do not keep the linter from the rest", async () => {
   const bad = "pub fn one() -> i32 {\n    return 1;\n}\n", broken = 'fn x() -> i32 {\n    "a"\n}\n', rules = ["clippy::needless_return"];
-  for (const files of [[lib(`${bad}#[cfg(test)]\nmod tests {\n${broken}}\n`)], [lib(bad), lib(broken, "tests/x.rs")], [lib(bad), lib("fn main() { nothing(); }", "examples/x.rs")]]) {
+  for (const files of [[lib(`${bad}#[cfg(test)]\nmod tests {\n${broken}}\n`)], [lib(bad), lib(broken, "tests/x.rs")], [lib(bad), lib("fn main() { nothing(); }", "examples/x.rs")], [lib(bad), lib("fn main() { nothing(); }", "src/main.rs")]]) {
     const r = await runner.style({ files, rules });
-    assert.deepEqual([r.state, r.advice.map(d => d.code)], ["ok", rules], files.at(-1)!.path);
-    assert.equal((await runner.style({ files })).state, "build-failed"); // the button still shows what is wrong
+    assert.deepEqual([r.state, r.advice.map(d => d.code)], ["build-failed", rules], files.at(-1)!.path);
+    const shown = await runner.style({ files }); // the button shows only what is wrong
+    assert.deepEqual([shown.state, shown.advice, shown.diagnostics.length], ["build-failed", [], 1]);
   }
 });
 test("a rule that this linter does not know is reported to the author", async () => {
