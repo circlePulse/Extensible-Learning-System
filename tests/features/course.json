@@ -4142,6 +4142,199 @@
      }
     }
    ]
+  },
+  {
+   "id": "deeper",
+   "title": "Going deeper",
+   "goal": "Use tools that not everybody has, and leave out what you don't need.",
+   "units": [
+    {
+     "id": "seen-slowly",
+     "type": "lesson",
+     "title": "Seen slowly",
+     "optional": true,
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "This program nearly always prints 2. That doesn't make it right. Press **Deep check**, which runs it in Miri."
+      },
+      {
+       "type": "program",
+       "files": [
+        {
+         "path": "src/main.rs",
+         "content": "static mut COUNT: u32 = 0;\n\nfn main() {\n    let other = std::thread::spawn(|| unsafe { COUNT += 1 });\n    unsafe { COUNT += 1 };\n    other.join().unwrap();\n    println!(\"{}\", unsafe { COUNT });\n}\n",
+         "editable": true
+        }
+       ],
+       "actions": [
+        "run",
+        "watch"
+       ],
+       "outcome": {
+        "builds": true,
+        "stdout": "2\n"
+       },
+       "finds": "Data race detected"
+      },
+      {
+       "type": "prose",
+       "text": "The same count, with a type that threads may share."
+      },
+      {
+       "type": "program",
+       "files": [
+        {
+         "path": "src/main.rs",
+         "content": "use std::sync::atomic::{AtomicU32, Ordering};\n\nstatic COUNT: AtomicU32 = AtomicU32::new(0);\n\nfn main() {\n    let other = std::thread::spawn(|| COUNT.fetch_add(1, Ordering::Relaxed));\n    COUNT.fetch_add(1, Ordering::Relaxed);\n    other.join().unwrap();\n    println!(\"{}\", COUNT.load(Ordering::Relaxed));\n}\n",
+         "editable": true
+        }
+       ],
+       "actions": [
+        "run",
+        "watch"
+       ],
+       "outcome": {
+        "builds": true,
+        "stdout": "2\n"
+       }
+      }
+     ]
+    },
+    {
+     "id": "look-again",
+     "type": "exercise",
+     "mode": "fix",
+     "title": "All tests pass, and still",
+     "optional": true,
+     "prompt": "`Keep` holds a text on the heap. Every ordinary test passes, but it doesn't give all of its memory back.\n\nMend it, so that every piece of memory is given back exactly once, whether the text is taken or not. How you do it is up to you, as long as `new` and `take` can still be used in the same way.",
+     "files": [
+      {
+       "path": "src/lib.rs",
+       "from": "code/keep/start.rs",
+       "editable": true
+      }
+     ],
+     "tests": [
+      {
+       "path": "tests/keep.rs",
+       "content": "use exercise::Keep;\n\n#[test]\nfn gives_the_text_back_once() {\n    let mut keep = Keep::new(String::from(\"salt\"));\n    assert_eq!(keep.take().as_deref(), Some(\"salt\"));\n    assert_eq!(keep.take(), None);\n}\n\n#[test]\nfn two_of_them_do_not_mix() {\n    let (mut a, mut b) = (Keep::new(String::from(\"a\")), Keep::new(String::from(\"b\")));\n    assert_eq!(b.take().as_deref(), Some(\"b\"));\n    assert_eq!(a.take().as_deref(), Some(\"a\"));\n}\n"
+      }
+     ],
+     "watched": {
+      "tests": [
+       {
+        "path": "tests/memory.rs",
+        "content": "use exercise::Keep;\n\n#[test]\nfn after_it_was_taken() {\n    let mut keep = Keep::new(String::from(\"salt\"));\n    assert_eq!(keep.take().as_deref(), Some(\"salt\"));\n    assert_eq!(keep.take(), None);\n}\n\n#[test]\nfn without_taking_it() {\n    let _keep = Keep::new(String::from(\"salt\"));\n}\n"
+       }
+      ]
+     },
+     "hints": [
+      "Two things ask for memory: the text itself, and the box around it.",
+      "What happens to a `Keep` that nobody takes anything from?"
+     ],
+     "mustReject": [
+      {
+       "title": "Only `take` is mended",
+       "why": "A `Keep` that nobody takes from still loses everything.",
+       "caughtBy": "Miri",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "/// Keeps a text on the heap until somebody takes it.\npub struct Keep {\n    at: *mut String,\n}\n\nimpl Keep {\n    pub fn new(text: String) -> Keep {\n        Keep { at: Box::into_raw(Box::new(text)) }\n    }\n\n    /// Gives the text back, once.\n    pub fn take(&mut self) -> Option<String> {\n        if self.at.is_null() {\n            return None;\n        }\n        let text = unsafe { Box::from_raw(self.at) };\n        self.at = std::ptr::null_mut();\n        Some(*text)\n    }\n}\n"
+        }
+       ]
+      },
+      {
+       "title": "It never forgets the pointer",
+       "why": "The second `take` uses memory that is free already.",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "/// Keeps a text on the heap until somebody takes it.\npub struct Keep {\n    at: *mut String,\n}\n\nimpl Keep {\n    pub fn new(text: String) -> Keep {\n        Keep { at: Box::into_raw(Box::new(text)) }\n    }\n\n    /// Gives the text back, once.\n    pub fn take(&mut self) -> Option<String> {\n        if self.at.is_null() {\n            return None;\n        }\n        Some(*unsafe { Box::from_raw(self.at) })\n    }\n}\n\nimpl Drop for Keep {\n    fn drop(&mut self) {\n        if !self.at.is_null() {\n            drop(unsafe { Box::from_raw(self.at) });\n        }\n    }\n}\n"
+        }
+       ]
+      }
+     ],
+     "trials": {
+      "from": "code/keep/trials.rs"
+     },
+     "solutions": [
+      {
+       "title": "A box in both places",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "/// Keeps a text on the heap until somebody takes it.\npub struct Keep {\n    at: *mut String,\n}\n\nimpl Keep {\n    pub fn new(text: String) -> Keep {\n        Keep { at: Box::into_raw(Box::new(text)) }\n    }\n\n    /// Gives the text back, once.\n    pub fn take(&mut self) -> Option<String> {\n        if self.at.is_null() {\n            return None;\n        }\n        let text = unsafe { Box::from_raw(self.at) };\n        self.at = std::ptr::null_mut();\n        Some(*text)\n    }\n}\n\nimpl Drop for Keep {\n    fn drop(&mut self) {\n        if !self.at.is_null() {\n            drop(unsafe { Box::from_raw(self.at) });\n        }\n    }\n}\n"
+        }
+       ]
+      },
+      {
+       "title": "Dropping takes it",
+       "tradeoff": "Shorter, and there is only one place that frees anything.",
+       "files": [
+        {
+         "path": "src/lib.rs",
+         "content": "/// Keeps a text on the heap until somebody takes it.\npub struct Keep {\n    at: *mut String,\n}\n\nimpl Keep {\n    pub fn new(text: String) -> Keep {\n        Keep { at: Box::into_raw(Box::new(text)) }\n    }\n\n    /// Gives the text back, once.\n    pub fn take(&mut self) -> Option<String> {\n        if self.at.is_null() {\n            return None;\n        }\n        let at = std::mem::replace(&mut self.at, std::ptr::null_mut());\n        Some(*unsafe { Box::from_raw(at) })\n    }\n}\n\nimpl Drop for Keep {\n    fn drop(&mut self) {\n        self.take();\n    }\n}\n"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "written-out",
+     "type": "lesson",
+     "title": "Written out",
+     "optional": true,
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "A macro and a derive both write code for you. Press **Expand code** to read what they wrote."
+      },
+      {
+       "type": "program",
+       "files": [
+        {
+         "path": "src/main.rs",
+         "content": "#[derive(Clone)]\nstruct Point {\n    x: i32,\n}\n\nmacro_rules! twice {\n    ($what:expr) => {\n        $what + $what\n    };\n}\n\nfn main() {\n    let p = Point { x: 4 };\n    println!(\"{}\", twice!(p.clone().x));\n}\n",
+         "editable": true
+        }
+       ],
+       "actions": [
+        "run",
+        "expand"
+       ],
+       "outcome": {
+        "builds": true,
+        "stdout": "8\n"
+       },
+       "expands": [
+        "Clone for Point",
+        "p.clone().x + p.clone().x"
+       ]
+      },
+      {
+       "type": "check",
+       "question": {
+        "id": "how-often",
+        "kind": "choice",
+        "ask": "How often does `twice!(p.clone().x)` clone the point?",
+        "options": [
+         {
+          "text": "Once",
+          "why": "The macro repeats the code, not its result."
+         },
+         {
+          "text": "Twice",
+          "correct": true,
+          "why": "The expanded code says `p.clone().x` two times."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
   }
  ]
 }
