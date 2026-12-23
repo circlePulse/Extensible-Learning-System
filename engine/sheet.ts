@@ -32,6 +32,7 @@ export function whyItSaysSo(v: Verdict): string {
   return [
     ...failed.map(t => [`${testName(t.name)}: ${t.state === "timed-out" ? "too slow" : t.state}`, t.called && `  Called: ${t.called}`, t.expected !== undefined && `  Expected: ${t.expected}\n  Got: ${t.got}`, t.message && `  ${t.message}`].filter(Boolean).join("\n")),
     ...(v.own?.state === "ok" ? v.own.versions.flatMap((r, i) => r.tests.map(t => `${versionName(v.own!, i)}, ${testName(t.name)}: ${t.message ?? t.state}`)) : []),
+    ...(v.watched && v.watched.state !== "ok" ? [...v.watched.findings.map(d => d.rendered.trimEnd()), ...v.watched.state === "failed" ? [v.watched.output] : v.watched.state === "too-slow" ? [`${v.watched.by} did not finish in time.`] : []] : []),
     ...v.differences, ...new Set(errors), ...(v.style?.advice.map(d => d.rendered.trimEnd()) ?? []), ...(v.style?.skipped.map(s => `${s.path} tells the formatter to leave some of it alone: ${s.by}`) ?? []),
   ].map(cut).join("\n\n");
 }
@@ -45,6 +46,7 @@ export function whatTheAppShows(v: Verdict): string {
   if (v.own?.state === "no-tests") return "there are no tests yet";
   if (v.own?.state === "only-mine") return "the tests only fit the learner's own code";
   if (v.own?.state === "ok") return misses(v.own).map(i => `${versionName(v.own!, i)} was ${v.own!.versions[i].right ? "not accepted" : "not caught"}`).join(", ");
+  if (v.watched && v.watched.state !== "ok") return `all ${total} tests pass, but ${v.watched.by} ${{ found: "finds a hidden mistake", failed: "sees a test fail", cannot: "can't follow the code", "too-slow": "does not finish in time", "build-failed": "can't build it", problem: "does not work here" }[v.watched.state]}${v.watched.findings[0] ? `: ${v.watched.findings[0].message}` : ""}`;
   if (v.style) return `it works, but the style is not there yet: ${caughtBy(v).join(", ")}`;
   if (v.differences.length) return `“${v.differences.join(" ").replace(/\.$/, "")}”`;
   if (v.tests?.state === "tests-do-not-fit") return `the code compiles, but the tests cannot use it (${caughtBy(v).join(", ")})`;

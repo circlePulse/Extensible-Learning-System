@@ -8,7 +8,7 @@ import type { Attempt, CodeFile } from "./types.ts";
 export const dataFolder = process.env.ELS_DATA ?? join(homedir(), "els-data");
 
 // from the least to the most settled
-export const statuses = ["started", "review", "done"] as const;
+export const statuses = ["started", "skipped", "review", "done"] as const;
 export type Status = typeof statuses[number];
 export type CheckResult = { what: string; ok: boolean; detail?: string; note?: boolean }; // note = something for the author, and not a check
 export type SavedCheck = { unit: string; hash: string; version: string; ok: boolean; results: CheckResult[]; at: string };
@@ -149,6 +149,11 @@ export function openStorage(folder = dataFolder) {
     record: (course: string, unit: string, action: string, data: unknown) => { q.record.run(course, unit, action, JSON.stringify(data), now()); },
     progress: (course: string): Record<string, Status> => Object.fromEntries(q.progress.all(course).map((r: any) => [r.unit, r.status])),
     setProgress: (course: string, unit: string, status: Status) => { q.setProgress.run(course, unit, status, now()); },
+    // Marks a unit that the learner leaves out, or takes the mark away. Whatever they did in it stays.
+    skip: (course: string, unit: string, on: boolean) => {
+      if (on) q.setProgress.run(course, unit, "skipped", now());
+      else { q.dropProgress.run(course, unit); if (used(course).includes(unit)) q.setProgress.run(course, unit, "started", now()); }
+    },
     draft: (course: string, unit: string): CodeFile[] | undefined => { const r = q.draft.get(course, unit) as any; return r && JSON.parse(r.files); },
     setDraft: (course: string, unit: string, files: CodeFile[] | null) => { files ? q.setDraft.run(course, unit, JSON.stringify(files), now()) : q.dropDraft.run(course, unit); },
     setting: (name: string): any => { const r = q.setting.get(name) as any; return r && JSON.parse(r.value); },

@@ -20,7 +20,7 @@
   import Solutions from "../../engine/app/parts/Solutions.svelte";
   import Tests from "../../engine/app/parts/Tests.svelte";
   import Versions from "../../engine/app/parts/Versions.svelte";
-  import { toolNames, toolsBusy } from "../../engine/app/tools.ts";
+  import { toolNames, toolsBusy, toolsSay } from "../../engine/app/tools.ts";
   import type { Help as Answer, Tool } from "../../engine/assist.ts";
   import { problemOf, unfit, type Verdict } from "../../engine/code-task.ts";
   let { unit, language, act, live, reload }: ScreenProps = $props();
@@ -102,7 +102,7 @@
   }
   async function dispute(note: string) { if (await act("dispute", { milestone: checked, note })) await reload(); }
   const problem = $derived(verdict && problemOf(verdict));
-  const diagnostics = $derived(verdict ? [...verdict.tests?.diagnostics ?? [], ...verdict.own?.diagnostics ?? []] : ran ? program.report?.diagnostics ?? [] : help?.tool === "test" ? help.tests.diagnostics : help?.tool === "style" ? [...help.style.diagnostics, ...help.style.advice] : []);
+  const diagnostics = $derived(verdict ? [...verdict.tests?.diagnostics ?? [], ...verdict.own?.diagnostics ?? []] : ran ? program.report?.diagnostics ?? [] : help?.tool === "test" ? help.tests.diagnostics : help?.tool === "style" ? [...help.style.diagnostics, ...help.style.advice] : help?.tool === "watch" ? [...help.watch.diagnostics, ...help.watch.findings] : help?.tool === "expand" ? help.expand.diagnostics : []);
 </script>
 
 <svelte:window onfocus={look} />
@@ -131,7 +131,7 @@
       <div class={["results", { stale }]} data-verdict={busy ? "busy" : ran ? "ran" : help ? "helped" : !verdict ? "none" : verdict.problem ? "problem" : verdict.passed ? "passed" : "failed"}>
         {#if (busy && busy !== "run") || !(ran || help || verdict?.problem || busy) || stale}
           <Display verdict={busy ? "busy" : ran || help || verdict?.problem ? "old" : !verdict ? "none" : verdict.passed ? "passed" : "failed"} stale={stale && !busy} title={busy || !verdict || verdict.problem ? "" : verdict.passed ? "Milestone reached" : "Not yet"}>
-            {#if busy}<p>{busy === "format" ? "Tidying up your code" : busy === "style" ? "Asking the linter about your code" : "Compiling and testing your code"}</p>
+            {#if busy}<p>{busy === "check" ? "Compiling and testing your code" : toolsSay[busy as Tool]}</p>
             {:else if !verdict && !ran && !help}<p>Checking a milestone also tests the ones before it.</p>
             {:else if stale}<p>You changed the code since this result.</p>{/if}
           </Display>
@@ -144,7 +144,7 @@
             <Report report={{ diagnostics: [...verdict.tests?.diagnostics ?? [], ...verdict.own?.diagnostics ?? []] }} ran={false} apart={unfit(verdict)} warn={verdict.own?.state === "no-tests"} />
             {#if !verdict.passed && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
           {:else if ran}<section aria-label="Result"><h2 class="result-name">Run</h2><Console run={program} typing /></section>
-          {:else if help}<section aria-label="Result"><h2 class="result-name">{toolNames[help.tool]}</h2><Help {help} /></section>{/if}
+          {:else if help}<section aria-label="Result"><h2 class="result-name">{toolNames[help.tool]}</h2><Help {help} {language} /></section>{/if}
         </div>
       </div>
     </div>

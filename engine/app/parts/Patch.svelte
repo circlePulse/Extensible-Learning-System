@@ -3,7 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { path, Ropes, type Wanted } from "../ropes.svelte.ts";
   import Cord from "./Cord.svelte";
-  let { done, cord }: { done: boolean; cord: string } = $props();
+  let { done, skipped = false, cord }: { done: boolean; skipped?: boolean; cord: string } = $props(); // skipped: the way on is open, but nothing went through here
   const loose: [number, number] = [52, 26], home: [number, number] = [112, 14];
   const ropes = new Ropes<Wanted>();
   let first = true, sent = $state(0);
@@ -11,10 +11,10 @@
   onDestroy(() => ropes.stop());
 </script>
 
-<svg viewBox="0 0 126 48" width="126" height="48" aria-hidden="true" class={{ done }}>
+<svg viewBox="0 0 126 48" width="126" height="48" aria-hidden="true" class={{ done: done && !skipped }}>
   {#each [14, 112] as x}<circle class="ring" cx={x} cy="14" r="9" /><circle class="hole" cx={x} cy="14" r="5" />{/each}
   {#each ropes.all as r (r.key)}
-    <Cord d={path(r)} core={cord} width={5.5} pulse={sent} />
+    <Cord d={path(r)} core={cord} width={5.5} dash={skipped ? "1 8" : undefined} pulse={skipped ? undefined : sent} />
     <circle class="plug" cx={r.a[0]} cy={r.a[1]} r="6" style:fill={cord} /><circle class="plug" cx={r.b[0]} cy={r.b[1]} r="6" style:fill={cord} />
   {/each}
 </svg>

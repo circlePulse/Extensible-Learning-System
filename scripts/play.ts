@@ -45,6 +45,14 @@ for (const folder of findCourses(given ? [given] : [])) {
         await page.goto(`http://localhost:${port}/#/${loaded.course.id}/unit/${u.id}`);
         await page.locator(`article[data-type="${u.type}"]`).waitFor();
         const shown = async () => { await page.waitForTimeout(400); return page.locator("article .body").innerText(); }, fresh = await shown();
+        if (u.optional) {
+          const skip = page.locator("[data-action=skip]"), turns = async (status: string) => { await page.locator(`article[data-status=${status}]`).waitFor(); await page.waitForTimeout(100); return openStorage(data).progress(loaded.course.id)[u.id] as string | undefined ?? "new"; };
+          await skip.click();
+          t.expect(await turns("skipped") === "skipped" && await page.locator("nav.turn .button.main").count() === 1, "it can be skipped, and the next unit is offered");
+          await page.reload(); await skip.click();
+          t.expect(await turns("new") === "new" && await shown() === fresh, "skipping it can be taken back");
+          if (await page.locator(".lacks").count()) { console.log(`· ${u.id} could only be skipped, because a tool that it needs is not installed here`); await page.close(); continue; }
+        }
         await ((await import(pathToFileURL(join(root, "units", u.type, "play.ts")).href)).default as Player)(page, u, t);
         t.expect(await t.status() === "done", "finished at the end");
         t.expect(openStorage(data).progress(loaded.course.id)[u.id] === "done", "the progress is saved");

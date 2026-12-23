@@ -27,6 +27,7 @@ export async function checkCourse(loaded: LoadedCourse, workFolder: string, o: {
       const context: CheckContext = { runner, many, expect: (ok, what, detail) => { results.push(ok ? { ok, what } : { ok, what, detail }); }, note: what => { results.push({ ok: true, what, note: true }); } };
       try {
         await unitType(unit.type).check(unit, context);
+        if (!unit.optional && unitType(unit.type).needs?.(unit).includes("watch")) context.note("it needs a tool that not everybody has, so it should be optional");
       } catch (e) { results.push({ ok: false, what: "the check itself", detail: (e as Error).message }); }
       const done = { unit: id, hash: hashes[id], ok: results.every(r => r.ok), results };
       all.push(done);

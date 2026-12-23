@@ -13,6 +13,8 @@ import { memoryRules } from "./memory-rules.ts";
 import { format, style } from "./tools.ts";
 import { flowEvidence } from "./flow-evidence.ts";
 import { timelineEvidence } from "./watch.ts";
+import { expand } from "./expand.ts";
+import * as miri from "./miri.ts";
 import { offers } from "./offers.ts";
 import { flowLines, timelineLines } from "./step-lines.ts";
 import { tryTests } from "./trial-tests.ts";
@@ -116,6 +118,11 @@ async function setup(raw: unknown, workFolder: string, needs: Needs = {}): Promi
   const extra = (name: string, found: string, part: string) => tools.push({ name, ok: !!found, found: found || undefined, needed: "the one that comes with Rust", some: true, fix: found ? undefined : `Run \`rustup component add ${part}\` in Terminal, then reload this page.` });
   if (needs.format) extra("Formatter", rustfmt, "rustfmt");
   if (needs.style) extra("Linter", clippy, "clippy");
+  if (needs.watch) {
+    // getting ready takes half a minute the first time. This page does not wait for it, but asks again
+    const found = await miri.version(), late = found ? await Promise.race([miri.ready().then(p => p ?? "ready" as const), new Promise<undefined>(r => setTimeout(r, 300))]) : undefined;
+    tools.push({ name: "Miri", ok: late === "ready", found: late === "ready" ? found : undefined, needed: "an extra install, to look for hidden mistakes", some: true, optional: true, busy: !!found && !late, fix: !found ? miri.install : late && late !== "ready" ? `${late.title}. ${late.detail}` : undefined });
+  }
   if (needs.libraries && recent && cargo) {
     const l = needs.libraries, names = Object.keys(l.list), before = await stateOf(l);
     // Fetching and building can take a minute. This page does not wait for it, but asks again.
@@ -145,6 +152,9 @@ const runner: Runner = {
   tryTests: queued(tryTests),
   format: (files, o, folder, trusted) => format(files, o as Options, folder, trusted),
   style: queued(style),
+  watch: queued(miri.watch),
+  watchMissing: miri.missing,
+  expand: queued(expand),
   libraries: { entry, lock, lockFile: "Cargo.lock", ready: async l => { const r = await makeReady(l); return r.ok ? undefined : r.problem; } },
   projectFiles: (name, o, l) => [{ path: "Cargo.toml", content: manifest(packageName(name), o as Options, l) }, { path: ".gitignore", content: "target/\n" }, ...l ? [{ path: "Cargo.lock", content: l.lock }] : []],
   testProblems,

@@ -128,6 +128,10 @@
             "type": "string"
            }
           },
+          "optional": {
+           "type": "boolean",
+           "const": true
+          },
           "type": {
            "type": "string",
            "const": "exercise"
@@ -567,6 +571,45 @@
             ]
            }
           },
+          "watched": {
+           "type": "object",
+           "properties": {
+            "tests": {
+             "minItems": 1,
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "path": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+               },
+               "content": {
+                "type": "string"
+               },
+               "from": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(\\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+               },
+               "editable": {
+                "default": false,
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "path"
+              ],
+              "additionalProperties": false
+             }
+            }
+           },
+           "required": [
+            "tests"
+           ],
+           "additionalProperties": false
+          },
           "style": {
            "type": "object",
            "properties": {
@@ -592,7 +635,9 @@
             "enum": [
              "test",
              "format",
-             "style"
+             "style",
+             "watch",
+             "expand"
             ]
            }
           }
@@ -633,6 +678,10 @@
            "items": {
             "type": "string"
            }
+          },
+          "optional": {
+           "type": "boolean",
+           "const": true
           },
           "type": {
            "type": "string",
@@ -779,7 +828,9 @@
                   "run",
                   "test",
                   "format",
-                  "style"
+                  "style",
+                  "watch",
+                  "expand"
                  ]
                 }
                },
@@ -847,6 +898,17 @@
                 "const": true
                },
                "advice": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                 "type": "string"
+                }
+               },
+               "finds": {
+                "type": "string",
+                "minLength": 1
+               },
+               "expands": {
                 "minItems": 1,
                 "type": "array",
                 "items": {
@@ -2977,6 +3039,10 @@
             "type": "string"
            }
           },
+          "optional": {
+           "type": "boolean",
+           "const": true
+          },
           "type": {
            "type": "string",
            "const": "predict"
@@ -3190,6 +3256,10 @@
             "type": "string"
            }
           },
+          "optional": {
+           "type": "boolean",
+           "const": true
+          },
           "type": {
            "type": "string",
            "const": "project"
@@ -3311,7 +3381,9 @@
             "enum": [
              "test",
              "format",
-             "style"
+             "style",
+             "watch",
+             "expand"
             ]
            }
           },
@@ -3556,6 +3628,10 @@
             "type": "string"
            }
           },
+          "optional": {
+           "type": "boolean",
+           "const": true
+          },
           "type": {
            "type": "string",
            "const": "quiz"
@@ -3727,6 +3803,10 @@
            "items": {
             "type": "string"
            }
+          },
+          "optional": {
+           "type": "boolean",
+           "const": true
           },
           "type": {
            "type": "string",

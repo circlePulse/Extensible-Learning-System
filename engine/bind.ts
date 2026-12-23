@@ -33,7 +33,7 @@ export function bindRunner(course: Pick<Course, "runner"> & Partial<Course>, sha
     const bound: BoundRunner = {
       setup: () => {
         const tools = new Set(units.flatMap(u => unitType(u.type).needs?.(u) ?? []));
-        return runner.setup(options, workFolder, { format: tools.has("format"), style: tools.has("style"), libraries: units.some(u => u.libraries) ? libraries(Object.keys(course.libraries ?? {})) : undefined });
+        return runner.setup(options, workFolder, { format: tools.has("format"), style: tools.has("style"), watch: tools.has("watch"), libraries: units.some(u => u.libraries) ? libraries(Object.keys(course.libraries ?? {})) : undefined });
       },
       run: j => runner.run(job(j), options, workFolder).catch(e => ({ ...problem(e), stdout: "", stderr: "" })),
       test: j => runner.test(job(j), options, workFolder).catch(e => ({ ...problem(e), tests: [] })),
@@ -42,6 +42,9 @@ export function bindRunner(course: Pick<Course, "runner"> & Partial<Course>, sha
       offers: runner.offers,
       format: (files, trusted) => (runner.format ?? cannot("formatter"))(files, options, workFolder, trusted).catch(e => ({ ...problem(e), files: [] })),
       style: j => (runner.style ?? cannot("linter"))(job(j), options, workFolder).catch(e => ({ ...problem(e), advice: [], unknown: [] })),
+      watch: j => (runner.watch ?? cannot("tool that looks for hidden mistakes"))(job(j), options, workFolder).catch(e => ({ ...problem(e), by: "", findings: [], output: "" })),
+      expand: j => (runner.expand ?? cannot("way to expand code"))(job(j), options, workFolder).catch(e => ({ ...problem(e), code: "" })),
+      missingFor: async unit => unitType(unit.type).needs?.(unit).includes("watch") ? runner.watchMissing?.() : undefined,
       for: unit => unit.libraries ? bind(libraries(unit.libraries, unitType(unit.type).mayAddLibraries)) : bound,
       librariesMissing: async () => use && runner.libraries!.ready(use),
       projectFiles: name => runner.projectFiles?.(name, options, use) ?? [],

@@ -130,17 +130,23 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
     const loaded = course(c), { only } = z.strictObject({ only: z.array(z.string()).optional() }).parse(await c.req.json());
     const setup = await runnerOf(loaded).setup();
     if (!setup.ok) throw new Refused(409, "The setup is not complete, so the course cannot be checked yet.");
-    const chosen = allUnits(loaded.course).map(u => u.id).filter(id => !only || only.includes(id)), needy = allUnits(loaded.course).filter(u => u.libraries && chosen.includes(u.id));
+    const chosen = allUnits(loaded.course).map(u => u.id).filter(id => !only || only.includes(id)), runner = runnerOf(loaded), named = allUnits(loaded.course).filter(u => chosen.includes(u.id)), needy = named.filter(u => u.libraries);
+    const without = (await Promise.all(named.map(async u => ({ unit: u, missing: await runner.missingFor(u) })))).filter(w => w.missing);
     return streamText(c, async stream => {
       const missing = needy.length ? await runnerOf(loaded).for(needy[0]).librariesMissing() : undefined, now = standing(loaded);
       if (missing) {
         await stream.writeln(JSON.stringify({ fault: `${needy.length} ${needy.length === 1 ? "unit" : "units"} could not be checked. ${missing.title}. ${missing.detail}` }));
         for (const u of needy) await stream.writeln(JSON.stringify({ id: u.id, title: u.title, ...now(u.id) }));
       }
+      if (without.length) {
+        await stream.writeln(JSON.stringify({ fault: `${without.length} optional ${without.length === 1 ? "unit" : "units"} could not be checked. ${without[0].missing!.title}. ${without[0].missing!.detail}` }));
+        for (const { unit: u } of without) await stream.writeln(JSON.stringify({ id: u.id, title: u.title, ...now(u.id) }));
+      }
+      const out = new Set([...missing ? needy : [], ...without.map(w => w.unit)].map(u => u.id));
       const stop = new AbortController(), titles = new Map(allUnits(loaded.course).map(u => [u.id, u.title]));
       stream.onAbort(() => stop.abort());
       let writing: Promise<unknown> = Promise.resolve();
-      await checkCourse(loaded, workFolder, { only: missing ? chosen.filter(id => !needy.some(u => u.id === id)) : only, libraryFolder, signal: stop.signal, onDone: r => {
+      await checkCourse(loaded, workFolder, { only: out.size ? chosen.filter(id => !out.has(id)) : only, libraryFolder, signal: stop.signal, onDone: r => {
         storage.setCheck(loaded.course.id, { ...r, version: setup.version });
         writing = writing.then(() => stream.writeln(JSON.stringify({ id: r.unit, title: titles.get(r.unit), state: r.ok ? "passed" : "failed", version: setup.version, results: r.results })));
       } });
@@ -172,9 +178,18 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
   app.get("/api/courses/:course/units/:unit", async c => {
     const loaded = course(c), u = unit(loaded, c), k = loaded.course.id, check = standing(loaded)(u.id);
     storage.setSetting(`last:${k}`, u.id);
-    const about = { id: u.id, type: u.type, label: unitType(u.type).label, title: u.title, status: storage.progress(k)[u.id], check };
+    const missing = await runnerOf(loaded).missingFor(u);
+    const about = { id: u.id, type: u.type, label: unitType(u.type).label, title: u.title, optional: u.optional, missing, status: storage.progress(k)[u.id], check };
     if (check.state !== "passed") return c.json(about);
     return c.json({ ...about, view: await unitType(u.type).view(u, contextFor(loaded, u)), draft: storage.draft(k, u.id) });
+  });
+
+  // Leaves out a unit that the course does not insist on, or takes it up again. A unit that is settled already stays as it is.
+  app.post("/api/courses/:course/units/:unit/skip", async c => {
+    const loaded = course(c), u = unit(loaded, c), k = loaded.course.id, { skip } = z.strictObject({ skip: z.boolean() }).parse(await c.req.json()), before = storage.progress(k)[u.id];
+    if (skip && !u.optional) throw new Refused(409, "This unit can't be skipped.");
+    if (skip ? before === undefined || before === "started" : before === "skipped") storage.skip(k, u.id, skip);
+    return c.json({ status: storage.progress(k)[u.id], used: storage.used(k).includes(u.id) });
   });
 
   // Something that keeps a unit busy, as far as a reset is concerned.
@@ -236,7 +251,7 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
       // the course may change or lose this unit later, so an answer that is set aside carries its task along
       if (record !== undefined) storage.record(k, u.id, name, name === "dispute" ? { ...record, from: origin(loaded, u), task: type.task?.(u, record) } : record);
       const before = storage.progress(k)[u.id];
-      const status: Status = before === "done" || type.finished(u, storage.attempts(k, u.id)) ? "done" : name === "dispute" || before === "review" ? "review" : "started";
+      const status: Status = before === "done" || type.finished(u, storage.attempts(k, u.id)) ? "done" : name === "dispute" || before === "review" ? "review" : before === "skipped" ? "skipped" : "started"; // looking into a skipped unit does not take it up again
       if (record !== undefined && status !== before) storage.setProgress(k, u.id, status);
       return c.json({ result, status: record !== undefined ? status : before, used: storage.used(k).includes(u.id) });
     });

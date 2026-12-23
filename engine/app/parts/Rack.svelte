@@ -38,7 +38,7 @@
         {#each module.units as u, i (u.id)}
           {const state = $derived(u.check !== "passed" ? "held" : u.status ?? "new")}
           <li class={state}>
-            {#if passed(u) && i < module.units.length - 1}<svg class="cord" viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true"><path class="edge" pathLength="1" d="M12 0C1 30 1 70 12 100" /><path class="core" pathLength="1" d="M12 0C1 30 1 70 12 100" /></svg>{/if}
+            {#if passed(u) && i < module.units.length - 1}<svg class="cord" viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">{#if u.status === "skipped"}<path class="dots" d="M12 0C1 30 1 70 12 100" />{:else}<path class="edge" pathLength="1" d="M12 0C1 30 1 70 12 100" /><path class="core" pathLength="1" d="M12 0C1 30 1 70 12 100" />{/if}</svg>{/if}
             <a href="#/{course.id}/unit/{u.id}" aria-current={u.id === unit ? "page" : undefined}>
               <span class={["jack", { plug: passed(u) || passed(module.units[i - 1]), tick: u.status === "done" }]}>{#if u.status === "done"}<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3.8 7.3 2.2 2.3 4.2-4.9" /></svg>{/if}</span>
               <span class="name">{u.title}<span class="hidden">, {u.label}, {{ done: "finished", review: "set aside", skipped: "skipped", started: "started", new: "new", held: "held back" }[state]}</span></span>
@@ -81,7 +81,7 @@
   .tick::after { inset: 4px } .tick svg { position: absolute; z-index: 1; inset: 4px; width: 16px; fill: none; stroke: #14181a; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round }
   [aria-current] .jack { box-shadow: 0 0 0 2.5px var(--own) } .review .jack { box-shadow: 0 0 0 2.5px #62a0ff } .held .jack { box-shadow: 0 0 0 2.5px #ff8a72 }
   .started .jack:not(.plug) { background: radial-gradient(circle, #ff8a50 0 3px, #050607 4px 4.6px, #59656a 6px 8.4px, #363f43 9px 11px, #0000 11.6px) }
-  .cord { position: absolute; z-index: 1; left: 8px; top: 20px; width: 24px; height: 100%; overflow: visible; pointer-events: none } .cord path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: draw .6s var(--out) both } .edge { stroke: #0b0d0e; stroke-width: 7 } .core { stroke: var(--cord); stroke-width: 4 } .skipped .core { stroke-dasharray: none; stroke-width: 2; opacity: .6 } .skipped .name { opacity: .7 } @keyframes draw { from { stroke-dashoffset: 1 } }
+  .cord { position: absolute; z-index: 1; left: 8px; top: 20px; width: 24px; height: 100%; overflow: visible; pointer-events: none } .cord path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: draw .6s var(--out) both } .edge { stroke: #0b0d0e; stroke-width: 7 } .core { stroke: var(--cord); stroke-width: 4 } .cord .dots { stroke: var(--cord); stroke-width: 4; stroke-dasharray: .1 7; animation: none } .skipped .name { opacity: .7 } @keyframes draw { from { stroke-dashoffset: 1 } }
   .higher section + section { margin-top: 18px } .higher .part { padding: 6px 8px } .tally { font: 500 12px/1.7 var(--fm); font-stretch: 85%; color: var(--rmut) } .full { color: var(--cord) }
   .map { margin-top: 18px; padding-inline: 8px } .map a { color: #a9caff }
 </style>

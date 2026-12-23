@@ -63,10 +63,14 @@ const task = {
     .refine(o => o.versions.some(v => !v.right), "needs a broken version").optional(),
 };
 // buttons that help with the code but do not judge it
-export const tool = z.enum(["test", "format", "style"]);
+// test = the tests in the code. watch = a slow run that finds hidden mistakes, with an optional tool. expand = the code that macros become
+export const tool = z.enum(["test", "format", "style", "watch", "expand"]);
 const tools = z.array(tool).min(1).optional();
 // how the code has to look. Only the named rules of the linter count, because a newer one may have more of them
 const style = z.strictObject({ rules: z.array(z.string()).min(1).optional(), formatted: z.literal(true).optional() }).refine(s => s.rules || s.formatted, "give rules or formatted").optional();
+
+// Tests that run once more under a tool that sees hidden mistakes. It is many times slower, so they are tests of their own
+const watched = z.strictObject({ tests: z.array(file).min(1) }).optional();
 
 function kit(kinds: DiagramKind[]) {
   const diagram = z.discriminatedUnion("kind", kinds.map(k => z.strictObject({
@@ -84,13 +88,14 @@ function kit(kinds: DiagramKind[]) {
     })).min(1),
   }).superRefine((d: any, ctx) => { for (const message of k.problems?.(d) ?? []) ctx.addIssue({ code: "custom", message }); })) as any);
   // libraries: which of the course's libraries every program in this unit can use
-  const base = { id, title: z.string().min(1), concepts: z.array(id).default([]), libraries: z.array(z.string()).min(1).optional() };
-  return { z, id, md, file, files, outcome, traced, oneFate, question, solutions, task, tools, style, diagram, base };
+  // optional: a learner may skip this unit, and the module still counts as finished
+  const base = { id, title: z.string().min(1), concepts: z.array(id).default([]), libraries: z.array(z.string()).min(1).optional(), optional: z.literal(true).optional() };
+  return { z, id, md, file, files, outcome, traced, oneFate, question, solutions, task, tools, style, watched, diagram, base };
 }
 export type Kit = ReturnType<typeof kit>;
 
 export type Diagram = { kind: string; chart?: any; proof?: { path: string; content: string }; program?: { path: string; content: string }; leavesOut?: string[]; steps: { line?: number; title?: string; note: string; output?: string; scene: any }[] };
-export type Unit = { id: string; type: string; title: string; concepts: string[]; libraries?: string[]; [field: string]: any };
+export type Unit = { id: string; type: string; title: string; concepts: string[]; libraries?: string[]; optional?: true; [field: string]: any };
 export type Module = { id: string; part?: string; title: string; goal: string; units: Unit[] };
 export type Course = {
   formatVersion: 1; id: string; title: string; summary: string;

@@ -6,11 +6,12 @@
   import { LiveRun } from "../../engine/app/live.svelte.ts";
   import Arguments from "../../engine/app/parts/Arguments.svelte";
   import Console from "../../engine/app/parts/Console.svelte";
+  import Display from "../../engine/app/parts/Display.svelte";
   import Files, { type Tab } from "../../engine/app/parts/Files.svelte";
   import Help from "../../engine/app/parts/Help.svelte";
   import RunButton from "../../engine/app/parts/RunButton.svelte";
   import { still } from "../../engine/app/ropes.svelte.ts";
-  import { toolNames, toolsBusy } from "../../engine/app/tools.ts";
+  import { toolNames, toolsBusy, toolsSay } from "../../engine/app/tools.ts";
   import type { Help as Answer, Tool } from "../../engine/assist.ts";
   import type { SourceFile } from "../../engine/types.ts";
   type Block = { files: SourceFile[]; actions: ("run" | Tool)[]; args?: string[]; typing: boolean };
@@ -24,7 +25,7 @@
   const tools = $derived(block.actions.filter(a => a !== "run")), canRun = $derived(block.actions.includes("run"));
   const mine = () => files.filter(f => !f.readonly).map(({ path, content }) => ({ path, content }));
   const now = $derived(JSON.stringify(files.map(f => f.content))), stale = $derived(!!last && !busy && !run.busy && judged !== now);
-  const diagnostics = $derived(stale ? [] : last === "run" ? run.report?.diagnostics ?? [] : help?.tool === "test" ? help.tests.diagnostics : help?.tool === "style" ? [...help.style.diagnostics, ...help.style.advice] : []);
+  const diagnostics = $derived(stale ? [] : last === "run" ? run.report?.diagnostics ?? [] : help?.tool === "test" ? help.tests.diagnostics : help?.tool === "style" ? [...help.style.diagnostics, ...help.style.advice] : help?.tool === "watch" ? [...help.watch.diagnostics, ...help.watch.findings] : help?.tool === "expand" ? help.expand.diagnostics : []);
 
   function change(path: string, content: string) { files = files.map(f => f.path === path ? { ...f, content } : f); }
   async function start() {
@@ -59,8 +60,8 @@
     <div role="group" bind:this={result} class={["result", { stale }]} data-result={busy || run.busy ? "busy" : last} aria-label="Result">
       <h2 class="result-name">{last === "run" ? "Run" : toolNames[last]}{#if stale}<small>You changed the code since this result.</small>{/if}</h2>
       {#if last === "run"}<Console {run} typing={block.typing} />
-      {:else if help}<Help {help} />
-      {:else}<p role="status">{toolsBusy[last]}</p>{/if}
+      {:else if help}<Help {language} {help} />
+      {:else}<Display verdict="busy"><p>{toolsSay[last]}</p></Display>{/if}
     </div>
   {/if}
 </div>

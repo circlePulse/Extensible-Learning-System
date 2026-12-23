@@ -21,7 +21,7 @@
   });
   async function check(only?: string[]) {
     fault = ""; waiting = only ?? rows.map(r => r.id);
-    try { await lines(`courses/${course.id}/checks`, only ? { only } : {}, (r: Row & { fault?: string }) => { if (r.fault) fault = r.fault; else rows = rows.map(x => x.id === r.id ? r : x); if (r.id) waiting = waiting.filter(w => w !== r.id); }); }
+    try { await lines(`courses/${course.id}/checks`, only ? { only } : {}, (r: Row & { fault?: string }) => { if (r.fault) fault = [fault, r.fault].filter(Boolean).join("\n\n"); else rows = rows.map(x => x.id === r.id ? r : x); if (r.id) waiting = waiting.filter(w => w !== r.id); }); }
     catch (e) { fault = (e as Error).message; }
     waiting = [];
     await refresh();
@@ -52,7 +52,8 @@
   {:else}
     <ul class="plain gap tools">
       {#each setup.tools as t}
-        <li><span><b>{t.name}</b><br><span class="small">{t.found ?? `Needs ${t.needed}`}</span>{#if t.busy}<p role="status">Fetching this from the internet and getting it ready. It happens once and can take a minute.</p>{:else if t.fix}<Markdown text={t.fix} />{/if}{#if !t.ok && !t.busy && t.some}<p class="small">Only some units need it. The others work without it.</p><p><button class="link" onclick={() => { setup = undefined; look(); }}>Look again</button></p>{/if}</span><b class={["state", t.ok ? "yes" : t.busy ? "wait" : "no"]}><i></i>{t.ok ? "Ready" : t.busy ? "Fetching" : "Missing"}</b></li>
+        <li><b>{t.name}</b><b class={["state", t.ok ? "yes" : t.busy ? "wait" : t.optional ? "off" : "no"]}><i></i>{t.ok ? "Ready" : t.busy ? "Fetching" : t.optional ? "Not installed" : "Missing"}</b>
+          <div><p class="small">{t.found ?? `Needs ${t.needed}`}</p>{#if t.busy}<p role="status">Fetching this from the internet and getting it ready. It happens once and can take a minute.</p>{:else if t.fix}<Markdown text={t.fix} />{/if}{#if !t.ok && !t.busy && t.some}<p class="small">{t.optional ? "Only optional units need it. They can be skipped, and the others work without it." : "Only some units need it. The others work without it."}</p><p><button class="link" onclick={() => { setup = undefined; look(); }}>Look again</button></p>{/if}</div></li>
       {/each}
     </ul>
   {/if}
@@ -61,7 +62,7 @@
   <div class="head"><h1>Course check</h1><button class="button main" disabled={!setup?.ok || waiting.length > 0} onclick={() => check()}>{waiting.length ? `Checking, ${waiting.length} to go…` : "Check everything"}</button></div>
   <p class="gap md">Every unit is tested with the real compiler before you see it. Listed correct answers must be accepted, listed wrong answers must be rejected, and code must do what the lesson says. A unit that fails is held back. Coding tasks are tried with many answers, so checking everything takes several minutes.</p>
   {#if total.length}<p class="gap" role="status"><b class={bad ? "no" : "yes"}>{total.length - bad} of {total.length} checks passed on this computer.</b></p>{/if}
-  {#if fault}<p class="slip alert gap" role="alert">{fault}</p>{/if}
+  {#if fault}<div class="slip alert gap" role="alert"><Markdown text={fault} /></div>{/if}
   <div class="gap">
     {#each groups as g (g.id)}
       {#if g.title}
@@ -76,8 +77,8 @@
 
 <style>
   .head { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap }
-  .tools li { display: flex; justify-content: space-between; gap: 20px; align-items: start } .tools .small { margin: 0 }
-  .state { display: inline-flex; align-items: center; gap: 9px } .state i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--err) } .yes i { background: #27b566; box-shadow: 0 0 8px #27b56688 } .wait i { background: var(--own); animation: wait 1s ease-in-out infinite alternate } @keyframes wait { from { opacity: .25 } }
+  .tools li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px } .tools li > div { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere } .tools .small { margin: 0 }
+  .state { display: inline-flex; align-items: center; gap: 9px } .state i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--err) } .yes i { background: #27b566; box-shadow: 0 0 8px #27b56688 } .off i { background: light-dark(#0b101338, #ffffff30); box-shadow: inset 0 1px 2px #0006 } .wait i { background: var(--own); animation: wait 1s ease-in-out infinite alternate } @keyframes wait { from { opacity: .25 } }
   summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; list-style: none } summary::-webkit-details-marker { display: none } summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 -4px 0 2px; border: solid var(--mut); border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate .2s var(--out) } details[open] > summary::before { rotate: 45deg } summary > :first-child { flex: 1 }
   .module { margin-top: 10px; padding: 6px 18px; border-radius: 9px; background: var(--pn2); box-shadow: inset 0 2px 5px #0b101326 } .module > summary { min-height: 40px; font-weight: 640 } .module > :global(ul) { padding-bottom: 8px }
   .results { padding: 0 0 6px 20px; font-size: 16px } .results li { border: 0; padding: 2px 0 } code { font-size: 13px; white-space: pre-wrap }

@@ -31,6 +31,10 @@ Look in `engine/app/parts/` before you draw something new.
 | A few numbers to read at a glance, such as the progress on the map | `.lcd` |
 | A program somebody uses while it runs | `RunButton`, `Arguments` and `Console`, with one `LiveRun` for all three. Run and Stop are one button, so the focus stays |
 | What a helping button found (tests, formatter, linter) | `Help`, under a heading with the name of the button. All buttons of one program share one place for results |
+| A tool that is at work | `Display` with `busy` and the words from `toolsSay` in `tools.ts` |
+| What the slow run found | `Watched`. The tool's message goes on the orange glass, whole. It says "Hidden mistake" and gives no number, because one mistake can show up in several tests |
+| Leaving out an optional unit | `Skip`, beside `Reset`. While a unit is skipped, the same button takes it up again and `Reset` is hidden. The line above the title says "skipped", and its cable is dotted wherever it is drawn |
+| A tool that is not installed | A `.slip` with `.alert`, with the command to install it in a block of its own. If only optional units need the tool, its lamp on the page Setup is grey and not red |
 | How the learner's own tests did | `Versions`, and `Broken` once the unit is finished. What is wrong with a version is never sent before that |
 | Code | `CodeView`, `Editor` |
 | Text from a course | `Markdown`. It gives code blocks their colours. Code inside a sentence stays plain |
