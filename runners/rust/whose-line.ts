@@ -7,15 +7,16 @@ type Spot = { sure: string[]; maybe: string[] }; // the words that name what the
 const closes: Record<string, string> = { ")": "(", "]": "[", "}": "{" }, opens = new Set(Object.values(closes));
 const small = new Set(["a", "an", "the", "of", "and", "in", "on", "to"]);
 const parts = (s: string) => s.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").toLowerCase().match(/\p{L}+|\d+/gu) ?? [];
-const wordsOf = (x: Named) => new Set([...parts(x.id), ...parts(x.name).filter((w, _, all) => all.length < 2 || !small.has(w))]);
+const wordsOf = (name: string) => parts(name).filter((w, i, all) => i === all.length - 1 || !small.has(w)); // "a cook", but also "thread A"
 
 // Who a line names, out of these, although the picture says it is about somebody else
 export class Names {
   private own = new Map<string, Set<string>>();
   private all: Named[];
-  constructor(all: Named[]) {
+  constructor(all: Named[], code: string) {
     this.all = all;
-    const words = new Map(all.map(x => [x.id, wordsOf(x)]));
+    // nobody sees an id, so it only counts where the program knows none of the names
+    const has = new Set(said(tokens(code))), known = all.some(x => wordsOf(x.name).some(w => has.has(w))), words = new Map(all.map(x => [x.id, new Set(wordsOf(known ? x.name : x.id))]));
     for (const [id, mine] of words) this.own.set(id, new Set([...mine].filter(w => ![...words].some(([other, theirs]) => other !== id && theirs.has(w)))));
   }
   name = (id: string) => this.all.find(x => x.id === id)?.name ?? id;

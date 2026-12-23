@@ -73,7 +73,7 @@ export async function timelineEvidence(d: Timeline, code: string, tools: Tools):
 }
 // Whether the lines name whoever the picture shows on them
 function named(c: Chart, code: string) {
-  const lanes = new Names(c.groups.flatMap(g => g.lanes)), things = new Names(c.things ?? []);
+  const lanes = new Names(c.groups.flatMap(g => g.lanes), code), things = new Names(c.things ?? [], code);
   return misnamed(lanes, [
     ...starters(lanes, code, c.events.flatMap(e => e.does === "start" ? [{ id: e.lane, line: e.line }] : [])),
     ...c.events.flatMap(e => e.does === "wait" && e.for && e.line ? [{ ids: [e.for].flat(), spot: before(code, e.line, ["join", "await"]), line: e.line, what: `"${lanes.name(e.lane)}" waits for "${[e.for].flat().map(lanes.name).join('" and "')}"` }] : []),

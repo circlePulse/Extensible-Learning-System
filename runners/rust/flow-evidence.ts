@@ -124,7 +124,7 @@ async function channel(d: Flow, code: string, tools: Tools, passing: Passing[], 
   const { places, pipes } = d.chart, queues = places.filter(p => p.role === "queue"), starts = places.filter(p => p.role !== "queue" && p.line), main = places.filter(p => p.role !== "queue" && !p.line);
   if (queues.length !== 1 || places.some(p => p.role === "stage")) return unsure("only one channel between threads can be watched");
   if (main.length > 1) return { doubts: [`${main.map(p => `"${p.id}"`).join(" and ")} have no line, but only one of them can be the main thread. The others need the line where their thread starts`] };
-  const threads = new Names(places.filter(p => p.role !== "queue")), names = misnamed(threads, starters(threads, code, starts)), kinds = kindsIn(outline(code).shapes);
+  const threads = new Names(places.filter(p => p.role !== "queue"), code), names = misnamed(threads, starters(threads, code, starts)), kinds = kindsIn(outline(code).shapes);
   if (names.wrong.length) return { doubts: names.wrong };
   const queue = queues[0].id, takers = pipes.filter(p => p[0] === queue).map(p => p[1]);
   if (takers.length !== 1) return unsure("a channel has only one receiver");

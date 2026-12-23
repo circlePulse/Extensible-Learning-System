@@ -170,6 +170,9 @@ test("the names on a line belong to what the picture shows there", async () => {
   lie("the locks are swapped", kitchen, both("ann", "ben", "board", "knife"), /"ann" takes "board" on line 8, but that line is about "knife"/);
   const plain = kitchen.replace("let ann", "let first").replace("ann.join", "first.join").replace("let ben", "let second").replace("ben.join", "second.join");
   truth("the program has other names", plain, both("ann", "ben", "knife", "board"));
+  const called = (ann: string, ben: string) => { const d = both("ann", "ben", "knife", "board"); d.chart.groups[0].lanes.forEach((l: any) => { l.name = { ann, ben }[l.id as string] ?? l.id; }); return d; };
+  truth("nobody sees the ids", kitchen.replaceAll("ann", "ben_").replaceAll("ben.", "ann.").replaceAll("let ben ", "let ann ").replaceAll("ben_", "ben"), called("Ben", "Ann"));
+  lie("nobody sees the ids, and the names are swapped", kitchen, called("the ben", "an ann"), /"the ben" starts on line 7, but that line is about "an ann"/);
   // whoever is spoken to can be named too, so one such line alone is no proof
   const greets = `${U}fn greet(who: &str) { println!("Hello {who}"); }\nfn main() {\n    let h = thread::spawn(|| greet("Ben"));\n    h.join().unwrap();\n    thread::spawn(|| println!("Hi")).join().unwrap();\n}\n`;
   open("a line that names somebody else", greets, lanes("main ann ben", "0 ann start @6 by=main\n1 main wait @7 for=ann\n2 ann end\n3 ben start @8 by=main\n4 main wait @8 for=ben\n5 ben end\n6 main end", { out: { 2: "Hello Ben\n", 5: "Hello Ben\nHi\n" } }), /whether "ann" starts on line 6, because that line names "ben"/);
