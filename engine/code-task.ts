@@ -15,7 +15,7 @@ export type Verdict = {
   tests?: TestReport;
   run?: RunReport;
   own?: TrialReport; // how the learner's own tests did
-  style?: { advice: Diagnostic[]; untidy: string[]; unknown: string[]; unjudged?: true; problem?: Problem }; // only looked at when the rest is right
+  style?: { advice: Diagnostic[]; untidy: string[]; skipped: { path: string; by: string }[]; unknown: string[]; unjudged?: true; problem?: Problem }; // only looked at when the rest is right
   differences: string[];
   notes: { code: string; note: string }[];
 };
@@ -30,13 +30,15 @@ export function learnerFiles(starter: SourceFile[], given: CodeFile[], mayAdd: b
 }
 
 const isTest = (path: string) => path.startsWith("tests/");
-// The learner's own tests are the file that the task names, and what it may share with others in a folder below. Other
-// files may hold tests for things that only their code has.
-const isOwnTest = (path: string, own: OwnTests) => path === own.path || /^tests\/.+\//.test(path);
+// The learner's own tests are the file that the task names, what it may share with others in a folder below, and anything
+// beside it that is no code. Other code may hold tests for things that only their code has.
+const kindOf = (path: string) => /\.[^./]+$/.exec(path)?.[0];
+const isOwnTest = (path: string, own: OwnTests) => path === own.path || /^tests\/.+\//.test(path) || (isTest(path) && kindOf(path) !== kindOf(own.path));
 export type Task = {
   name?: string; files: CodeFile[]; folder?: string; tests: CodeFile[]; expect?: Outcome; slot?: string;
   own?: OwnTests; // "files" holds the learner's tests, together with the code they are for
   style?: StyleRules; editable?: string[]; // whose style counts. All files, if not given
+  theirs?: boolean; // the code that the tests are for is the learner's own
   solutions?: CodeFile[][]; // whole answers that are known to be right, for when the tools themselves have changed
 };
 
@@ -45,18 +47,18 @@ export async function judge(runner: BoundRunner, o: Task, errorNotes: Record<str
   const tests = o.tests.length ? await runner.test({ ...job, tests: o.tests }) : undefined;
   const run = o.expect ? await runner.run(job) : undefined;
   const wrong = run && run.state !== "problem" ? differences(o.expect!, run) : [];
-  const own = o.own && await runner.tryTests({ ...job, files: [], folder: undefined, tests: o.files.filter(f => isOwnTest(f.path, o.own!)), versions: versionsOf(o) });
+  const own = o.own && await runner.tryTests({ ...job, folder: undefined, tests: o.files.filter(f => isOwnTest(f.path, o.own!)), versions: versionsOf(o) });
   const codes = [...new Set([...(tests?.diagnostics ?? []), ...(run?.diagnostics ?? []), ...(own?.diagnostics ?? [])].filter(d => d.level === "error").flatMap(d => d.code ?? []))];
   const problem = [tests?.state, run?.state, own?.state].some(s => s === "problem" || s === "task-at-fault");
   const works = !problem && (!tests || tests.state === "passed") && !wrong.length && (!own || (own.state === "ok" && !misses(own).length));
   const style = works && o.style ? await judgeStyle(runner, o) : undefined;
   return {
-    passed: works && (!style || !!style.unjudged || !(style.problem || style.advice.length || style.untidy.length)), problem: problem || !!style?.problem,
+    passed: works && (!style || !!style.unjudged || !(style.problem || style.advice.length || style.untidy.length || style.skipped.length)), problem: problem || !!style?.problem,
     tests, run, own, style, differences: wrong, notes: codes.filter(c => errorNotes[c]).map(code => ({ code, note: errorNotes[code] })),
   };
 }
 const versionsOf = (o: Task): Version[] => [
-  { files: o.files.filter(f => !isTest(f.path)), folder: o.folder, right: true, mine: !!o.folder || !o.editable || o.editable.some(p => !isTest(p)) },
+  { files: o.files.filter(f => !isTest(f.path)), folder: o.folder, right: true, mine: !!o.folder || !!o.theirs },
   ...o.own!.versions.map(v => ({ files: v.files, right: v.right })),
 ];
 // the versions that were judged wrongly, by their place in the list
@@ -72,14 +74,15 @@ export const versionName = (r: TrialReport, i: number) => {
 async function judgeStyle(runner: BoundRunner, o: Task): Promise<NonNullable<Verdict["style"]>> {
   const mine = (path: string) => !o.editable || o.editable.includes(path);
   const look = async (files: CodeFile[]): Promise<NonNullable<Verdict["style"]>> => {
-    const formatted = o.style!.formatted ? await runner.format(files.filter(f => mine(f.path) || f.path.endsWith(".toml"))) : undefined;
+    // what counts as tidy is for the course to say, so settings of the learner's own don't count
+    const formatted = o.style!.formatted ? await runner.format(files.filter(f => mine(f.path) || f.path.endsWith(".toml")), files.map(f => f.path).filter(p => !mine(p))) : undefined;
     const advised = o.style!.rules ? await runner.style({ name: o.name, files, slot: o.slot, rules: o.style!.rules }) : undefined;
-    return { advice: advised?.advice.filter(d => d.spans.some(s => s.primary && mine(s.path))) ?? [], unknown: advised?.unknown ?? [], untidy: formatted?.files.map(f => f.path) ?? [], problem: formatted?.problem ?? advised?.problem };
+    return { advice: advised?.advice.filter(d => d.spans.some(s => s.primary && mine(s.path))) ?? [], unknown: advised?.unknown ?? [], untidy: formatted?.files.map(f => f.path) ?? [], skipped: formatted?.skipped ?? [], problem: formatted?.problem ?? advised?.problem };
   };
   const found = await look(o.files);
   // A newer linter can be stricter about the same rule, or a newer formatter can want something else. Then the
   // answers that were right when the course was made fail as well, and nobody's style is judged.
-  if (!found.problem && (found.advice.length || found.untidy.length)) for (const s of o.solutions ?? []) {
+  if (!found.problem && !found.skipped.length && (found.advice.length || found.untidy.length)) for (const s of o.solutions ?? []) {
     const { advice, untidy } = await look(s);
     if (advice.length || untidy.length) return { ...found, advice: [], untidy: [], unjudged: true };
   }
@@ -91,7 +94,7 @@ export const caughtBy = (v: Verdict, titles: string[] = []): string[] => [
   ...[...v.tests?.diagnostics ?? [], ...v.own?.diagnostics ?? []].filter(d => d.level === "error").map(d => d.code ?? `“${d.message}”`),
   ...(v.run ? errorCodes(v.run) : []),
   ...(v.own?.state === "ok" ? misses(v.own).map(i => titles[i] ?? `version ${i + 1}`) : v.own?.state === "no-tests" ? ["no tests"] : v.own?.state === "only-mine" ? ["only mine"] : []),
-  ...new Set(v.style?.advice.map(d => d.code!) ?? []), ...(v.style?.untidy.length ? ["formatted"] : []),
+  ...new Set(v.style?.advice.map(d => d.code!) ?? []), ...(v.style?.untidy.length || v.style?.skipped.length ? ["formatted"] : []),
 ];
 
 export const problemOf = (v: Verdict) => v.tests?.problem ?? v.run?.problem ?? v.own?.problem ?? v.style?.problem;
@@ -107,17 +110,17 @@ const fewestTrials = 10;
 // The promise behind every coding task: starters fail, listed solutions pass, listed wrong answers are caught.
 export async function checkTask(c: CheckContext, t: { name?: string; label: string; starter: SourceFile[]; tests: CodeFile[]; earlier?: CodeFile[]; expect?: Outcome; own?: OwnTests; style?: StyleRules; solutions: Solution[]; mustReject: Reject[]; trials?: Trials }) {
   const all = [...(t.earlier ?? []), ...t.tests], editable = t.starter.filter(f => f.editable).map(f => f.path), titles = t.own && ["the code that comes with the task", ...t.own.versions.map(v => v.title)];
-  const task = (files: CodeFile[], tests = all): Task => ({ name: t.name, files, tests, expect: t.expect, own: t.own, style: t.style, editable });
+  const task = (files: CodeFile[], tests = all): Task => ({ name: t.name, files, tests, expect: t.expect, own: t.own, style: t.style, editable, theirs: t.starter.some(f => f.editable && !isTest(f.path)) });
   // tests are written for code that works, so in such a task every answer comes with the code of the first solution
   const base = t.own ? merge(t.starter, t.solutions[0].files) : t.starter;
-  const unreliable = c.runner.testProblems(t.tests), unknown = new Set<string>(), alone = new Set<number>(); // alone: broken versions that a listed answer misses, while it gets all others right
+  const unreliable = c.runner.testProblems(t.tests), unknown = new Set<string>(), alone = new Set<number>(), felt = new Set<string>(); // alone: broken versions that a listed answer misses, while it gets all others right. felt: rules of style that a listed answer breaks, while it keeps the others
   c.expect(!unreliable.length, `${t.label}the tests do not depend on anything that varies`, unreliable.join("; "));
   const start = await judge(c.runner, task(merge(t.starter), t.tests));
   c.expect(!start.passed && !start.problem, `${t.label}the starting code does not pass yet`, describe(start, titles));
-  const learnFrom = (v: Verdict) => { const missed = v.own?.state === "ok" ? misses(v.own) : []; if (missed.length === 1) alone.add(missed[0]); for (const u of v.style?.unknown ?? []) unknown.add(u); };
+  const learnFrom = (v: Verdict, wrong = true) => { const missed = v.own?.state === "ok" ? misses(v.own) : []; if (missed.length === 1) alone.add(missed[0]); for (const u of v.style?.unknown ?? []) unknown.add(u); if (wrong && v.style && !v.style.unjudged) { const broke = caughtBy({ ...v, tests: undefined, run: undefined, own: undefined }); if (broke.length === 1) felt.add(broke[0]); } };
   for (const s of t.solutions) {
     const v = await judge(c.runner, task(merge(t.starter, s.files)));
-    learnFrom(v);
+    learnFrom(v, false);
     c.expect(v.passed, `${t.label}correct answer accepted: ${s.title}`, describe(v, titles));
     const warnings = [...(v.tests?.diagnostics ?? []), ...(t.expect?.builds ? v.run?.diagnostics ?? [] : []), ...(v.own?.diagnostics ?? [])].filter(d => d.level === "warning");
     c.expect(!warnings.length, `${t.label}no compiler warnings: ${s.title}`, warnings.map(w => w.message).join("; "));
@@ -134,12 +137,22 @@ export async function checkTask(c: CheckContext, t: { name?: string; label: stri
   const wrongly: Record<"accepted" | "rejected", string[]> = { accepted: [], rejected: [] };
   await c.many([...accept.map(a => ({ ...a, want: true })), ...reject.map(a => ({ ...a, want: false }))], async ({ title, content, files = [], want }, runner) => {
     const v = await judge(runner, task(merge(base, content.trim() || !files.length ? [{ path: place, content }] : [], files)));
-    learnFrom(v);
+    learnFrom(v, !want);
     if (v.problem || v.passed !== want) wrongly[want || v.problem ? "rejected" : "accepted"].push(`${title} (${describe(v, titles)})`);
   });
   c.expect(accept.length >= fewestTrials && reject.length >= fewestTrials, `${t.label}at least ${fewestTrials} more right and ${fewestTrials} more wrong answers are tried`, `there are ${accept.length} and ${reject.length}`);
   c.expect(!wrongly.rejected.length, `${t.label}${accept.length} more right answers accepted`, wrongly.rejected.join("\n"));
   c.expect(!wrongly.accepted.length, `${t.label}${reject.length} more wrong answers rejected`, wrongly.accepted.join("\n"));
+  // Two versions with different names would make a good test fit one and not the other, and nobody could tell the learner why.
+  const names = t.own && c.runner.publicNames && [...t.starter.some(f => f.editable && !isTest(f.path)) ? [] : [{ title: "the given code", files: t.starter as CodeFile[] }], ...t.own.versions].map(v => ({ title: v.title, has: new Set(c.runner.publicNames!(v.files.filter(f => !isTest(f.path)))) }));
+  if (names) {
+    const all = [...new Set(names.flatMap(n => [...n.has]))], differ = all.filter(x => names.some(n => !n.has.has(x)));
+    c.expect(!differ.length, `${t.label}all versions of the code offer the same to the tests`, differ.map(x => `${x} is only in ${names.filter(n => n.has.has(x)).map(n => `“${n.title}”`).join(" and ")}`).join("; "));
+  }
+  if (t.style) {
+    const never = [...t.style.rules ?? [], ...t.style.formatted ? ["formatted"] : []].filter(r => !felt.has(r));
+    c.expect(!never.length, `${t.label}for every rule of style, there is a wrong answer that breaks only that one`, never.join(", "));
+  }
   if (t.style?.rules) c.expect(!unknown.size, `${t.label}the linter knows every rule`, [...unknown].join(", "));
   // a version that every wrong answer catches anyway, or misses together with another one, shows nothing by itself
   const never = t.own?.versions.flatMap((v, i) => v.right || alone.has(i + 1) ? [] : [v.title]);

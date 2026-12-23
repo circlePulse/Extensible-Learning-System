@@ -4,7 +4,7 @@ import { join, relative, sep } from "node:path";
 import { run as start, type Finished } from "../../engine/process.ts";
 import type { CodeFile, Diagnostic, Job, Libraries, Problem } from "../../engine/types.ts";
 import { buildSeconds, forBuilding, write, type Options } from "./environment.ts";
-import { dependencyLines, discard, makeReady, mend, offline, seedTarget } from "./libraries.ts";
+import { dependencyLines, discard, makeReady, mend, noInternet, offline, seedTarget } from "./libraries.ts";
 
 export const track = { path: "tests/track/mod.rs", content: readFileSync(join(import.meta.dirname, "track.rs"), "utf8") };
 
@@ -126,13 +126,11 @@ let lastGood = -Infinity; // when a build last succeeded
 
 export async function build(command: string[], at: string, slot: Slot, o: Options, workFolder: string, more: { signal?: AbortSignal; testWarnings?: boolean; after?: string[]; env?: NodeJS.ProcessEnv } = {}): Promise<Built> {
   const l = slot.libraries, once = async (extra: NodeJS.ProcessEnv = {}) => readBuild(await start("cargo", [...command, "--message-format=json", "--quiet", ...more.after ?? []], { cwd: at, env: forBuilding(slot.target, { ...slot.env, ...more.env, ...extra }), seconds: buildSeconds, signal: more.signal }), slot.root, more);
+  const anew = async () => { const ready = await makeReady(l!); if (!ready.ok) return; rmSync(slot.target, { recursive: true, force: true }); seedTarget(ready, slot.target); return once(); };
   let built = await once();
   // The ready-made libraries, or this place's copy of them, may have been damaged. A new copy costs little. A mistake in
   // Cargo.toml comes without a message of the compiler, so it does not lead here.
-  if (l && (built.crashed || (built.doubtful && built.diagnostics.length))) {
-    const ready = await mend(l);
-    if (ready.ok) { rmSync(slot.target, { recursive: true, force: true }); seedTarget(ready, slot.target); built = await once(); }
-  }
+  if (l && (built.crashed || (built.doubtful && built.diagnostics.length))) { await mend(l); built = await anew() ?? built; }
   // A project may bring in more, if there is internet. Without it, the first answer names the library that is missing.
   let unreachable = false;
   if (l?.others && notHere.test(built.doubtful ?? "")) {
@@ -145,7 +143,10 @@ export async function build(command: string[], at: string, slot: Slot, o: Option
   // Is it the code, or the computer? If a tiny program that is known to be good does not build either, it is the computer.
   const recently = performance.now() - lastGood < 60_000;
   if (built.doubtful || !recently) {
-    const detail = await inTurn(`${slot.root}-trial`, () => tryOut(o, workFolder, `${relative(workFolder, slot.root)}-trial`, slot.libraries));
+    const works = () => inTurn(`${slot.root}-trial`, () => tryOut(o, workFolder, `${relative(workFolder, slot.root)}-trial`, slot.libraries));
+    let detail = await works();
+    // with libraries, that has thrown them away, and new ones may be all it takes
+    if (detail && l) { const again = await anew(); if (again?.ok) return again; if (again) { built = again; detail = await works(); } }
     if (detail) return { ...built, problem: { title: "Rust does not work on this computer right now", detail } };
   }
   if (built.doubtful && !built.diagnostics.some(d => d.level === "error")) { const said = cargoSays(built.doubtful, slot); if (unreachable) said.message += ". Fetching a new library needs the internet, which could not be reached"; built.diagnostics.push(said); built.origins.push(""); }
@@ -153,24 +154,29 @@ export async function build(command: string[], at: string, slot: Slot, o: Option
 }
 
 const notHere = /no matching package|failed to select a version|you are in the offline mode|--offline was specified/;
-const noInternet = /failed to download|could not (?:connect|resolve)|timed? ?out|network failure|SSL/i;
 
 // Cargo has no message in JSON for a mistake in Cargo.toml, so this one is read from its text.
 function cargoSays(text: string, slot: Slot): Diagnostic {
   const l = slot.libraries, place = /^ *--> (.*Cargo\.toml):(\d+):(\d+)$/m.exec(text), causes = [...text.matchAll(/^Caused by:\n {2}(.+)/gm)].map(m => m[1]);
   // The last causes are the ones that say what is wrong. Those before them say where cargo was when it noticed.
   const absent = /failed to download `([\w-]+) v([\w.+-]+)/.exec(text);
-  const says = absent ? `the library \`${absent[1]}\` ${absent[2]} is not here yet` : place ? text.slice(0, place.index).trim().split("\n").at(-1)! : /^package `.*does not have that feature/m.exec(text)?.[0] ?? (causes.slice(-2).filter((c, i, all) => i === all.length - 1 || c.startsWith("failed to parse the")).join(": ") || text.split("\n")[0]);
+  let says = absent ? `the library \`${absent[1]}\` ${absent[2]} is not here yet` : place ? text.slice(0, place.index).trim().split("\n").at(-1)! : /^package `.*does not have that feature/m.exec(text)?.[0] ?? (causes.slice(-2).filter((c, i, all) => i === all.length - 1 || c.startsWith("failed to parse the")).join(": ") || text.split("\n")[0]);
+  const list = l && !l.others && notHere.test(text), needs = list && /no matching package named `([\w-]+)` found/.exec(text)?.[1], by = needs && !(needs in l.list) ? /required by package `([\w-]+) v/.exec(text)?.[1] : undefined;
+  if (by && by in l!.list) says = `\`${by}\` needs \`${needs}\` for the features that this line asks for, and that is not here. ${featuresOf(by, l!)}`;
   const message = says.replace(/^error: /, "").replace(/\.$/, "");
   // the line that names the library
-  const name = /(?:package named|requirement|for dependency|depends on|a version for|the library) `([\w-]+)/.exec(message)?.[1], lines = existsSync(join(slot.folder, "Cargo.toml")) ? readFileSync(join(slot.folder, "Cargo.toml"), "utf8").split("\n") : [];
+  const name = by ?? /(?:package named|requirement|for dependency|depends on|a version for|the library) `([\w-]+)/.exec(message)?.[1], lines = existsSync(join(slot.folder, "Cargo.toml")) ? readFileSync(join(slot.folder, "Cargo.toml"), "utf8").split("\n") : [];
   const at = name ? lines.findIndex(line => line.trim().startsWith(name)) : -1, spot = (line: number, column: number, endColumn = column) => [{ path: "Cargo.toml", line, column, endLine: line, endColumn, primary: true }];
   const spans = place ? spot(+place[2], +place[3]) : at >= 0 ? spot(at + 1, 1, lines[at].length + 1) : [];
   // what cargo says about working offline and about the tests around the code would only lead away from the mistake
   const rendered = [...new Set(text.trim().split(/\n(?=error: )/))].join("\n").split("\n").filter(line => !/offline|which satisfies path dependency|els-checks/.test(line)).join("\n");
-  const list = l && !l.others && notHere.test(text) && !/feature/.test(message) ? `. The libraries here are: ${Object.entries(l.list).map(([name, e]) => `${name} ${typeof e === "string" ? e : e.version}`).join(", ")}` : "";
-  return { level: "error", message: message + list, rendered: inPackageAll(rendered), spans };
+  const here = list && !by && !/feature/.test(message) ? `. The libraries here are: ${Object.keys(l.list).map(name => `${name} ${lockedVersion(name, l)}`).join(", ")}` : "";
+  return { level: "error", message: message + here, rendered: inPackageAll(rendered), spans };
 }
+
+// the version that is really there. The course may only say "1.10", which allows newer ones
+const lockedVersion = (name: string, l: Libraries) => { const e = l.list[name], wanted = typeof e === "string" ? e : e.version, all = [...l.lock.matchAll(/name = "([^"]+)"\nversion = "([^"]+)"/g)].filter(m => m[1] === name).map(m => m[2]); return all.find(v => v.split(".")[0] === wanted.split(".")[0]) ?? wanted; };
+const featuresOf = (name: string, l: Libraries) => { const e = l.list[name], more = typeof e === "string" ? [] : e.features ?? []; return more.length ? `The features of \`${name}\` here are: ${more.join(", ")}` : `Here, \`${name}\` only has the features that it comes with`; };
 
 export function writeChecks(slot: Slot, tests: CodeFile[], o: Options) {
   write(slot.root, [{ path: "Cargo.toml", content: checksManifest(slot.name, nameIn(slot.folder) ?? slot.name, o, slot.libraries) }, { path: "nothing.rs", content: "" }, ...slot.libraries ? [{ path: "Cargo.lock", content: slot.libraries.lock }] : [], track, ...tests]);

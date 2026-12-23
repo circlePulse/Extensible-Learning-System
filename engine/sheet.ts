@@ -32,7 +32,7 @@ export function whyItSaysSo(v: Verdict): string {
   return [
     ...failed.map(t => [`${testName(t.name)}: ${t.state === "timed-out" ? "too slow" : t.state}`, t.called && `  Called: ${t.called}`, t.expected !== undefined && `  Expected: ${t.expected}\n  Got: ${t.got}`, t.message && `  ${t.message}`].filter(Boolean).join("\n")),
     ...(v.own?.state === "ok" ? v.own.versions.flatMap((r, i) => r.tests.map(t => `${versionName(v.own!, i)}, ${testName(t.name)}: ${t.message ?? t.state}`)) : []),
-    ...v.differences, ...new Set(errors), ...(v.style?.advice.map(d => d.rendered.trimEnd()) ?? []),
+    ...v.differences, ...new Set(errors), ...(v.style?.advice.map(d => d.rendered.trimEnd()) ?? []), ...(v.style?.skipped.map(s => `${s.path} tells the formatter to leave some of it alone: ${s.by}`) ?? []),
   ].map(cut).join("\n\n");
 }
 

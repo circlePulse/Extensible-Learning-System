@@ -1,6 +1,6 @@
 // Outside libraries: fetched once, built once, and from then on used without internet.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bindRunner } from "../engine/bind.ts";
@@ -86,6 +86,8 @@ test("an own Cargo.toml decides, and mistakes in it are explained in its words",
     assert.match(await says('itoaa = "1"\n'), /itoaa[\s\S]*itoa/);
     assert.match(await says('itoa = "7"\n'), /itoa[\s\S]*7/);
     assert.match(await says('serde = "1"\n'), /serde/);
+    assert.match(await says('itoa = "=1.0.0"\n'), /The libraries here are: itoa 1\.0\.[1-9]\d*, cfg-if 1\.\d+\.\d+/); // the versions that are really there
+    assert.match(await says('itoa = { version = "1", features = ["no-panic"] }\n'), /`itoa` needs `no-panic` for the features that this line asks for, and that is not here\. Here, `itoa` only has the features that it comes with/);
     assert.match(await says("itoa = 1\n"), /Cargo\.toml/);
     assert.match(await says('itoa = "1"\nitoa = "1"\n'), /duplicate|twice/i);
   });
@@ -109,15 +111,25 @@ test("a folder that is empty, half finished or damaged is made again", online, a
     rmSync(ready.id, { recursive: true });
     mkdirSync(ready.id, { recursive: true });
     assert.equal((await ask("task", code(2))).passed, true); // empty
-    const spoil = (folder: string, kind: RegExp) => { for (const f of readdirSync(folder).filter(f => kind.test(f))) { writeFileSync(join(folder, f), "nonsense"); utimesSync(join(folder, f), 1, 1); } };
+    const spoil = (folder: string, kind: RegExp) => { const all = (readdirSync(folder, { recursive: true }) as string[]).filter(f => kind.test(f)); assert.ok(all.length, `${kind}`); for (const f of all) { writeFileSync(join(folder, f), "nonsense"); utimesSync(join(folder, f), 1, 1); } };
     for (const [n, kind] of [/\.rmeta$/, /\.rlib$/].entries()) {
-      spoil(join(ready.target, "debug/deps"), kind); // what everybody starts from
+      spoil(join(ready.target, "debug"), kind); // what everybody starts from
       rmSync(copies, { recursive: true, force: true });
       assert.equal((await ask("task", code(3 + n))).passed, true, String(kind));
-      spoil(join(copies, "main/debug/deps"), kind); // only the copy of one place
+      spoil(join(copies, "main/debug"), kind); // only the copy of one place
       assert.equal((await ask("task", code(5 + n))).passed, true, String(kind));
     }
   });
+});
+test("a library that was damaged after it was fetched is fetched again", online, async () => {
+  const { libraries } = await withLibraries(), ready = await makeReady(libraries), sources = join(libraryFolder, "cargo/registry/src");
+  assert.ok(ready.ok);
+  const toml = (readdirSync(sources, { recursive: true }) as string[]).find(f => /itoa-[\d.]+[\\/]Cargo\.toml$/.test(f))!;
+  writeFileSync(join(sources, toml), "");
+  await discard(libraries);
+  const again = await makeReady(libraries);
+  assert.ok(again.ok, JSON.stringify(again));
+  assert.ok(statSync(join(sources, toml)).size > 0);
 });
 test("two that ask at once make them only once, and several slots do not mix", online, async () => {
   const { libraries, loaded } = await withLibraries();

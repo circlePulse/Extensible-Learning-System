@@ -53,7 +53,8 @@ export type TrialReport = {
   problem?: Problem;
 };
 
-export type FormatReport = { state: "ok" | "broken" | "problem"; files: CodeFile[]; at?: string; problem?: Problem }; // files: only those that change. at: the first file that could not be read
+// files: only those that change. at: the first file that could not be read. skipped: files that tell the formatter to leave some of them alone, and how
+export type FormatReport = { state: "ok" | "broken" | "problem"; files: CodeFile[]; at?: string; skipped?: { path: string; by: string }[]; problem?: Problem };
 export type StyleReport = { state: "ok" | "build-failed" | "problem"; diagnostics: Diagnostic[]; advice: Diagnostic[]; unknown: string[]; problem?: Problem }; // unknown: rules that the linter does not have
 
 export type Tool = { name: string; ok: boolean; found?: string; needed: string; fix?: string; some?: boolean; busy?: boolean }; // some: only some units need it. busy: it is being fetched
@@ -95,7 +96,7 @@ export interface Runner {
   ownTests?(job: Job, options: unknown, workFolder: string): Promise<TestReport>;
   // tries the tests of a learner on several versions of the code
   tryTests?(job: Job & { tests: CodeFile[]; versions: Version[] }, options: unknown, workFolder: string): Promise<TrialReport>;
-  format?(files: CodeFile[], options: unknown, workFolder: string): Promise<FormatReport>;
+  format?(files: CodeFile[], options: unknown, workFolder: string, trusted?: string[]): Promise<FormatReport>; // trusted = the only files whose settings count. All of them, if not given
   // rules: look for nothing but these, whatever the code or this computer says about them
   style?(job: Job & { rules?: string[] }, options: unknown, workFolder: string): Promise<StyleReport>;
   libraries?: {
@@ -106,6 +107,7 @@ export interface Runner {
   };
   // what makes the tests of a course unreliable, such as depending on memory addresses or on the clock
   testProblems?(tests: CodeFile[]): string[];
+  publicNames?(files: CodeFile[]): string[]; // everything that code outside of these files can use
   // files a learner needs to open a project on its own, outside the app
   projectFiles?(name: string, options: unknown, libraries?: Libraries): CodeFile[];
   // rules of the language that a diagram has to obey; returns what is wrong
@@ -138,7 +140,8 @@ export type BoundRunner = {
   test(job: Job & { tests: CodeFile[] }): Promise<TestReport>;
   ownTests(job: Job): Promise<TestReport>;
   tryTests(job: Job & { tests: CodeFile[]; versions: Version[] }): Promise<TrialReport>;
-  format(files: CodeFile[]): Promise<FormatReport>;
+  format(files: CodeFile[], trusted?: string[]): Promise<FormatReport>;
+  publicNames?(files: CodeFile[]): string[];
   style(job: Job & { rules?: string[] }): Promise<StyleReport>;
   for(unit: Unit): BoundRunner; // the same, with the libraries that this unit uses
   librariesMissing(): Promise<Problem | undefined>; // waits until they are ready, or says why they can't be

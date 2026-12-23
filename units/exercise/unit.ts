@@ -15,7 +15,7 @@ const given = filesGiven(safePath);
 const mine = (u: Exercise, files: CodeFile[]) => learnerFiles(u.files, files, u.learnerMayAddFiles);
 // everything that an answer to this exercise is judged by
 const task = (u: Exercise, files: CodeFile[]): Task => ({
-  files, tests: u.tests, expect: u.expect, own: u.ownTests, style: u.style,
+  files, tests: u.tests, expect: u.expect, own: u.ownTests, style: u.style, theirs: u.files.some(f => f.editable && !f.path.startsWith("tests/")),
   editable: files.map(f => f.path).filter(p => u.files.find(f => f.path === p)?.editable ?? true), solutions: u.solutions.map(s => merge(u.files, s.files)),
 });
 

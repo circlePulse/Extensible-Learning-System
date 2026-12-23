@@ -4,7 +4,7 @@
 // What is built once is a finished folder, which every place that builds code starts from. Its name says what it was
 // made with, so a newer compiler or a changed list makes a new one, and an unfinished one is never used.
 import { createHash } from "node:crypto";
-import { constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { z } from "zod";
 import { run as start } from "../../engine/process.ts";
@@ -41,6 +41,8 @@ export async function lock(list: Libraries["list"], workFolder: string): Promise
 }
 
 export type Ready = { ok: true; target: string; id: string } | { ok: false; problem: Problem };
+export const noInternet = /failed to download|could not (?:connect|resolve)|timed? ?out|network failure|SSL/i;
+const damaged = /failed to parse manifest|failed to (?:unpack|verify|read|open)|checksum/i;
 const cannot = (title: string, detail: string): Ready => ({ ok: false, problem: { title, detail } });
 
 const work = new Map<string, Promise<Ready>>(), known = new Map<string, Ready & { at: number }>(); // at: when that became known
@@ -85,7 +87,9 @@ export async function discard(l: Libraries) {
 
 async function make(l: Libraries, place: string): Promise<Ready> {
   const done: Ready = { ok: true, target: join(place, "target"), id: place };
-  if (existsSync(join(place, "finished")) && existsSync(done.target)) return done;
+  if (existsSync(join(place, "finished")) && existsSync(done.target) && readdirSync(done.target).length) return done;
+  // what a copy of the app has left behind that was ended halfway
+  if (existsSync(join(l.folder, "built"))) for (const old of readdirSync(join(l.folder, "built"))) { const path = join(l.folder, "built", old); if (/\.\d+$/.test(old) && Date.now() - statSync(path).mtimeMs > 3_600_000) rmSync(path, { recursive: true, force: true }); }
   const draft = `${place}.${process.pid}`, env = offline(l), all = { ...l, use: Object.keys(l.list) };
   rmSync(draft, { recursive: true, force: true });
   try {
@@ -94,6 +98,11 @@ async function make(l: Libraries, place: string): Promise<Ready> {
     const fetch = (e: NodeJS.ProcessEnv) => start("cargo", ["fetch", "--locked", "--quiet", ...host ? ["--target", host] : []], { cwd: join(draft, "all"), env: e, seconds: 600 });
     let got = await fetch({ ...environment(), ...env }); // they may be here already
     if (got.code !== 0) got = await fetch(online(l));
+    // what was fetched before may be damaged, and cargo does not notice that by itself
+    if (got.code !== 0 && damaged.test(got.stderr)) {
+      for (const part of ["src", "cache"]) rmSync(join(home(l), "registry", part), { recursive: true, force: true });
+      got = await fetch(online(l));
+    }
     if (got.end === "missing") return cannot("Rust is not installed", "The app could not find `cargo`. Open Setup to see how to install it.");
     if (got.code !== 0) return /needs to be updated but --locked/.test(got.stderr)
       ? cannot("The course's list of libraries does not fit its lock file", "This is a mistake in the course. Its author can run `npm run libraries -- path/to/course`.")

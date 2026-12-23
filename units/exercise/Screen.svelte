@@ -104,6 +104,7 @@
           {#if verdict.own && !problem}<Versions own={verdict.own} path={unit.view.ownTests.path} />{/if}
           {#if !unstyled}{@render tests()}{/if}
           {#if verdict.style?.untidy.length}<p>Not formatted yet: {verdict.style.untidy.join(", ")}. The button Format does it for you.</p>{/if}
+          {#each verdict.style?.skipped ?? [] as s (s.path)}<p>{s.path} tells the formatter to leave some of it alone. Take out <code>{s.by}</code>, and then press Format.</p>{/each}
           {#if verdict.style?.unjudged}<p>The style was not judged, because the tools on this computer want something else than when the course was made.</p>{/if}
           {#if !problem}<Report report={verdict.run ?? { ...(verdict.tests ?? verdict.own)!, state: "build-failed", stdout: "", stderr: "" }} notes={verdict.notes} advice={verdict.style?.advice} warn={verdict.own?.state === "no-tests"} />{/if}
           {#if unstyled}{@render tests()}{/if}

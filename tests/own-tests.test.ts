@@ -90,13 +90,45 @@ test("tests can't find out which version they look at", async () => {
   }
 });
 
+test("tests may read files that lie beside them, on every version", async () => {
+  const more = [{ path: "tests/data/cases.txt", content: "-4 -2\n0 0\n4 2\n" }, { path: "data/cases.txt", content: "-4 -2\n0 0\n" }, { path: "tests/cases.txt", content: "-4 -2\n0 0\n" }];
+  const read = (how: string) => judge(runner, { files: [...lib("n / 2"), ...more, { path: "tests/mine.rs", content: `#[test] fn t() { for line in ${how}.lines() { let (n, h) = line.split_once(' ').unwrap(); assert_eq!(exercise::half(n.parse().unwrap()), h.parse::<i32>().unwrap()); } }` }], tests: [], own });
+  for (const how of ['std::fs::read_to_string("tests/data/cases.txt").unwrap()', 'std::fs::read_to_string("data/cases.txt").unwrap()', 'include_str!("cases.txt")', 'include_str!("data/cases.txt")', 'include_str!("../data/cases.txt")', 'std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/data/cases.txt")).unwrap()']) {
+    const v = await read(how);
+    assert.equal(v.passed, true, `${how}: ${JSON.stringify(v.own)}`);
+  }
+  // the code of a version is its own, whatever lies beside the tests
+  const v = await judge(runner, { files: [...lib("n / 2"), { path: "src/more.rs", content: "" }, { path: "tests/mine.rs", content: '#[test] fn t() { assert!(!std::path::Path::new("src").exists()); }' }], tests: [], own });
+  assert.deepEqual(missed(v), [2, 3]);
+});
+
+test("tests that all need the same port or file are not refused because they run side by side", async () => {
+  const port = 20_000 + process.pid % 20_000, needs = (n: number, what: string) => `#[test] fn t${n}() { ${what} std::thread::sleep(std::time::Duration::from_millis(20)); assert_eq!((half(-4), half(0)), (-2, 0)); }`;
+  const v = await mine([1, 2, 3].map(n => needs(n, `let _open = std::net::TcpListener::bind(("127.0.0.1", ${port})).unwrap();`)).join("\n"));
+  assert.deepEqual([v.passed, v.own!.versions.slice(0, 2).map(x => x.tests)], [true, [[], []]]);
+});
+
+test("a package may give its version in any way", async () => {
+  const toml = (text: string) => judge(runner, { files: [...lib("n / 2"), { path: "Cargo.toml", content: text }, { path: "tests/mine.rs", content: `use exercise::half;\n${good}` }], tests: [], own, theirs: true });
+  for (const text of [
+    '[dependencies]\n\n[package]\nname = "exercise"\nversion = "0.1.0"\nedition = "2024"\n', '[package]\nname = "exercise"\nedition = "2024"\nversion.workspace = true\n\n[workspace]\npackage.version = "1.2.3"\n',
+    '[package] # mine\nname = "exercise"\nedition = "2024"\n[lib]\npath = "src/lib.rs"\n', '[package]\nversion = { workspace = true }\nname = "exercise"\nedition = "2024"\n[workspace.package]\nversion = "2.0.0"\n', 'package.name = "exercise"\npackage.version = "3.0.0"\npackage.edition = "2024"\n',
+  ]) { const v = await toml(text); assert.equal(v.passed, true, `${text}\n${JSON.stringify(v.own)}`); }
+});
+
+test("a test that starts the program gets an explanation", async () => {
+  const v = await mine('#[test] fn t() { std::process::Command::new(env!("CARGO_BIN_EXE_exercise")); half(1); }');
+  assert.equal(v.own!.state, "build-failed");
+  assert.match(v.own!.diagnostics[0].message, /those have no program to start/);
+});
+
 test("what one run leaves behind does not reach the next", async () => {
   const v = await mine('#[test] fn t() { let f = std::env::temp_dir().join("seen"); assert!(!f.exists() && !std::path::Path::new("seen").exists()); std::fs::write(&f, "").unwrap(); std::fs::write("seen", "").unwrap(); assert_eq!((half(-4), half(0)), (-2, 0)); }');
   assert.equal(v.passed, true, JSON.stringify(v.own));
 });
 
 test("the learner's own code counts as a right version when the task lets them write it", async () => {
-  const project = (code: string, tests: string) => judge(runner, { files: [...lib(code), { path: "tests/mine.rs", content: `use exercise::half;\n${tests}` }], tests: [], own, editable: ["src/lib.rs", "tests/mine.rs"] });
+  const project = (code: string, tests: string) => judge(runner, { files: [...lib(code), { path: "tests/mine.rs", content: `use exercise::half;\n${tests}` }], tests: [], own, theirs: true, editable: ["src/lib.rs", "tests/mine.rs"] });
   assert.equal((await project("n / 2", good)).passed, true);
   const wrong = await project("if n == 6 { 7 } else { n / 2 }", `${good}\n#[test] fn six() { assert_eq!(half(6), 3); }`);
   assert.deepEqual([wrong.passed, missed(wrong)[0]], [false, 0]);
@@ -107,7 +139,7 @@ test("the learner's own code counts as a right version when the task lets them w
 });
 
 test("tests may only use what every version has, and other test files are the learner's own business", async () => {
-  const more = lib("n / 2", "pub fn quarter(n: i32) -> i32 { n / 4 }"), all = (tests: { path: string; content: string }[]) => judge(runner, { files: [...more, ...tests], tests: [], own, editable: ["src/lib.rs", "tests/mine.rs"] });
+  const more = lib("n / 2", "pub fn quarter(n: i32) -> i32 { n / 4 }"), all = (tests: { path: string; content: string }[]) => judge(runner, { files: [...more, ...tests], tests: [], own, theirs: true, editable: ["src/lib.rs", "tests/mine.rs"] });
   const extra = "#[test] fn quarter() { assert_eq!(exercise::quarter(8), 2); }", main = { path: "tests/mine.rs", content: `use exercise::half;\n${good}` };
   const only = await all([{ ...main, content: `${main.content}\n${extra}` }]);
   assert.deepEqual([only.passed, only.problem, only.own!.state, only.own!.diagnostics[0].code], [false, false, "only-mine", "E0425"]);
@@ -142,6 +174,13 @@ test("the course check accepts a sound task, and finds a broken version that no 
 test("the course check finds a version that is not what it says", async () => {
   const all = await complaints(t => { t.ownTests.versions[0].files[0].content = "pub fn one(n: i32) -> i32 { n }"; });
   assert.match(all.join("\n"), /correct answer accepted: Both: also right/);
+});
+
+test("the course check finds names that only some versions have, because a good test could use them", async () => {
+  const task = (t: any) => t.ownTests.versions[0].files[0], first = "pub const FIRST: i32 = 0;";
+  assert.match((await complaints(t => { t.files[1].content += first; })).join("\n"), /all versions of the code offer the same to the tests: FIRST is only in “the given code”/);
+  assert.match((await complaints(t => { task(t).content += "#[derive(Debug)] pub struct Year(pub i32);"; })).join("\n"), /Debug for Year is only in “also right”/);
+  assert.deepEqual(await complaints(t => { for (const f of [t.files[1], ...t.ownTests.versions.map((v: any) => v.files[0])]) f.content += first; task(t).content += "fn hidden() {} pub(crate) fn also_hidden() { hidden() }"; }), []);
 });
 
 test("the format wants another right version and a broken one, and a file for the tests", () => {

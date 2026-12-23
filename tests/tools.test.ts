@@ -40,6 +40,18 @@ test("settings that a project brings along do count", async () => {
   assert.deepEqual((await runner.format([lib(tidy)])).files, []); // and only there
 });
 
+test("several can be tidied up at once, each with its own settings", async () => {
+  const wide = "pub fn sum(first: i32, second: i32) -> i32 {\n    first + second\n}\n", narrow = "pub fn sum(\n    first: i32,\n    second: i32,\n) -> i32 {\n    first + second\n}\n";
+  await Promise.all(Array.from({ length: 30 }, async (_, i) => assert.deepEqual((await runner.format([lib(wide), lib(`max_width = ${i % 2 ? 40 : 100}\n`, "rustfmt.toml")])).files, i % 2 ? [lib(narrow)] : [])));
+});
+test("code that keeps the formatter away is reported", async () => {
+  for (const by of ["#[rustfmt::skip]", "#![rustfmt::skip]", "#[cfg_attr(rustfmt, rustfmt_skip)]"]) {
+    const r = await runner.format([lib(tidy, "src/a.rs"), lib(`${by}\n${tidy}`)]);
+    assert.deepEqual([r.state, r.skipped?.map(s => s.path)], ["ok", ["src/lib.rs"]], by);
+  }
+  assert.deepEqual((await runner.format([lib(`// #[rustfmt::skip]\n${tidy.replace("1\n", '"#[rustfmt::skip]".len() as i32\n')}`)])).skipped, []);
+});
+
 test("the linter gives advice, with the place and its name", async () => {
   const r = await runner.style({ files: [lib("pub fn none(v: &[i32]) -> bool {\n    v.len() == 0\n}\n")] });
   assert.deepEqual([r.state, r.advice.map(d => [d.code, d.level, d.spans.find(s => s.primary)!.line])], ["ok", [["clippy::len_zero", "warning", 2]]]);
@@ -82,6 +94,22 @@ test("no line in the code, and no setting beside it, switches a rule off", async
     const v = await task(code, { ...o, style: { formatted: undefined } });
     assert.deepEqual([v.passed, caughtBy(v)], [false, ["clippy::len_zero"]], JSON.stringify([code, o, v.tests?.diagnostics.map(d => d.message)]));
   }
+});
+test("the formatter can't be switched off, and settings of the learner's own don't count", async () => {
+  const skip = await task(none("v.is_empty( )", "#[rustfmt::skip]\n"));
+  assert.deepEqual([skip.passed, skip.style!.skipped, caughtBy(skip)], [false, [{ path: "src/lib.rs", by: "#[rustfmt::skip]" }], ["formatted"]]);
+  const own = await task(none("v.is_empty( )"), { more: [lib("disable_all_formatting = true\n", "rustfmt.toml")], editable: ["rustfmt.toml"] });
+  assert.deepEqual([own.passed, own.style!.untidy], [false, ["src/lib.rs"]]);
+  const given = await task(none("v.is_empty()").replaceAll("    ", "  "), { more: [lib("tab_spaces = 2\n", "rustfmt.toml")] }); // these are the course's
+  assert.equal(given.passed, true, JSON.stringify(given.style));
+});
+test("the linter also looks at tests, and one rule that counts as an error does not hide the rest", async () => {
+  const bad = "fn two() -> i32 {\n    return 2;\n}\n", rules = ["clippy::needless_return"], used = "#[test]\nfn t() {\n    assert_eq!(two(), 2);\n}\n";
+  const where = async (files: { path: string; content: string }[]) => (await runner.style({ files, rules })).advice.map(d => d.spans[0].path);
+  assert.deepEqual(await where([lib(tidy), lib(`${bad}${used}`, "tests/mine.rs")]), ["tests/mine.rs"]);
+  assert.deepEqual(await where([lib(`${tidy}#[cfg(test)]\nmod tests {\n${bad}${used}}\n`)]), ["src/lib.rs"]);
+  assert.deepEqual(await where([lib(`#![deny(clippy::pedantic)]\npub fn one() -> i32 {\n    1\n}\n`), lib(`fn main() {\n    println!("{}", two());\n}\n${bad}`, "src/main.rs")]), ["src/main.rs"]);
+  assert.deepEqual(await where([lib(`pub ${bad}`)]), ["src/lib.rs"]); // once, although it is looked at with the tests and without
 });
 test("a rule that this linter does not know is reported to the author", async () => {
   const v = await task(none("v.is_empty()"), { style: { rules: ["clippy::len_zero", "clippy::no_such_rule"] } });

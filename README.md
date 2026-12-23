@@ -61,7 +61,8 @@ Each course is also checked against itself before you see it:
 - Every listed correct answer has to pass, without compiler warnings.
 - Every listed wrong answer has to be rejected, by the test that was written to catch it.
 - At least 10 more right answers and 10 more wrong ones are tried on every coding task. They are best written by someone who knows the task and has not seen the tests.
-- Where the learner writes the tests, every broken version needs a listed wrong answer that misses only that one. So each of them is known to matter.
+- Where the learner writes the tests, every broken version needs a listed wrong answer that misses only that one. So each of them is known to matter. All versions have to offer the same names, because a good test may use any of them.
+- Where a task asks for style, every rule needs a listed wrong answer that breaks only that one. A rule with an old or misspelled name can't have one.
 - The code in lessons has to do what the text says, and predictions have to match the real compiler.
 - Every step of a memory diagram has to follow the rules of the language. Two loans of the same part, a length that does not fit or a value that changes while it is only lent to look at is a mistake.
 - **A memory diagram is compared with its program while it runs.** The check runs a copy of the program that writes down, after every statement, which variables there are, what is in them, where every pointer leads and which blocks were freed. Each step of the picture has to be a moment of that run, in the right order. So a mistyped number, an arrow to the wrong place or a block that is freed one line too early is found, and so is a variable that the picture leaves out.

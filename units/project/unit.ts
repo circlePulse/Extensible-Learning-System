@@ -59,8 +59,7 @@ async function judgeFolder(c: ActionContext<Project>, ms: Milestone[]): Promise<
   // the learner's own tests are tried by themselves, after the course's tests have accepted the code they are for
   const first = testsOf(ms).length ? await judge(c.runner, { ...job, tests: testsOf(ms) }, c.errorNotes) : undefined;
   if (first && !first.passed) return first;
-  const mine = readFolder(c.projectFolder).filter(f => f.path.startsWith("tests/"));
-  const second = await judge(c.runner, { ...job, files: merge(mine, given(c.unit)), tests: [], own: last.ownTests }, c.errorNotes);
+  const second = await judge(c.runner, { ...job, files: merge(readFolder(c.projectFolder), given(c.unit)), tests: [], own: last.ownTests }, c.errorNotes);
   return { ...second, tests: first?.tests };
 }
 const testsOf = (ms: Milestone[]) => ms.flatMap(m => m.tests);

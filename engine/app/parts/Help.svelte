@@ -13,6 +13,7 @@
 {:else}
   {#if help.tool === "format"}
     {#if help.format.state === "broken"}<p class="said">The formatter can't read {help.format.at}. There is a mistake in it that the compiler can explain.</p>
+    {:else if help.format.skipped?.length}<p class="said">{#if help.format.files.length}Tidied up: {names(help.format.files)}. {/if}Some of {help.format.skipped[0].path} was left alone, because the code says <code>{help.format.skipped[0].by}</code>.</p>
     {:else if help.format.files.length}<p class="said">Tidied up: {names(help.format.files)}</p>
     {:else}<p class="said">It is tidy already, so nothing changed.</p>{/if}
   {:else if build?.state === "build-failed"}<p class="said">It does not compile yet.</p>
