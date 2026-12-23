@@ -35,13 +35,15 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       const target = g.getAttribute("data-cable")!.split(">")[1], from = g.getAttribute("data-cable")!.split(">")[0];
       const plug = g.querySelector("[data-plug]")!.getBoundingClientRect(), start = g.querySelector("circle")!.getBoundingClientRect();
       const aim = s.querySelector(["cells", "slot", "field", "cell"].map(k => `[data-${k}="${target}"]`).join())!, to = (g.hasAttribute("data-range") ? aim : aim.querySelector(":scope > [data-cell]") ?? aim).getBoundingClientRect(), port = s.querySelector(`[data-port="${from}"]`)!.getBoundingClientRect();
-      const lands = Math.abs(plug.right - to.left) < 12 && plug.top > to.top - 8 && plug.bottom < (g.hasAttribute("data-range") ? aim : aim.closest("[data-cells]") ?? aim).getBoundingClientRect().bottom + 8;
+      // what a block points to is plugged in from the right, at the end of the row
+      const inBlock = s.querySelector(`[data-cell="${from}"]`) !== null, row = [...aim.children].map(c => c.getBoundingClientRect()).filter((r, i, all) => r.top === all[Number((g.getAttribute("data-range") ?? "0").split("-")[0])]?.top), end = aim.hasAttribute("data-cells") && row.length ? Math.max(...row.map(r => r.right)) : to.right;
+      const lands = Math.abs(inBlock ? plug.left - end : plug.right - to.left) < 12 && plug.top > to.top - 8 && plug.bottom < (g.hasAttribute("data-range") ? aim : aim.closest("[data-cells]") ?? aim).getBoundingClientRect().bottom + 8;
       const leaves = Math.hypot(start.x + start.width / 2 - port.x - port.width / 2, start.y + start.height / 2 - port.y - port.height / 2) < 2;
       // a pointer to part of a block frames exactly the cells it reaches
-      const [first, end] = (g.getAttribute("data-range") ?? "").split("-").map(Number), frames = [...g.querySelectorAll("[data-reach]")].map(e => e.getBoundingClientRect());
+      const [first, last] = (g.getAttribute("data-range") ?? "").split("-").map(Number), frames = [...g.querySelectorAll("[data-reach]")].map(e => e.getBoundingClientRect());
       const framed = [...s.querySelectorAll(`[data-cells="${target}"] > *`)].every((c, i) => {
         const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, inside = frames.some(f => f.left < x && x < f.right && f.top < y && y < f.bottom);
-        return !g.hasAttribute("data-range") || inside === (i >= first && i < end);
+        return !g.hasAttribute("data-range") || inside === (i >= first && i < last);
       });
       return { name: g.getAttribute("data-cable")!, lands: lands && framed, leaves, at: [n(plug.x - o.x), n(plug.y - o.y), n(start.x - o.x), n(start.y - o.y)].join(",") };
     });
@@ -52,12 +54,19 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       const over = plugs.filter(p => p.name.split(">")[1] !== name.split(">")[1] && Math.abs(p.r.y - own.y) > 20 && Array.from({ length: 60 }, (_, i) => line.getPointAtLength(long * i / 59)).some(q => q.x + o.x > p.r.left && q.x + o.x < p.r.right && q.y + o.y > p.r.top && q.y + o.y < p.r.bottom));
       return over.map(p => `${name} runs over the plug of ${p.name}`);
     });
+    // a cable never covers what is written in a variable or a block
+    const written = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+    const print = [...s.querySelectorAll<HTMLElement>("[data-slot] b,[data-slot] em,[data-slot] .reading,[data-field] small,[data-block] small,[data-cells] u,[data-cells] em")].filter(e => e.innerText.trim() && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(e => ({ text: e.innerText, r: written(e) }));
+    const overprinted = [...s.querySelectorAll("[data-cord]")].flatMap(g => {
+      const line = g.querySelector("path")!, o = line.ownerSVGElement!.getBoundingClientRect(), long = line.getTotalLength(), over = Array.from({ length: 90 }, (_, i) => line.getPointAtLength(long * i / 89));
+      return print.filter(w => over.some(q => q.x + o.x > w.r.left - 3 && q.x + o.x < w.r.right + 3 && q.y + o.y > w.r.top + 2 && q.y + o.y < w.r.bottom - 2)).map(w => `the cable ${g.getAttribute("data-cord")} covers "${w.text}"`);
+    });
     const tags = [...s.querySelectorAll("[data-tag]")].map(e => e.getBoundingClientRect()), hidden = tags.flatMap((a, i) => [
       ...(a.right > o.right || a.left < o.left ? ["a name tag sticks out"] : []),
       ...tags.slice(i + 1).filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(() => "two name tags overlap"),
     ]);
     // words that are cut off, or that are written over other words, over a cord or over something that moves
-    const seen = (e: Element) => getComputedStyle(e).opacity !== "0", written = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+    const seen = (e: Element) => getComputedStyle(e).opacity !== "0";
     const meet = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
     const words = [...s.querySelectorAll<HTMLElement>("[data-words]")].filter(seen).map(e => ({ e, text: e.innerText, r: written(e) })), items = [...s.querySelectorAll<HTMLElement>("[data-item]")].filter(seen).map(e => ({ e, text: e.innerText, r: e.getBoundingClientRect() }));
     const covered = [
@@ -67,7 +76,7 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       ...[...s.querySelectorAll("[data-pipe] path:first-of-type")].flatMap(p => { const line = p as SVGPathElement, at = line.ownerSVGElement!.getBoundingClientRect(), long = line.getTotalLength(), over = Array.from({ length: 60 }, (_, i) => line.getPointAtLength(long * i / 59)); return words.filter(w => over.some(q => q.x + at.x > w.r.left - 2 && q.x + at.x < w.r.right + 2 && q.y + at.y > w.r.top + 2 && q.y + at.y < w.r.bottom - 2)).map(w => `a cord runs through "${w.text}"`); }),
     ];
     const uncovered = [...s.querySelectorAll("[data-uncovered]")].map(e => getComputedStyle(e).clipPath);
-    return { text: JSON.stringify([parts, placed, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name), unclear: [...new Set([...crossed, ...hidden, ...covered])] };
+    return { text: JSON.stringify([parts, placed, uncovered, cables.map(c => [c.name, c.at])]), loose: cables.filter(c => !c.lands || !c.leaves).map(c => c.name), unclear: [...new Set([...crossed, ...overprinted, ...hidden, ...covered])] };
   }, diagram);
   type Given = (string | [string, string])[]; // the texts of the options, or the pairs
   const solution = (q: Question): Given => q.kind === "connect" ? q.pairs : q.options.filter(o => o.correct).map(o => o.text);

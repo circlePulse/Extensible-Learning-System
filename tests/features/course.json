@@ -2238,6 +2238,529 @@
        }
       ]
      }
+    },
+    {
+     "id": "lists",
+     "type": "trace",
+     "title": "Lists that point to other memory",
+     "code": "fn main() {\n    let (near, far) = (5, 80);\n    let mut crew = vec![String::from(\"Io\"), String::from(\"Maximilian\"), String::from(\"Ada\")];\n    let one = crew.remove(1);\n    let parts = vec![&one[..4], &one[4..]];\n    let both = vec![&near, &far];\n    println!(\"{one} left {crew:?}: {parts:?} {both:?}\");\n}\n",
+     "diagram": {
+      "kind": "memory",
+      "steps": [
+       {
+        "line": 3,
+        "title": "A list of texts",
+        "note": "The list owns a block with three places, and each place owns a text.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "near",
+             "name": "near",
+             "type": "i32",
+             "value": "5"
+            },
+            {
+             "id": "far",
+             "name": "far",
+             "type": "i32",
+             "value": "80"
+            },
+            {
+             "id": "crew",
+             "name": "crew",
+             "type": "Vec<String>",
+             "value": "len 3, cap 3",
+             "pointsTo": "list"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "list",
+           "label": "texts",
+           "cells": [
+            {
+             "id": "c0",
+             "pointsTo": "io"
+            },
+            {
+             "id": "c1",
+             "pointsTo": "max"
+            },
+            {
+             "id": "c2",
+             "pointsTo": "ada"
+            }
+           ]
+          },
+          {
+           "id": "io",
+           "label": "2 bytes",
+           "value": "Io"
+          },
+          {
+           "id": "max",
+           "label": "10 bytes",
+           "value": "Maximilian"
+          },
+          {
+           "id": "ada",
+           "label": "3 bytes",
+           "value": "Ada"
+          }
+         ]
+        }
+       },
+       {
+        "line": 4,
+        "title": "One text leaves",
+        "note": "The variable now owns the text that was in the middle.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "near",
+             "name": "near",
+             "type": "i32",
+             "value": "5"
+            },
+            {
+             "id": "far",
+             "name": "far",
+             "type": "i32",
+             "value": "80"
+            },
+            {
+             "id": "crew",
+             "name": "crew",
+             "type": "Vec<String>",
+             "value": "len 2, cap 3",
+             "pointsTo": "list"
+            },
+            {
+             "id": "one",
+             "name": "one",
+             "type": "String",
+             "value": "len 10, cap 10",
+             "pointsTo": "max"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "list",
+           "label": "texts",
+           "cells": [
+            {
+             "id": "c0",
+             "pointsTo": "io"
+            },
+            {
+             "id": "c2",
+             "pointsTo": "ada"
+            }
+           ]
+          },
+          {
+           "id": "io",
+           "label": "2 bytes",
+           "value": "Io"
+          },
+          {
+           "id": "max",
+           "label": "10 bytes",
+           "value": "Maximilian"
+          },
+          {
+           "id": "ada",
+           "label": "3 bytes",
+           "value": "Ada"
+          }
+         ]
+        }
+       },
+       {
+        "line": 5,
+        "title": "A list of views",
+        "note": "Both places look at a part of the same text.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "near",
+             "name": "near",
+             "type": "i32",
+             "value": "5"
+            },
+            {
+             "id": "far",
+             "name": "far",
+             "type": "i32",
+             "value": "80"
+            },
+            {
+             "id": "crew",
+             "name": "crew",
+             "type": "Vec<String>",
+             "value": "len 2, cap 3",
+             "pointsTo": "list"
+            },
+            {
+             "id": "one",
+             "name": "one",
+             "type": "String",
+             "value": "len 10, cap 10",
+             "pointsTo": "max"
+            },
+            {
+             "id": "parts",
+             "name": "parts",
+             "type": "Vec<&str>",
+             "value": "len 2, cap 2",
+             "pointsTo": "views"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "list",
+           "label": "texts",
+           "cells": [
+            {
+             "id": "c0",
+             "pointsTo": "io"
+            },
+            {
+             "id": "c2",
+             "pointsTo": "ada"
+            }
+           ]
+          },
+          {
+           "id": "views",
+           "label": "views",
+           "cells": [
+            {
+             "id": "p0",
+             "pointsTo": {
+              "to": "max",
+              "kind": "shared",
+              "range": [
+               0,
+               4
+              ]
+             }
+            },
+            {
+             "id": "p1",
+             "pointsTo": {
+              "to": "max",
+              "kind": "shared",
+              "range": [
+               4,
+               10
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "id": "io",
+           "label": "2 bytes",
+           "value": "Io"
+          },
+          {
+           "id": "max",
+           "label": "10 bytes",
+           "value": "Maximilian"
+          },
+          {
+           "id": "ada",
+           "label": "3 bytes",
+           "value": "Ada"
+          }
+         ]
+        }
+       },
+       {
+        "line": 6,
+        "title": "A list of references",
+        "note": "Places on the heap can also point back to the stack.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "near",
+             "name": "near",
+             "type": "i32",
+             "value": "5"
+            },
+            {
+             "id": "far",
+             "name": "far",
+             "type": "i32",
+             "value": "80"
+            },
+            {
+             "id": "crew",
+             "name": "crew",
+             "type": "Vec<String>",
+             "value": "len 2, cap 3",
+             "pointsTo": "list"
+            },
+            {
+             "id": "one",
+             "name": "one",
+             "type": "String",
+             "value": "len 10, cap 10",
+             "pointsTo": "max"
+            },
+            {
+             "id": "parts",
+             "name": "parts",
+             "type": "Vec<&str>",
+             "value": "len 2, cap 2",
+             "pointsTo": "views"
+            },
+            {
+             "id": "both",
+             "name": "both",
+             "type": "Vec<&i32>",
+             "value": "len 2, cap 2",
+             "pointsTo": "refs"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "list",
+           "label": "texts",
+           "cells": [
+            {
+             "id": "c0",
+             "pointsTo": "io"
+            },
+            {
+             "id": "c2",
+             "pointsTo": "ada"
+            }
+           ]
+          },
+          {
+           "id": "views",
+           "label": "views",
+           "cells": [
+            {
+             "id": "p0",
+             "pointsTo": {
+              "to": "max",
+              "kind": "shared",
+              "range": [
+               0,
+               4
+              ]
+             }
+            },
+            {
+             "id": "p1",
+             "pointsTo": {
+              "to": "max",
+              "kind": "shared",
+              "range": [
+               4,
+               10
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "id": "refs",
+           "label": "references",
+           "cells": [
+            {
+             "id": "r0",
+             "pointsTo": {
+              "to": "near",
+              "kind": "shared"
+             }
+            },
+            {
+             "id": "r1",
+             "pointsTo": {
+              "to": "far",
+              "kind": "shared"
+             }
+            }
+           ]
+          },
+          {
+           "id": "io",
+           "label": "2 bytes",
+           "value": "Io"
+          },
+          {
+           "id": "max",
+           "label": "10 bytes",
+           "value": "Maximilian"
+          },
+          {
+           "id": "ada",
+           "label": "3 bytes",
+           "value": "Ada"
+          }
+         ]
+        }
+       },
+       {
+        "line": 7,
+        "title": "All of it is read",
+        "note": "The program prints through every pointer.",
+        "scene": {
+         "stack": [
+          {
+           "frame": "main",
+           "slots": [
+            {
+             "id": "near",
+             "name": "near",
+             "type": "i32",
+             "value": "5"
+            },
+            {
+             "id": "far",
+             "name": "far",
+             "type": "i32",
+             "value": "80"
+            },
+            {
+             "id": "crew",
+             "name": "crew",
+             "type": "Vec<String>",
+             "value": "len 2, cap 3",
+             "pointsTo": "list"
+            },
+            {
+             "id": "one",
+             "name": "one",
+             "type": "String",
+             "value": "len 10, cap 10",
+             "pointsTo": "max"
+            },
+            {
+             "id": "parts",
+             "name": "parts",
+             "type": "Vec<&str>",
+             "value": "len 2, cap 2",
+             "pointsTo": "views"
+            },
+            {
+             "id": "both",
+             "name": "both",
+             "type": "Vec<&i32>",
+             "value": "len 2, cap 2",
+             "pointsTo": "refs"
+            }
+           ]
+          }
+         ],
+         "heap": [
+          {
+           "id": "list",
+           "label": "texts",
+           "cells": [
+            {
+             "id": "c0",
+             "pointsTo": "io"
+            },
+            {
+             "id": "c2",
+             "pointsTo": "ada"
+            }
+           ]
+          },
+          {
+           "id": "views",
+           "label": "views",
+           "cells": [
+            {
+             "id": "p0",
+             "pointsTo": {
+              "to": "max",
+              "kind": "shared",
+              "range": [
+               0,
+               4
+              ]
+             }
+            },
+            {
+             "id": "p1",
+             "pointsTo": {
+              "to": "max",
+              "kind": "shared",
+              "range": [
+               4,
+               10
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "id": "refs",
+           "label": "references",
+           "cells": [
+            {
+             "id": "r0",
+             "pointsTo": {
+              "to": "near",
+              "kind": "shared"
+             }
+            },
+            {
+             "id": "r1",
+             "pointsTo": {
+              "to": "far",
+              "kind": "shared"
+             }
+            }
+           ]
+          },
+          {
+           "id": "io",
+           "label": "2 bytes",
+           "value": "Io"
+          },
+          {
+           "id": "max",
+           "label": "10 bytes",
+           "value": "Maximilian"
+          },
+          {
+           "id": "ada",
+           "label": "3 bytes",
+           "value": "Ada"
+          }
+         ]
+        },
+        "output": "Maximilian left [\"Io\", \"Ada\"]: [\"Maxi\", \"milian\"] [5, 80]\n"
+       }
+      ]
+     }
     }
    ]
   },
