@@ -4,6 +4,7 @@
   import { unitsOf } from "../course.ts";
   import Drop, { type Chosen } from "../parts/Drop.svelte";
   import Meter from "../parts/Meter.svelte";
+  import Resets from "../parts/Resets.svelte";
   import Ways, { type Way } from "../parts/Ways.svelte";
   import { when } from "../when.ts";
   type Copy = { name: string; at: string; why: string; summary?: Summary };
@@ -110,6 +111,8 @@
     </ul>
   </section>
 {/if}
+
+<Resets {course} changed={async () => { await Promise.all([read(), changed()]); }} />
 
 <style>
   .top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px 40px; align-items: center } .save { margin-top: 20px } .out { grid-column: 1 / -1 } .now { min-height: 130px } .lights { display: flex; margin-bottom: 10px } .lights :global(.good) { box-shadow: none } .flat { margin: 0 }

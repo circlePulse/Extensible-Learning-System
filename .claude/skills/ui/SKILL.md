@@ -46,7 +46,7 @@ A plug and its socket belong in the same svg. Browsers move ordinary elements to
 
 - A wrong answer is only said to be wrong. The right one, and the reasons, stay on the server until the learner has found it or pressed "Show me the answer". Never send them to the page early, not even hidden.
 - What was shown is marked as shown, not as solved.
-- Whatever clears work asks first, says what happens, and can be undone. The safe choice comes first and has the focus.
+- Whatever clears work asks first, says what happens, and can be undone. The safe choice comes first and has the focus. Undo is offered right after it and goes away with the next step or page. Older work waits on the Progress page, never behind a button that stays.
 
 ## Words
 
