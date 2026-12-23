@@ -45,3 +45,58 @@ export function* spoilt(d: any): Generator<[string, any]> {
     if (i && JSON.stringify([s.line, s.scene]) !== JSON.stringify([d.steps[i - 1].line, d.steps[i - 1].scene])) { const x = structuredClone(d); [x.steps[i], x.steps[i - 1]] = [x.steps[i - 1], x.steps[i]]; yield [`${name} before the one in front of it`, x]; }
   }
 }
+
+const twist = (s: string) => /\d/.test(s) ? s.replace(/\d+/, n => String(Number(n) + 1)) : `${s}x`;
+// one change at one place, given by the way to it
+function changed(d: any, path: (string | number)[], value: unknown): any {
+  const x = structuredClone(d), at = path.slice(0, -1).reduce((o, k) => o[k], x), last = path.at(-1)!;
+  if (value === undefined) Array.isArray(at) ? at.splice(last as number, 1) : delete at[last]; else at[last] = value;
+  return x;
+}
+const everyStep = function* (d: any): Generator<[string, any]> {
+  for (const [i, s] of d.steps.entries()) if (s.line) for (const by of [1, -1]) yield [`step ${i + 1}: line ${s.line + by}`, changed(d, ["steps", i, "line"], s.line + by)];
+  for (const [i, s] of d.steps.entries()) if (s.output !== undefined) yield [`step ${i + 1} prints more`, changed(d, ["steps", i, "output"], `${s.output}?\n`)];
+  for (const [i, s] of d.steps.entries()) if (i && s.output !== d.steps[i - 1].output) yield [`step ${i + 1} prints too late`, changed(d, ["steps", i, "output"], d.steps[i - 1].output)];
+};
+
+// The same for diagrams of things that happen over time.
+export function* spoiltTimeline(d: any): Generator<[string, any]> {
+  const { events, things = [], clock } = d.chart, lanes = d.chart.groups.flatMap((g: any) => g.lanes.map((l: any) => l.id));
+  yield* everyStep(d);
+  for (const [i, e] of events.entries()) {
+    const at = ["chart", "events", i], what = `${e.at} ${e.lane} ${e.does}`;
+    yield [`${what} left out`, changed(d, at, undefined)];
+    for (const lane of lanes) if (lane !== e.lane) yield [`${what}: by ${lane}`, changed(d, [...at, "lane"], lane)];
+    if (e.line) for (const by of [1, -1]) yield [`${what}: line ${e.line + by}`, changed(d, [...at, "line"], e.line + by)];
+    for (const t of things) if (e.thing && t.id !== e.thing) yield [`${what}: ${t.id}`, changed(d, [...at, "thing"], t.id)];
+    for (const k of ["to", "by"]) if (e[k]) for (const lane of lanes) if (lane !== e[k]) yield [`${what}: ${k} ${lane}`, changed(d, [...at, k], lane)];
+    if (typeof e.for === "string") for (const lane of lanes) if (lane !== e.for && lane !== e.lane) yield [`${what}: for ${lane}`, changed(d, [...at, "for"], lane)];
+    if (Array.isArray(e.for)) yield [`${what}: not for ${e.for[0]}`, changed(d, [...at, "for"], e.for.slice(1))];
+    if (e.text && ["send", "answer"].includes(e.does)) yield [`${what}: another text`, changed(d, [...at, "text"], twist(e.text))];
+    if (clock && e.until) yield [`${what}: until ${e.until * 1.5}`, changed(d, [...at, "until"], e.until * 1.5)];
+    // two things that one lane does change places
+    const next = events.findIndex((x: any, n: number) => n > i && x.lane === e.lane && x.does !== e.does);
+    if (next > 0) { const x = structuredClone(d), a = x.chart.events; [a[i], a[next]] = [{ ...a[next], at: a[i].at }, { ...a[i], at: a[next].at }]; yield [`${what} changes places with "${events[next].does}"`, x]; }
+  }
+  yield ["another ending", changed(d, ["chart", "ends"], d.chart.ends ? undefined : "stuck")];
+}
+
+// And for diagrams of what flows from place to place.
+export function* spoiltFlow(d: any): Generator<[string, any]> {
+  const { places, pipes } = d.chart;
+  yield* everyStep(d);
+  for (const [i, p] of places.entries()) {
+    if (p.line) for (const by of [1, -1]) yield [`${p.id}: line ${p.line + by}`, changed(d, ["chart", "places", i, "line"], p.line + by)];
+    if (p.role === "queue") for (const room of [1, (p.room ?? 4) + 1]) if (room !== p.room) yield [`${p.id}: room for ${room}`, changed(d, ["chart", "places", i, "room"], room)];
+  }
+  yield ["pulled or not", changed(d, ["chart", "pulled"], !d.chart.pulled)];
+  for (const [i, s] of d.steps.entries()) for (const [n, h] of (s.scene.does ?? []).entries()) {
+    const at = ["steps", i, "scene", "does", n], what = `step ${i + 1} ${h.does} ${h.item ?? h.of ?? h.at}`;
+    yield [`${what} left out`, changed(d, at, undefined)];
+    if (h.value !== undefined) yield [`${what}: another value`, changed(d, [...at, "value"], twist(h.value))];
+    for (const k of ["to", "of", "at"]) if (h[k]) for (const p of places) if (p.id !== h[k]) yield [`${what}: ${k} ${p.id}`, changed(d, [...at, k], p.id)];
+    // it happens one step later
+    if (d.steps[i + 1]) { const x = changed(d, at, undefined); (x.steps[i + 1].scene.does ??= []).unshift(h); yield [`${what}: one step later`, x]; }
+  }
+  for (const [i] of pipes.entries()) yield [`pipe ${pipes[i].join(">")} left out`, changed(d, ["chart", "pipes", i], undefined)];
+}

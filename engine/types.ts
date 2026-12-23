@@ -119,7 +119,7 @@ export interface Runner {
   // runs = this can only be found out by running the program.
   evidence?: Record<string, { ask(diagram: any, code: string, tools: { compile(code: string): Promise<RunReport>; run(code: string): Promise<RunReport> }): Promise<Evidence>; optional?: boolean; runs?: boolean }>;
 }
-export type Evidence = { doubts: string[]; unsure?: string[] }; // unsure = what could not be compared, which is no reason to turn the diagram down
+export type Evidence = { doubts: string[]; unsure?: string[]; prints?: true }; // prints = the output of each step was compared too, so a program that runs freely may print its lines in another order. unsure = what could not be compared, which is no reason to turn the diagram down
 
 // ---- diagrams and units plug in here
 export interface DiagramKind {

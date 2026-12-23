@@ -2835,6 +2835,1308 @@
      ]
     }
    ]
+  },
+  {
+   "id": "time",
+   "title": "Flow and time",
+   "goal": "Follow what passes from place to place, and what happens at the same time.",
+   "units": [
+    {
+     "id": "one-at-a-time",
+     "type": "trace",
+     "title": "A chain that waits to be asked",
+     "intro": "A chain of stages, and a loop at the end of it.",
+     "code": "fn main() {\n    let prices = [3, 12, 5, 20];\n    let dear = prices\n        .iter()\n        .filter(|p| **p > 10)\n        .map(|p| p + 1);\n    println!(\"Nothing has happened yet.\");\n    for price in dear {\n        println!(\"{price}\");\n    }\n}\n",
+     "diagram": {
+      "kind": "flow",
+      "chart": {
+       "places": [
+        {
+         "id": "list",
+         "name": "iter()",
+         "note": "3, 12, 5, 20",
+         "role": "source",
+         "line": 4
+        },
+        {
+         "id": "filter",
+         "name": "filter",
+         "note": "more than 10",
+         "line": 5
+        },
+        {
+         "id": "map",
+         "name": "map",
+         "note": "one more",
+         "line": 6
+        },
+        {
+         "id": "loop",
+         "name": "for",
+         "note": "prints each one",
+         "role": "end",
+         "line": 8
+        }
+       ],
+       "pipes": [
+        [
+         "list",
+         "filter"
+        ],
+        [
+         "filter",
+         "map"
+        ],
+        [
+         "map",
+         "loop"
+        ]
+       ],
+       "pulled": true
+      },
+      "steps": [
+       {
+        "line": 7,
+        "note": "The chain is ready, but not one price has moved. Building it only says what should happen later.",
+        "output": "Nothing has happened yet.\n",
+        "scene": {}
+       },
+       {
+        "line": 8,
+        "note": "The loop wants a price. It asks `map`, which asks `filter`, which asks the list.",
+        "output": "Nothing has happened yet.\n",
+        "scene": {
+         "does": [
+          {
+           "does": "ask",
+           "of": "map"
+          },
+          {
+           "does": "ask",
+           "of": "filter"
+          },
+          {
+           "does": "ask",
+           "of": "list"
+          }
+         ]
+        }
+       },
+       {
+        "line": 5,
+        "note": "`3` is too cheap, so `filter` lets it go and asks for another one. Nobody further down has noticed.",
+        "output": "Nothing has happened yet.\n",
+        "scene": {
+         "does": [
+          {
+           "does": "make",
+           "item": "a",
+           "at": "list",
+           "value": "3"
+          },
+          {
+           "does": "move",
+           "item": "a",
+           "to": "filter"
+          },
+          {
+           "does": "drop",
+           "item": "a"
+          },
+          {
+           "does": "ask",
+           "of": "list"
+          }
+         ]
+        }
+       },
+       {
+        "line": 5,
+        "note": "`12` is dear enough.",
+        "output": "Nothing has happened yet.\n",
+        "scene": {
+         "does": [
+          {
+           "does": "make",
+           "item": "b",
+           "at": "list",
+           "value": "12"
+          },
+          {
+           "does": "move",
+           "item": "b",
+           "to": "filter"
+          }
+         ]
+        }
+       },
+       {
+        "line": 6,
+        "note": "`map` makes it `13`.",
+        "output": "Nothing has happened yet.\n",
+        "scene": {
+         "does": [
+          {
+           "does": "move",
+           "item": "b",
+           "to": "map"
+          },
+          {
+           "does": "change",
+           "item": "b",
+           "value": "13"
+          }
+         ]
+        }
+       },
+       {
+        "line": 9,
+        "note": "The loop has its first price and prints it. `5` and `20` are still in the list, untouched.",
+        "output": "Nothing has happened yet.\n13\n",
+        "scene": {
+         "does": [
+          {
+           "does": "move",
+           "item": "b",
+           "to": "loop"
+          }
+         ]
+        }
+       },
+       {
+        "line": 8,
+        "note": "Only now does the loop ask for the next one.",
+        "output": "Nothing has happened yet.\n13\n",
+        "scene": {
+         "does": [
+          {
+           "does": "ask",
+           "of": "map"
+          },
+          {
+           "does": "ask",
+           "of": "filter"
+          },
+          {
+           "does": "ask",
+           "of": "list"
+          }
+         ]
+        }
+       },
+       {
+        "line": 5,
+        "note": "`5` goes the way of `3`.",
+        "output": "Nothing has happened yet.\n13\n",
+        "scene": {
+         "does": [
+          {
+           "does": "make",
+           "item": "c",
+           "at": "list",
+           "value": "5"
+          },
+          {
+           "does": "move",
+           "item": "c",
+           "to": "filter"
+          },
+          {
+           "does": "drop",
+           "item": "c"
+          },
+          {
+           "does": "ask",
+           "of": "list"
+          }
+         ]
+        }
+       },
+       {
+        "line": 5,
+        "note": "`20` stays.",
+        "output": "Nothing has happened yet.\n13\n",
+        "scene": {
+         "does": [
+          {
+           "does": "make",
+           "item": "d",
+           "at": "list",
+           "value": "20"
+          },
+          {
+           "does": "move",
+           "item": "d",
+           "to": "filter"
+          }
+         ]
+        }
+       },
+       {
+        "line": 6,
+        "note": "It becomes `21`.",
+        "output": "Nothing has happened yet.\n13\n",
+        "scene": {
+         "does": [
+          {
+           "does": "move",
+           "item": "d",
+           "to": "map"
+          },
+          {
+           "does": "change",
+           "item": "d",
+           "value": "21"
+          }
+         ]
+        }
+       },
+       {
+        "line": 9,
+        "note": "The loop prints it.",
+        "output": "Nothing has happened yet.\n13\n21\n",
+        "scene": {
+         "does": [
+          {
+           "does": "move",
+           "item": "d",
+           "to": "loop"
+          }
+         ]
+        }
+       },
+       {
+        "line": 8,
+        "note": "The loop asks once more.",
+        "output": "Nothing has happened yet.\n13\n21\n",
+        "scene": {
+         "does": [
+          {
+           "does": "ask",
+           "of": "map"
+          },
+          {
+           "does": "ask",
+           "of": "filter"
+          },
+          {
+           "does": "ask",
+           "of": "list"
+          }
+         ]
+        }
+       },
+       {
+        "line": 8,
+        "note": "The list has nothing left. Each stage passes that on, and the loop ends.",
+        "output": "Nothing has happened yet.\n13\n21\n",
+        "scene": {
+         "does": [
+          {
+           "does": "close",
+           "at": "list"
+          },
+          {
+           "does": "close",
+           "at": "filter"
+          },
+          {
+           "does": "close",
+           "at": "map"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "in-flight",
+     "type": "trace",
+     "title": "Messages on their way",
+     "intro": "Two threads send, one receives. This is one of the orders in which it can happen.",
+     "code": "use std::sync::mpsc;\nuse std::thread;\n\nfn main() {\n    let (tx, rx) = mpsc::channel();\n    let second = tx.clone();\n    thread::spawn(move || {\n        tx.send(String::from(\"salt\")).unwrap();\n        tx.send(String::from(\"rice\")).unwrap();\n    });\n    thread::spawn(move || {\n        second.send(String::from(\"milk\")).unwrap();\n    });\n    for item in rx {\n        println!(\"{item}\");\n    }\n}\n",
+     "diagram": {
+      "kind": "flow",
+      "chart": {
+       "places": [
+        {
+         "id": "one",
+         "name": "first thread",
+         "role": "source",
+         "line": 7
+        },
+        {
+         "id": "two",
+         "name": "second thread",
+         "role": "source",
+         "line": 11
+        },
+        {
+         "id": "channel",
+         "name": "channel",
+         "note": "first in, first out",
+         "role": "queue"
+        },
+        {
+         "id": "main",
+         "name": "main",
+         "note": "prints each one",
+         "role": "end"
+        }
+       ],
+       "pipes": [
+        [
+         "one",
+         "channel"
+        ],
+        [
+         "two",
+         "channel"
+        ],
+        [
+         "channel",
+         "main"
+        ]
+       ]
+      },
+      "steps": [
+       {
+        "line": 8,
+        "note": "The first thread writes `salt`. For now the text belongs to that thread.",
+        "output": "",
+        "scene": {
+         "does": [
+          {
+           "does": "make",
+           "item": "s",
+           "at": "one",
+           "value": "salt"
+          }
+         ]
+        }
+       },
+       {
+        "line": 8,
+        "note": "Sending gives it away. It now waits in the channel, and the first thread can't use it any more.",
+        "output": "",
+        "scene": {
+         "does": [
+          {
+           "does": "move",
+           "item": "s",
+           "to": "channel"
+          }
+         ]
+        }
+       },
+       {
+        "line": 12,
+        "note": "At about the same time, the second thread sends `milk`.",
+        "output": "",
+        "scene": {
+         "does": [
+          {
+           "does": "make",
+           "item": "m",
+           "at": "two",
+           "value": "milk"
+          },
+          {
+           "does": "move",
+           "item": "m",
+           "to": "channel"
+          }
+         ]
+        }
+       },
+       {
+        "line": 13,
+        "note": "The second thread is done, and its sender is gone.",
+        "output": "",
+        "scene": {
+         "does": [
+          {
+           "does": "close",
+           "at": "two"
+          }
+         ]
+        }
+       },
+       {
+        "line": 14,
+        "note": "The receiver gets whatever was sent first.",
+        "output": "salt\n",
+        "scene": {
+         "does": [
+          {
+           "does": "move",
+           "item": "s",
+           "to": "main"
+          }
+         ]
+        }
+       },
+       {
+        "line": 9,
+        "note": "The first thread sends one more.",
+        "output": "salt\n",
+        "scene": {
+         "does": [
+          {
+           "does": "make",
+           "item": "r",
+           "at": "one",
+           "value": "rice"
+          },
+          {
+           "does": "move",
+           "item": "r",
+           "to": "channel"
+          }
+         ]
+        }
+       },
+       {
+        "line": 10,
+        "note": "Now the last sender is gone. What is in the channel stays there.",
+        "output": "salt\n",
+        "scene": {
+         "does": [
+          {
+           "does": "close",
+           "at": "one"
+          }
+         ]
+        }
+       },
+       {
+        "line": 14,
+        "note": "`milk` came before `rice`.",
+        "output": "salt\nmilk\n",
+        "scene": {
+         "does": [
+          {
+           "does": "move",
+           "item": "m",
+           "to": "main"
+          }
+         ]
+        }
+       },
+       {
+        "line": 14,
+        "note": "And `rice` comes last.",
+        "output": "salt\nmilk\nrice\n",
+        "scene": {
+         "does": [
+          {
+           "does": "move",
+           "item": "r",
+           "to": "main"
+          }
+         ]
+        }
+       },
+       {
+        "line": 14,
+        "note": "The channel is empty and nobody can send any more, so the loop ends.",
+        "output": "salt\nmilk\nrice\n",
+        "scene": {
+         "does": [
+          {
+           "does": "close",
+           "at": "channel"
+          },
+          {
+           "does": "close",
+           "at": "main"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "stuck",
+     "type": "trace",
+     "title": "One knife, one board",
+     "intro": "Two threads need the same two things.",
+     "code": "use std::sync::Mutex;\nuse std::thread;\nuse std::time::Duration;\n\nstatic KNIFE: Mutex<u32> = Mutex::new(1);\nstatic BOARD: Mutex<u32> = Mutex::new(1);\n\nfn main() {\n    let ann = thread::spawn(|| {\n        let _knife = KNIFE.lock().unwrap();\n        thread::sleep(Duration::from_millis(50));\n        let _board = BOARD.lock().unwrap();\n        println!(\"Ann cuts.\");\n    });\n    let ben = thread::spawn(|| {\n        let _board = BOARD.lock().unwrap();\n        thread::sleep(Duration::from_millis(50));\n        let _knife = KNIFE.lock().unwrap();\n        println!(\"Ben cuts.\");\n    });\n    ann.join().unwrap();\n    ben.join().unwrap();\n}\n",
+     "notRun": {
+      "because": "never-ends",
+      "why": "Both threads wait for each other, so it never ends."
+     },
+     "diagram": {
+      "kind": "timeline",
+      "leavesOut": [
+       "sleep"
+      ],
+      "chart": {
+       "groups": [
+        {
+         "lanes": [
+          {
+           "id": "main",
+           "name": "main"
+          },
+          {
+           "id": "ann",
+           "name": "Ann"
+          },
+          {
+           "id": "ben",
+           "name": "Ben"
+          }
+         ]
+        }
+       ],
+       "things": [
+        {
+         "id": "knife",
+         "name": "knife"
+        },
+        {
+         "id": "board",
+         "name": "board"
+        }
+       ],
+       "events": [
+        {
+         "at": 0,
+         "lane": "ann",
+         "does": "start",
+         "line": 9,
+         "by": "main"
+        },
+        {
+         "at": 1,
+         "lane": "ben",
+         "does": "start",
+         "line": 15,
+         "by": "main"
+        },
+        {
+         "at": 2,
+         "lane": "main",
+         "does": "wait",
+         "line": 21,
+         "for": "ann"
+        },
+        {
+         "at": 3,
+         "lane": "ann",
+         "does": "take",
+         "line": 10,
+         "thing": "knife"
+        },
+        {
+         "at": 4,
+         "lane": "ben",
+         "does": "take",
+         "line": 16,
+         "thing": "board"
+        },
+        {
+         "at": 5,
+         "lane": "ann",
+         "does": "take",
+         "line": 12,
+         "thing": "board"
+        },
+        {
+         "at": 6,
+         "lane": "ben",
+         "does": "take",
+         "line": 18,
+         "thing": "knife"
+        }
+       ],
+       "ends": "stuck"
+      },
+      "steps": [
+       {
+        "line": 9,
+        "note": "`main` starts a thread for Ann.",
+        "scene": {
+         "until": 0
+        }
+       },
+       {
+        "line": 15,
+        "note": "And one for Ben.",
+        "scene": {
+         "until": 1
+        }
+       },
+       {
+        "line": 21,
+        "note": "`main` now waits until Ann has finished.",
+        "scene": {
+         "until": 2
+        }
+       },
+       {
+        "line": 10,
+        "note": "Ann takes the knife.",
+        "scene": {
+         "until": 3
+        }
+       },
+       {
+        "line": 16,
+        "note": "Ben takes the board. So far, nobody has had to wait.",
+        "scene": {
+         "until": 4
+        }
+       },
+       {
+        "line": 12,
+        "note": "Ann needs the board as well. Ben has it, so she waits, and keeps the knife.",
+        "scene": {
+         "until": 5
+        }
+       },
+       {
+        "line": 18,
+        "note": "Ben needs the knife, which Ann has. Each waits for the other, and `main` waits for Ann. The program never ends.",
+        "scene": {
+         "until": 6
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "waiting",
+     "type": "lesson",
+     "title": "Most of it is waiting",
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "Three questions go to a slow server. The answers take 300, 200 and 400 milliseconds."
+      },
+      {
+       "type": "diagram",
+       "diagram": {
+        "kind": "timeline",
+        "chart": {
+         "clock": "ms",
+         "groups": [
+          {
+           "name": "One after another",
+           "lanes": [
+            {
+             "id": "one",
+             "name": "one thread"
+            }
+           ]
+          },
+          {
+           "name": "All at once",
+           "lanes": [
+            {
+             "id": "a",
+             "name": "thread 1"
+            },
+            {
+             "id": "b",
+             "name": "thread 2"
+            },
+            {
+             "id": "c",
+             "name": "thread 3"
+            }
+           ]
+          }
+         ],
+         "events": [
+          {
+           "at": 0,
+           "lane": "one",
+           "does": "wait",
+           "until": 300,
+           "text": "the first answer"
+          },
+          {
+           "at": 0,
+           "lane": "a",
+           "does": "wait",
+           "until": 300,
+           "text": "the first answer"
+          },
+          {
+           "at": 0,
+           "lane": "b",
+           "does": "wait",
+           "until": 200,
+           "text": "the second answer"
+          },
+          {
+           "at": 0,
+           "lane": "c",
+           "does": "wait",
+           "until": 400,
+           "text": "the third answer"
+          },
+          {
+           "at": 200,
+           "lane": "b",
+           "does": "end"
+          },
+          {
+           "at": 300,
+           "lane": "one",
+           "does": "wait",
+           "until": 500,
+           "text": "the second answer"
+          },
+          {
+           "at": 300,
+           "lane": "a",
+           "does": "end"
+          },
+          {
+           "at": 400,
+           "lane": "c",
+           "does": "end"
+          },
+          {
+           "at": 500,
+           "lane": "one",
+           "does": "wait",
+           "until": 900,
+           "text": "the third answer"
+          },
+          {
+           "at": 900,
+           "lane": "one",
+           "does": "end"
+          }
+         ]
+        },
+        "steps": [
+         {
+          "note": "Both programs have sent something. Nobody works. They all wait.",
+          "scene": {
+           "until": 100
+          }
+         },
+         {
+          "note": "With three threads, the second answer is the first to arrive.",
+          "scene": {
+           "until": 200
+          }
+         },
+         {
+          "note": "The single thread can only now ask its second question.",
+          "scene": {
+           "until": 300
+          }
+         },
+         {
+          "note": "With three threads everything is done after 400 ms.",
+          "scene": {
+           "until": 400
+          }
+         },
+         {
+          "note": "The single thread needs as long as all three answers together: 900 ms.",
+          "scene": {
+           "until": 900
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "turns",
+     "type": "trace",
+     "title": "Two pots, one cook",
+     "libraries": [
+      "tokio"
+     ],
+     "code": "use tokio::time::{Duration, sleep};\n\nasync fn boil(what: &str, ms: u64) {\n    println!(\"{what} is on\");\n    sleep(Duration::from_millis(ms)).await;\n    println!(\"{what} is ready\");\n}\n\n#[tokio::main(flavor = \"current_thread\")]\nasync fn main() {\n    tokio::join!(boil(\"rice\", 200), boil(\"tea\", 100));\n    println!(\"Dinner!\");\n}\n",
+     "diagram": {
+      "kind": "timeline",
+      "chart": {
+       "groups": [
+        {
+         "turns": true,
+         "lanes": [
+          {
+           "id": "main",
+           "name": "main"
+          },
+          {
+           "id": "rice",
+           "name": "rice"
+          },
+          {
+           "id": "tea",
+           "name": "tea"
+          }
+         ]
+        }
+       ],
+       "events": [
+        {
+         "at": 0,
+         "lane": "main",
+         "does": "run",
+         "line": 10
+        },
+        {
+         "at": 1,
+         "lane": "rice",
+         "does": "start",
+         "line": 11,
+         "by": "main"
+        },
+        {
+         "at": 1,
+         "lane": "tea",
+         "does": "start",
+         "line": 11,
+         "by": "main"
+        },
+        {
+         "at": 1,
+         "lane": "main",
+         "does": "wait",
+         "line": 11,
+         "for": [
+          "rice",
+          "tea"
+         ]
+        },
+        {
+         "at": 2,
+         "lane": "rice",
+         "does": "run",
+         "line": 4
+        },
+        {
+         "at": 3,
+         "lane": "rice",
+         "does": "wait",
+         "line": 5,
+         "until": 7,
+         "text": "200 ms"
+        },
+        {
+         "at": 4,
+         "lane": "tea",
+         "does": "run",
+         "line": 4
+        },
+        {
+         "at": 5,
+         "lane": "tea",
+         "does": "wait",
+         "line": 5,
+         "until": 6,
+         "text": "100 ms"
+        },
+        {
+         "at": 6,
+         "lane": "tea",
+         "does": "run",
+         "line": 6
+        },
+        {
+         "at": 6.5,
+         "lane": "tea",
+         "does": "end",
+         "line": 7
+        },
+        {
+         "at": 7,
+         "lane": "rice",
+         "does": "run",
+         "line": 6
+        },
+        {
+         "at": 8,
+         "lane": "rice",
+         "does": "end",
+         "line": 7
+        },
+        {
+         "at": 9,
+         "lane": "main",
+         "does": "run",
+         "line": 12
+        },
+        {
+         "at": 10,
+         "lane": "main",
+         "does": "end",
+         "line": 13
+        }
+       ]
+      },
+      "steps": [
+       {
+        "line": 10,
+        "note": "There is one thread, and `main` has it.",
+        "output": "",
+        "scene": {
+         "until": 0
+        }
+       },
+       {
+        "line": 11,
+        "note": "`join!` starts two pieces of work and waits for both. Neither of them has the thread yet.",
+        "output": "",
+        "scene": {
+         "until": 1
+        }
+       },
+       {
+        "line": 4,
+        "note": "The rice goes first.",
+        "output": "rice is on\n",
+        "scene": {
+         "until": 2
+        }
+       },
+       {
+        "line": 5,
+        "note": "It has to wait 200 ms. While it waits, it gives up the thread.",
+        "output": "rice is on\n",
+        "scene": {
+         "until": 3
+        }
+       },
+       {
+        "line": 4,
+        "note": "So the tea gets a turn.",
+        "output": "rice is on\ntea is on\n",
+        "scene": {
+         "until": 4
+        }
+       },
+       {
+        "line": 5,
+        "note": "It waits as well. For a while, the thread has nothing to do.",
+        "output": "rice is on\ntea is on\n",
+        "scene": {
+         "until": 5
+        }
+       },
+       {
+        "line": 6,
+        "note": "The tea is ready first, although it was started last.",
+        "output": "rice is on\ntea is on\ntea is ready\n",
+        "scene": {
+         "until": 6
+        }
+       },
+       {
+        "line": 7,
+        "note": "Its work is over.",
+        "output": "rice is on\ntea is on\ntea is ready\n",
+        "scene": {
+         "until": 6.5
+        }
+       },
+       {
+        "line": 6,
+        "note": "Then the rice gets the thread back.",
+        "output": "rice is on\ntea is on\ntea is ready\nrice is ready\n",
+        "scene": {
+         "until": 7
+        }
+       },
+       {
+        "line": 7,
+        "note": "That was all for the rice.",
+        "output": "rice is on\ntea is on\ntea is ready\nrice is ready\n",
+        "scene": {
+         "until": 8
+        }
+       },
+       {
+        "line": 12,
+        "note": "Both have finished, so `main` goes on.",
+        "output": "rice is on\ntea is on\ntea is ready\nrice is ready\nDinner!\n",
+        "scene": {
+         "until": 9
+        }
+       },
+       {
+        "line": 13,
+        "note": "And the program ends.",
+        "output": "rice is on\ntea is on\ntea is ready\nrice is ready\nDinner!\n",
+        "scene": {
+         "until": 10
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "polled",
+     "type": "lesson",
+     "title": "Asked until it is ready",
+     "blocks": [
+      {
+       "type": "prose",
+       "text": "Nothing in the middle works by itself. It has to be asked, more than once."
+      },
+      {
+       "type": "diagram",
+       "diagram": {
+        "kind": "timeline",
+        "chart": {
+         "groups": [
+          {
+           "lanes": [
+            {
+             "id": "runtime",
+             "name": "runtime"
+            },
+            {
+             "id": "future",
+             "name": "future"
+            },
+            {
+             "id": "timer",
+             "name": "timer"
+            }
+           ]
+          }
+         ],
+         "events": [
+          {
+           "at": 0,
+           "lane": "runtime",
+           "does": "ask",
+           "to": "future",
+           "text": "ready?"
+          },
+          {
+           "at": 1,
+           "lane": "timer",
+           "does": "start",
+           "by": "future"
+          },
+          {
+           "at": 2,
+           "lane": "future",
+           "does": "answer",
+           "to": "runtime",
+           "text": "not yet"
+          },
+          {
+           "at": 3,
+           "lane": "runtime",
+           "does": "wait",
+           "text": "a wake-up"
+          },
+          {
+           "at": 4,
+           "lane": "runtime",
+           "does": "wake",
+           "by": "timer",
+           "text": "rings"
+          },
+          {
+           "at": 5,
+           "lane": "timer",
+           "does": "end"
+          },
+          {
+           "at": 6,
+           "lane": "runtime",
+           "does": "ask",
+           "to": "future",
+           "text": "ready?"
+          },
+          {
+           "at": 7,
+           "lane": "future",
+           "does": "answer",
+           "to": "runtime",
+           "text": "yes, 7"
+          },
+          {
+           "at": 8,
+           "lane": "runtime",
+           "does": "end"
+          }
+         ]
+        },
+        "steps": [
+         {
+          "note": "The runtime asks for the first time. Only now does the future begin.",
+          "scene": {
+           "until": 0
+          }
+         },
+         {
+          "note": "It sets a timer.",
+          "scene": {
+           "until": 1
+          }
+         },
+         {
+          "note": "It has no result yet, and says so at once instead of waiting.",
+          "scene": {
+           "until": 2
+          }
+         },
+         {
+          "note": "The runtime could look after others now. Here there are none, so it sleeps.",
+          "scene": {
+           "until": 3
+          }
+         },
+         {
+          "note": "The timer wakes the runtime.",
+          "scene": {
+           "until": 4
+          }
+         },
+         {
+          "note": "The runtime asks again.",
+          "scene": {
+           "until": 6
+          }
+         },
+         {
+          "note": "This time there is a result.",
+          "scene": {
+           "until": 7
+          }
+         },
+         {
+          "note": "So nobody has to ask any more.",
+          "scene": {
+           "until": 8
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "cancelled",
+     "type": "trace",
+     "title": "Too slow to be saved",
+     "libraries": [
+      "tokio"
+     ],
+     "code": "use tokio::time::{Duration, sleep, timeout};\n\nasync fn save() {\n    println!(\"Opened the file.\");\n    sleep(Duration::from_millis(300)).await;\n    println!(\"Saved.\");\n}\n\n#[tokio::main(flavor = \"current_thread\")]\nasync fn main() {\n    let saved = timeout(Duration::from_millis(100), save()).await;\n    println!(\"In time: {}\", saved.is_ok());\n}\n",
+     "diagram": {
+      "kind": "timeline",
+      "chart": {
+       "clock": "ms",
+       "groups": [
+        {
+         "turns": true,
+         "lanes": [
+          {
+           "id": "main",
+           "name": "main"
+          },
+          {
+           "id": "save",
+           "name": "save"
+          }
+         ]
+        }
+       ],
+       "events": [
+        {
+         "at": 0,
+         "lane": "main",
+         "does": "run"
+        },
+        {
+         "at": 0,
+         "lane": "save",
+         "does": "start",
+         "line": 11,
+         "by": "main"
+        },
+        {
+         "at": 0,
+         "lane": "main",
+         "does": "wait",
+         "line": 11,
+         "until": 100,
+         "for": "save"
+        },
+        {
+         "at": 0,
+         "lane": "save",
+         "does": "run",
+         "line": 4
+        },
+        {
+         "at": 0,
+         "lane": "save",
+         "does": "wait",
+         "line": 5,
+         "until": 300,
+         "text": "300 ms"
+        },
+        {
+         "at": 100,
+         "lane": "main",
+         "does": "run",
+         "line": 11
+        },
+        {
+         "at": 100,
+         "lane": "save",
+         "does": "drop",
+         "line": 11,
+         "by": "main"
+        },
+        {
+         "at": 100,
+         "lane": "main",
+         "does": "end",
+         "line": 13
+        }
+       ]
+      },
+      "steps": [
+       {
+        "line": 5,
+        "note": "`save` has opened the file and now waits 300 ms. `main` waits for it, but not longer than 100 ms.",
+        "output": "Opened the file.\n",
+        "scene": {
+         "until": 0
+        }
+       },
+       {
+        "line": 5,
+        "note": "Half of the time is over. Nobody works.",
+        "output": "Opened the file.\n",
+        "scene": {
+         "until": 50
+        }
+       },
+       {
+        "line": 11,
+        "note": "100 ms are over, so `main` drops `save` where it stands. It never gets to its next line.",
+        "output": "Opened the file.\nIn time: false\n",
+        "scene": {
+         "until": 100
+        }
+       }
+      ]
+     }
+    }
+   ]
   }
  ]
 }

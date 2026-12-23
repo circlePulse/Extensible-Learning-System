@@ -31,18 +31,19 @@ export async function checkDiagram(c: CheckContext, d: Diagram, label: string, s
   const run = program && await checkProgram(c, program, label === "diagram" ? "" : `${label}: `);
   const broken = c.runner.diagramProblems(d, program?.code);
   c.expect(!broken.length, `${label}: every step follows the language's rules`, broken.join("; "));
+  const fate = program?.notRun?.because === "never-ends" ? "never-ends" : program?.notRun || program?.outcome?.builds === false ? "cannot-run" : "ends";
+  const found = broken.length ? undefined : await c.runner.evidence(d, program && { path: program.path, content: program.code, fate });
   if (program) {
     const lines = program.code.split("\n"), lost = d.steps.filter(s => s.line && !lines[s.line - 1]?.trim()).map(s => s.line);
     c.expect(!lost.length, `${label}: every step points at a line of code`, `no code on line ${lost.join(", ")}`);
     const printed = d.steps.map(s => s.output ?? ""), last = printed.at(-1)!;
     if (run && (shown || d.steps.some(s => s.output !== undefined))) {
-      c.expect(sameText(last, run.stdout), `${label}: the output shown is what the program prints`, `shown ${JSON.stringify(last)}, printed ${JSON.stringify(run.stdout)}`);
+      const sorted = (text: string) => text.trimEnd().split("\n").sort().join("\n");
+      c.expect(sameText(last, run.stdout) || (!!found?.prints && sameText(sorted(last), sorted(run.stdout))), `${label}: the output shown is what the program prints`, `shown ${JSON.stringify(last)}, printed ${JSON.stringify(run.stdout)}`);
       c.expect(printed.every((s, i) => !i || s.startsWith(printed[i - 1])), `${label}: output only ever grows`);
     } else c.expect(printed.every(s => !s), `${label}: a program that does not run shows no output`);
   }
   if (!broken.length) {
-    const fate = program?.notRun?.because === "never-ends" ? "never-ends" : program?.notRun || program?.outcome?.builds === false ? "cannot-run" : "ends";
-    const found = await c.runner.evidence(d, program && { path: program.path, content: program.code, fate });
     if (found && (found.doubts.length || !found.unsure?.some(u => u.startsWith("the picture")))) c.expect(!found.doubts.length, `${label}: the real tools confirm the picture`, found.doubts.join("; "));
     if (found?.unsure?.length) c.note(`${label}: the real tools could not check ${found.unsure.join(", ")}`);
   }

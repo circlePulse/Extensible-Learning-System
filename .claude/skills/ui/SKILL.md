@@ -11,7 +11,7 @@ Only rules that the code does not show by itself are written here. If a rule and
 
 ## Colour
 
-- `--own` (orange) means owns, and blue (`--bor`, and `#4b8df5` for cables and lamps) means borrows, in every diagram. Outside diagrams, orange marks the main action and the place where you are. Blue also marks what is set aside. Neither is ever decoration.
+- `--own` (orange) means owns, and blue (`--bor`, and `#4b8df5` for cables and lamps) means borrows, in every diagram. In a timeline and a flow, orange is what a thread holds, or an item in the place that has it. Outside diagrams, orange marks the main action and the place where you are. Blue also marks what is set aside. Neither is ever decoration.
 - `--cord-1` to `--cord-6` only tell things apart: parts of the course, or pairs in a question. They never carry a meaning.
 - Never say something with colour alone. Add a word, a sign or a shape. Lamps come with a word, if only for screen readers.
 - Use the tokens in `engine/app/style.css`. The dark half of each one is in `engine/app/palettes/`. A colour written out in a component has to work in both lights.
@@ -45,6 +45,14 @@ A plug and its socket belong in the same svg. Browsers move ordinary elements to
 - Only two things may repeat without end: something that is really busy, and the ring around the unit that comes next.
 - `style.css` already switches animations and transitions off for people who ask for reduced motion. Motion made in script has to ask `still()` itself.
 - Nothing jumps. Keep room for what appears later, such as the reply to an answer, and keep the controls of a stepper in one place.
+
+## Diagrams
+
+- What a picture will ever need is laid out from the first step: every row, every name, every place for an item. Stepping only uncovers it.
+- A lane or a pipe has a cord colour to tell it apart. Working, waiting, finished and stuck each have their own shape, and the list below a timeline says the same in words.
+- Words keep clear of cords, of other words and of what moves. `npm run play` refuses a picture where they meet.
+- When a picture doesn't fit, time scrolls inside it and follows the present. The page itself never scrolls sideways.
+- The key explains only what is somewhere in this picture.
 
 ## Questions and answers
 
