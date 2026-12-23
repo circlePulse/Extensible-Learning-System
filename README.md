@@ -120,6 +120,8 @@ A memory diagram in a lesson often has no code beside it. Give it a `"program": 
 
 Wherever a unit asks a question, a wrong answer never shows the right one. After two different wrong answers the learner can ask to see it. In a quiz only the first try counts.
 
+Texts are Markdown. A block of code in them that starts with the name of a runner, such as ` ```rust `, gets the same colours as the editor. Leave the name out for output and compiler messages, which stay plain.
+
 A unit, a module or the whole course can be reset. **Undo reset** is there right after it, until the learner does something new or leaves the page. Later on, the page **Progress** puts the work back. Until then it is kept in the `resets` table and folder of the learner's data. A unit type needs nothing for this, as long as it keeps its state in attempts, the draft and the project folder.
 
 ## Extend the player

@@ -27,6 +27,7 @@ Look in `engine/app/parts/` before you draw something new.
 | A cable, and anything that swings or gets plugged in | `Cord`, `Socket` and `Ropes` from `ropes.svelte.ts` |
 | Results and messages from the app | `.lcd`, or `Display` for the verdict of a check |
 | Program output and code | `.screen`, `CodeView`, `Editor` |
+| Text from a course | `Markdown`. It gives code blocks their colours. Code inside a sentence stays plain |
 | Something recessed, something raised | `.well`, `.panel` |
 | Progress | `Meter`, `Strip`, `Status` |
 | A question of any kind | `Question` |
