@@ -182,3 +182,12 @@ test("an answer that was set aside explains itself, also after its unit changed 
   assert.deepEqual(all.at(-1), task);
   assert.deepEqual(all.at(-2), { ...build, here: false });
 });
+
+test("an answer to an older version of a unit is not judged by the new one", async () => {
+  const s = start(), { version } = (await s.send("GET", "/units/quiz")).json, answer = (shown: string) => s.send("POST", "/units/quiz/nothing", {}, { ...good, "x-els-unit": shown });
+  assert.equal((await answer(version)).status, 404);
+  const check = (shown?: string) => s.send("POST", "/units/task/assist", {}, { ...good, ...shown && { "x-els-unit": shown } });
+  assert.equal((await check("another")).status, 409);
+  assert.equal((await check((await s.send("GET", "/units/task")).json.version)).status, 400); // it gets as far as the input
+  assert.equal((await check()).status, 400);
+});

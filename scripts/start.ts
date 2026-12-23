@@ -32,6 +32,19 @@ const server = serve({ fetch: createApp({ folders, storage, port }).fetch, port,
   console.log(`\nOpen ${url}\nYour progress is saved in ${storage.folder}\nPress Ctrl+C to stop.`);
   if (!quiet && process.platform === "darwin") spawn("open", [url], { stdio: "ignore" }).on("error", () => {});
 });
+
+// How "npm run follow" ends the app to put a newer one in its place: once nothing is running and nobody has asked for
+// anything for a moment. If somebody never stops asking, the moment between two requests has to do.
+let open = 0, last = performance.now();
+server.on("request", (_, answer) => { open++; answer.on("close", () => { open--; last = performance.now(); }); });
+process.once("SIGUSR2", () => {
+  const patience = performance.now() + 20_000, end = () => {
+    const now = performance.now();
+    if (open || now - last < 2000 && now < patience) return void setTimeout(end, 50);
+    server.close(() => process.exit());
+  };
+  end();
+});
 server.on("error", (e: NodeJS.ErrnoException) => {
   console.error(e.code === "EADDRINUSE" ? `Port ${port} is in use. The app may already be running at ${url}. To use another port: PORT=4748 npm start` : e.message);
   process.exit(1);

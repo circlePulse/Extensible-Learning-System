@@ -32,6 +32,12 @@ Your browser opens <http://localhost:4747>. Press Ctrl+C in Terminal to stop the
 
 To update, run `git pull` in both folders, then `npm install` and `npm start`.
 
+Or start the app with `npm run follow`, and it updates itself while it runs. Every minute it looks for new commits on the branches you have checked out.
+
+- **A new version is tried first**, on another port and with a copy of your progress. If it does not start, or a course has mistakes, the running app stays as it is.
+- **The app restarts only when nothing is running in it**, and an open page keeps working. Nothing is reloaded for you, so reload the page when you want to see what is new. If the unit you have open was changed itself, the page asks you to reload before it judges an answer.
+- **Your own changes are safe.** Files that you changed by hand are never overwritten. If an update needs one of them, it waits and says so.
+
 ## Where things are kept
 
 Progress, drafts and projects are in `els-data` in your home folder. Updating or deleting the player does not touch them. Set `ELS_DATA` to use another folder and `PORT` to use another port.
