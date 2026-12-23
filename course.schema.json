@@ -603,6 +603,11 @@
               ],
               "additionalProperties": false
              }
+            },
+            "orders": {
+             "type": "integer",
+             "minimum": 2,
+             "maximum": 32
             }
            },
            "required": [

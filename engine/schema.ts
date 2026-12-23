@@ -69,8 +69,9 @@ const tools = z.array(tool).min(1).optional();
 // how the code has to look. Only the named rules of the linter count, because a newer one may have more of them
 const style = z.strictObject({ rules: z.array(z.string()).min(1).optional(), formatted: z.literal(true).optional() }).refine(s => s.rules || s.formatted, "give rules or formatted").optional();
 
-// Tests that run once more under a tool that sees hidden mistakes. It is many times slower, so they are tests of their own
-const watched = z.strictObject({ tests: z.array(file).min(1) }).optional();
+// Tests that run once more under a tool that sees hidden mistakes. It is many times slower, so they are tests of their own.
+// orders: for threads, in how many different orders they take their turns
+const watched = z.strictObject({ tests: z.array(file).min(1), orders: z.number().int().min(2).max(32).optional() }).optional();
 
 function kit(kinds: DiagramKind[]) {
   const diagram = z.discriminatedUnion("kind", kinds.map(k => z.strictObject({

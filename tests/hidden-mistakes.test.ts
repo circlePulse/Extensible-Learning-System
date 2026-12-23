@@ -1,8 +1,9 @@
 // The slow run that finds hidden mistakes, exercises that are judged with it, and code with its macros written out.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { after, test } from "node:test";
 import { bindRunner } from "../engine/bind.ts";
 import { checkCourse } from "../engine/check.ts";
@@ -50,12 +51,12 @@ test("an ordinary mistake is no hidden one", installed, async () => {
   assert.deepEqual([broken.state, broken.diagnostics[0].code, broken.findings], ["build-failed", "E0308", []]);
 });
 test("what it can't follow is not called a mistake", installed, async () => {
-  const r = await runner.watch({ files: [lib("pub fn read() {\n    let _ = std::fs::read_to_string(\"x\");\n}\n")], tests: deep("read();") });
+  const r = await runner.watch({ files: [lib("pub fn start() {\n    let _ = std::process::Command::new(\"true\").status();\n}\n")], tests: deep("start();") });
   assert.equal(r.state, "cannot");
   assert.match(r.findings[0].message, /unsupported operation/);
 });
 test("code can't behave while it is watched, and misbehave otherwise", installed, async () => {
-  for (const code of ["pub fn lose() {\n    if !cfg!(miri) {\n        std::mem::forget(Box::new(3));\n    }\n}\n", "#[cfg(miri)]\npub fn lose() {}\n#[cfg(not(miri))]\npub fn lose() {\n    std::mem::forget(Box::new(3));\n}\n", "#[cfg_attr(miri, ignore)]\npub fn lose() {}\n"]) {
+  for (const code of ["pub fn lose() {\n    if !cfg!(miri) {\n        std::mem::forget(Box::new(3));\n    }\n}\n", "#[cfg(miri)]\npub fn lose() {}\n#[cfg(not(miri))]\npub fn lose() {\n    std::mem::forget(Box::new(3));\n}\n", "#[cfg_attr(miri, ignore)]\npub fn lose() {}\n", "#[cfg(r#miri)]\npub fn lose() {}\n"]) {
     const r = await runner.watch({ files: [lib(code)], tests: deep("lose();") });
     assert.deepEqual([r.state, /so it can do something else/.test(r.findings[0].message)], ["cannot", true], code);
   }
@@ -64,6 +65,87 @@ test("code can't behave while it is watched, and misbehave otherwise", installed
 test("the settings of this computer do not change what it says", installed, async () => {
   Object.assign(process.env, { MIRIFLAGS: "-Zmiri-ignore-leaks -Zmiri-disable-isolation", RUSTFLAGS: "--cfg miri_off" });
   try { assert.equal((await runner.watch({ files: [lib("pub fn lose() {\n    std::mem::forget(Box::new(3));\n}\n")], tests: deep("lose();") })).state, "found"); } finally { delete process.env.MIRIFLAGS; delete process.env.RUSTFLAGS; }
+});
+
+// ---- right answers that it would refuse by itself
+const fine: [string, string, string][] = [
+  ["two parts of a list by way of pointers", "pub fn halves(v: &mut [i32]) -> (&mut [i32], &mut [i32]) {\n    let at = v.len() / 2;\n    let (a, b) = (v.as_mut_ptr(), unsafe { v.as_mut_ptr().add(at) });\n    unsafe { (std::slice::from_raw_parts_mut(a, at), std::slice::from_raw_parts_mut(b, v.len() - at)) }\n}\n", "let mut v = [1, 2, 3, 4];\nlet (a, b) = halves(&mut v);\na[0] = b[0];\nb[1] = a[1];\nassert_eq!(v, [3, 2, 3, 2]);"],
+  ["a sine that is compared exactly", "pub fn wave(x: f64) -> f64 {\n    x.sin()\n}\n", "for i in 0..50 {\n    let x = i as f64 / 7.0;\n    assert_eq!(wave(x), wave(x));\n}"],
+  ["a thread that nobody waits for", "use std::sync::mpsc;\npub fn ask() -> i32 {\n    let (send, receive) = mpsc::channel();\n    std::thread::spawn(move || {\n        send.send(3).unwrap();\n        loop {\n            std::thread::yield_now();\n        }\n    });\n    receive.recv().unwrap()\n}\n", "assert_eq!(ask(), 3);"],
+  ["the time of day, in a thread that nobody waits for", "use std::time::SystemTime;\npub fn later() -> bool {\n    std::thread::spawn(|| loop {\n        std::thread::yield_now();\n    });\n    SystemTime::now() > SystemTime::UNIX_EPOCH\n}\n", "assert!(later());"],
+];
+for (const [what, code, body] of fine) test(`it accepts ${what}`, installed, async () => {
+  const r = await runner.watch({ files: [lib(code)], tests: deep(body) });
+  assert.equal(r.state, "ok", JSON.stringify(r));
+});
+test("a program can read what is typed, and print what looks like a message of the tool", installed, async () => {
+  const read = await runner.watch({ files: [main("fn main() {\n    let mut s = String::new();\n    std::io::stdin().read_line(&mut s).unwrap();\n    println!(\"hello {}\", s.trim());\n}\n")], stdin: "you\n" });
+  assert.deepEqual([read.state, read.output], ["ok", "hello you"]);
+  const log = '{"level":"error","message":"Undefined Behavior: no"}', logs = await runner.watch({ files: [main(`fn main() {\n    eprintln!("{}", r#"${log}"#);\n    eprintln!("{}", r#"{"level":"error","message":5}"#);\n}\n`)] });
+  assert.deepEqual([logs.state, logs.output], ["ok", `${log}\n{"level":"error","message":5}`]);
+});
+test("a program that ends by itself with an error failed in the ordinary way", installed, async () => {
+  for (const [body, says] of [["std::process::exit(3)", ""], ["panic!(\"no\")", "panicked at src/main.rs:2"], ["std::process::abort()", "the program aborted execution"]]) {
+    const r = await runner.watch({ files: [main(`fn main() {\n    ${body}\n}\n`)] });
+    assert.deepEqual([r.state, r.output.includes(says), r.findings], ["failed", true, []], JSON.stringify(r));
+  }
+});
+test("tests that end before they are over do not count as fine", installed, async () => {
+  const r = await runner.watch({ files: [lib("pub fn leave() {\n    std::process::exit(0);\n}\n")], tests: deep("leave();") });
+  assert.equal(r.state, "failed");
+  assert.match(r.output, /ended before the tests were over/);
+});
+test("a mistake in a file that the program uses is shown like any other", installed, async () => {
+  const r = await runner.watch({ files: [lib("pub fn one() -> u8 {\n    \"1\"\n}\n"), main("fn main() {\n    println!(\"{}\", exercise::one());\n}\n")] });
+  assert.deepEqual([r.state, r.diagnostics.map(d => [d.code, d.spans[0].path, d.spans[0].line])], ["build-failed", [["E0308", "src/lib.rs", 2]]]);
+});
+
+// ---- threads
+const meet = (code: string, check: string) => ({ files: [lib(`use std::sync::{Mutex, atomic::{AtomicU32, Ordering::SeqCst}};\n${code}`)], tests: deep(`let start = std::sync::Barrier::new(2);\nstd::thread::scope(|s| {\n    for me in 0..2 {\n        let start = &start;\n        s.spawn(move || {\n            start.wait();\n            for _ in 0..25 {\n                turn(me);\n            }\n        });\n    }\n});\n${check}`) });
+test("a mistake that shows only in some orders of the threads is found, with the same message each time", installed, async () => {
+  const count = meet("pub static N: AtomicU32 = AtomicU32::new(0);\npub fn turn(_: usize) {\n    let n = N.load(SeqCst);\n    N.store(n + 1, SeqCst);\n}\npub fn unused(_: Mutex<u8>) {}\n", "assert_eq!(N.load(std::sync::atomic::Ordering::SeqCst), 50);");
+  const [a, b] = [await runner.watch({ ...count, orders: 8 }), await runner.watch({ ...count, orders: 8 })];
+  assert.deepEqual([a.state, b.state], ["failed", "failed"]);
+  assert.match(a.output, /left: \d+/);
+  assert.equal(/left: \d+/.exec(a.output)![0], /left: \d+/.exec(b.output)![0]);
+  assert.doesNotMatch(a.output, /seed/i);
+  assert.equal(a.output.match(/running 1 test/g)?.length, 1, "only one order is shown");
+  const locks = meet("static L: [Mutex<i32>; 2] = [Mutex::new(9), Mutex::new(9)];\npub fn turn(me: usize) {\n    let mut from = L[me].lock().unwrap();\n    let mut to = L[1 - me].lock().unwrap();\n    *from -= 1;\n    *to += 1;\n}\npub fn unused(n: &AtomicU32) -> u32 {\n    n.load(SeqCst)\n}\n", "");
+  const r = await runner.watch({ ...locks, orders: 8 });
+  assert.deepEqual([r.state, /deadlock/.test(r.findings[0]?.message)], ["found", true], JSON.stringify(r));
+});
+test("right code with threads passes in every order", installed, async () => {
+  const r = await runner.watch({ ...meet("pub static N: AtomicU32 = AtomicU32::new(0);\npub fn turn(_: usize) {\n    N.fetch_add(1, SeqCst);\n}\npub fn unused(_: Mutex<u8>) {}\n", "assert_eq!(N.load(std::sync::atomic::Ordering::SeqCst), 50);"), orders: 8 });
+  assert.equal(r.state, "ok", JSON.stringify(r));
+});
+
+// ---- when the tool or the computer is at fault
+test("a program that takes more and more memory is stopped", installed, async () => {
+  const r = await runner.watch({ files: [main("fn main() {\n    let mut s = String::from(\"a\");\n    loop {\n        s = format!(\"{s}{s}\");\n        if s.is_empty() {\n            break;\n        }\n    }\n}\n")] });
+  assert.equal(r.state, "too-much");
+});
+test("when the tool itself goes wrong, nobody's code is blamed", installed, async () => {
+  const folder = join(work, "broken"), cargo = join(folder, "cargo"), real = execFileSync("sh", ["-c", "command -v cargo"], { encoding: "utf8" }).trim(), path = process.env.PATH;
+  mkdirSync(folder, { recursive: true });
+  const broken: [string, string, RegExp][] = [
+    ["error: internal compiler error: compiler/x.rs:1:1: broken MIR", "101", /itself crashed/],
+    ["error: test failed, to rerun pass `--test deep`\nCaused by:\n  process didn't exit successfully: `cargo-miri runner` (signal: 9, SIGKILL: kill)", "101", /did not finish/],
+    ["error: could not write output to /x: No space left on device", "101", /did not finish/],
+    ["error: failed to download `syn`: could not connect to server", "101", /did not finish/],
+  ];
+  try {
+    process.env.PATH = `${folder}${delimiter}${path}`;
+    for (const [says, code, title] of broken) {
+      writeFileSync(join(folder, "says"), `${says}\n`);
+      writeFileSync(cargo, `#!/bin/sh\nif [ "$2" = miri ] && [ "$3" = test ]; then cat '${join(folder, "says")}' >&2; exit ${code}; fi\nexec '${real}' "$@"\n`);
+      chmodSync(cargo, 0o755);
+      const r = await runner.watch({ files: [lib("pub fn one() -> u8 { 1 }\n")], tests: deep("one();") });
+      assert.deepEqual([r.state, title.test(r.problem?.title ?? "")], ["problem", true], `${says}\n${JSON.stringify(r)}`);
+    }
+    // a later version may not know a setting any more
+    writeFileSync(cargo, `#!/bin/sh\nif [ "$2" = miri ] && [ "$3" = test ]; then case "$MIRIFLAGS" in *tree-borrows*) echo '{"$message_type":"diagnostic","message":"unknown unstable option: \`miri-tree-borrows\`","level":"error","spans":[],"children":[],"rendered":""}' >&2; exit 1;; esac; fi\nexec '${real}' "$@"\n`);
+    assert.equal((await runner.watch({ files: [lib("pub fn one() -> u8 { 1 }\n")], tests: deep("one();") })).state, "ok");
+  } finally { process.env.PATH = path; }
 });
 
 // ---- exercises that are judged with it
@@ -105,6 +187,12 @@ test("an exercise with the slow run needs a wrong answer that only this run find
   assert.equal(none.length, 1, none.join("\n"));
   assert.match(none[0], /^there is a wrong answer that only the slow run finds: every wrong answer is caught by the ordinary tests already/);
   assert.deepEqual(await complaints(i => i ? sound.replace("1\n", `${i + 2}\n`) : leaks), []);
+});
+
+test("several orders of threads belong to the tests of the slow run", () => {
+  const watch = (more: object) => (c: any) => { unit(c, "task").watched = { ...watched, ...more }; };
+  assert.deepEqual(errors(watch({ orders: 8 })), []);
+  assert.match(errors(watch({ orders: 1 })).join(), /orders/);
 });
 
 // ---- macros written out

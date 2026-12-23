@@ -7,7 +7,8 @@
   const said = $derived({
     ok: `${report.by} watched every step and found no hidden mistake.`, found: `${judged ? `The tests pass, but ${report.by}` : report.by} found a mistake that an ordinary run lets pass.`,
     failed: `It goes wrong while ${report.by} watches it, but not because of a hidden mistake.`, cannot: `${report.by} can't follow this code, so it could not look for hidden mistakes.`,
-    "too-slow": `It was still running when the time ran out. ${report.by} is many times slower than an ordinary run.`, "build-failed": judged ? `The tests pass, but the tests that ${report.by} runs can't use this code.` : "It does not compile yet.", problem: "",
+    "too-slow": `It was still running when the time ran out. ${report.by} is many times slower than an ordinary run. Look for a loop that never ends. If there is none, close other programs and try again.`,
+    "too-much": `It kept asking for more memory, or kept printing, so ${report.by} was stopped. Look for a loop that never ends.`, "build-failed": judged ? `The tests pass, but the tests that ${report.by} runs can't use this code.` : "It does not compile yet.", problem: "",
   }[report.state]);
 </script>
 

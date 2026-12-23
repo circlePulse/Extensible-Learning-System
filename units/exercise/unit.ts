@@ -8,7 +8,7 @@ import type { CodeFile, SourceFile, Trials, UnitType } from "../../engine/types.
 
 type Exercise = {
   id: string; title: string; mode: "write" | "fix" | "break"; prompt: string; files: SourceFile[]; learnerMayAddFiles: boolean;
-  tests: SourceFile[]; expect?: Outcome; ownTests?: OwnTests; watched?: { tests: SourceFile[] }; style?: StyleRules; tools?: Tool[]; hints: string[]; mustReject: Reject[]; trials?: Trials; solutions: Solution[]; followUp: Question[];
+  tests: SourceFile[]; expect?: Outcome; ownTests?: OwnTests; watched?: { tests: SourceFile[]; orders?: number }; style?: StyleRules; tools?: Tool[]; hints: string[]; mustReject: Reject[]; trials?: Trials; solutions: Solution[]; followUp: Question[];
 };
 
 const given = filesGiven(safePath);

@@ -37,7 +37,7 @@ const isOwnTest = (path: string, own: OwnTests) => path === own.path || /^tests\
 export type Task = {
   name?: string; files: CodeFile[]; folder?: string; tests: CodeFile[]; expect?: Outcome; slot?: string;
   own?: OwnTests; // "files" holds the learner's tests, together with the code they are for
-  watched?: { tests: CodeFile[] }; // run once more, with a tool that sees hidden mistakes
+  watched?: { tests: CodeFile[]; orders?: number }; // run once more, with a tool that sees hidden mistakes
   style?: StyleRules; editable?: string[]; // whose style counts. All files, if not given
   theirs?: boolean; // the code that the tests are for is the learner's own
   solutions?: CodeFile[][]; // whole answers that are known to be right, for when the tools themselves have changed
@@ -51,7 +51,7 @@ export async function judge(runner: BoundRunner, o: Task): Promise<Verdict> {
   const own = o.own && await runner.tryTests({ ...job, folder: undefined, tests: o.files.filter(f => isOwnTest(f.path, o.own!)), versions: versionsOf(o) });
   const problem = [tests?.state, run?.state, own?.state].some(s => s === "problem" || s === "task-at-fault");
   const works = !problem && (!tests || tests.state === "passed") && !wrong.length && (!own || (own.state === "ok" && !misses(own).length));
-  const watched = works && o.watched ? await runner.watch({ ...job, tests: o.watched.tests }) : undefined, sound = works && (!watched || watched.state === "ok");
+  const watched = works && o.watched ? await runner.watch({ ...job, ...o.watched }) : undefined, sound = works && (!watched || watched.state === "ok");
   const style = sound && o.style ? await judgeStyle(runner, o) : undefined;
   return {
     passed: sound && (!style || !!style.unjudged || !(style.problem || style.advice.length || style.untidy.length || style.skipped.length)), problem: problem || watched?.state === "problem" || !!style?.problem,
@@ -110,9 +110,10 @@ export const describe = (v: Verdict, titles?: string[]): string => {
 };
 
 const fewestTrials = 10;
+const slowest = 15; // seconds of the slow run. It is stopped after a minute, and a learner's computer may be slower, or busy
 
 // The promise behind every coding task: starters fail, listed solutions pass, listed wrong answers are caught.
-export async function checkTask(c: CheckContext, t: { name?: string; label: string; starter: SourceFile[]; tests: CodeFile[]; earlier?: CodeFile[]; expect?: Outcome; own?: OwnTests; watched?: { tests: CodeFile[] }; style?: StyleRules; solutions: Solution[]; mustReject: Reject[]; trials?: Trials }) {
+export async function checkTask(c: CheckContext, t: { name?: string; label: string; starter: SourceFile[]; tests: CodeFile[]; earlier?: CodeFile[]; expect?: Outcome; own?: OwnTests; watched?: Task["watched"]; style?: StyleRules; solutions: Solution[]; mustReject: Reject[]; trials?: Trials }) {
   const all = [...(t.earlier ?? []), ...t.tests], editable = t.starter.filter(f => f.editable).map(f => f.path), titles = t.own && ["the code that comes with the task", ...t.own.versions.map(v => v.title)];
   const task = (files: CodeFile[], tests = all): Task => ({ name: t.name, files, tests, expect: t.expect, own: t.own, watched: t.watched, style: t.style, editable, theirs: t.starter.some(f => f.editable && !isTest(f.path)) });
   // tests are written for code that works, so in such a task every answer comes with the code of the first solution
@@ -123,10 +124,13 @@ export async function checkTask(c: CheckContext, t: { name?: string; label: stri
   const start = await judge(c.runner, task(merge(t.starter), t.tests));
   if (start.watched?.state === "found") hidden = true;
   c.expect(!start.passed && !start.problem, `${t.label}the starting code does not pass yet`, describe(start, titles));
+  const slow: string[] = [];
   const learnFrom = (v: Verdict, wrong = true) => { if (v.watched?.state === "found") hidden = true; const missed = v.own?.state === "ok" ? misses(v.own) : []; if (missed.length === 1) alone.add(missed[0]); for (const u of v.style?.unknown ?? []) unknown.add(u); if (wrong && v.style && !v.style.unjudged) { const broke = caughtBy({ ...v, tests: undefined, run: undefined, own: undefined }); if (broke.length === 1) felt.add(broke[0]); } };
   for (const s of t.solutions) {
-    const v = await judge(c.runner, task(merge(t.starter, s.files)));
+    const answer = task(merge(t.starter, s.files)), v = await judge(c.runner, answer);
     learnFrom(v, false);
+    const took = async () => (await judge(c.runner, answer)).watched?.seconds ?? 0; // once more, because this computer may have been busy, or making libraries ready
+    if (v.passed && (v.watched?.seconds ?? 0) > slowest && await took() > slowest) slow.push(s.title);
     c.expect(v.passed, `${t.label}correct answer accepted: ${s.title}`, describe(v, titles));
     const warnings = [...(v.tests?.diagnostics ?? []), ...(t.expect?.builds ? v.run?.diagnostics ?? [] : []), ...(v.own?.diagnostics ?? [])].filter(d => d.level === "warning");
     c.expect(!warnings.length, `${t.label}no compiler warnings: ${s.title}`, warnings.map(w => w.message).join("; "));
@@ -156,6 +160,7 @@ export async function checkTask(c: CheckContext, t: { name?: string; label: stri
     // only a hint, because two ways of writing the same can look different here
     if (differ.length) c.note(`${t.label}the versions of the code may not offer the same to the tests: ${differ.map(x => `${x} is only in ${names.filter(n => n.has.has(x)).map(n => `“${n.title}”`).join(" and ")}`).join("; ")}`);
   }
+  if (t.watched) c.expect(!slow.length, `${t.label}the slow run takes at most ${slowest} seconds`, slow.join(", "));
   if (t.watched) c.expect(hidden, `${t.label}there is a wrong answer that only the slow run finds`, "every wrong answer is caught by the ordinary tests already");
   if (t.style) {
     const never = [...t.style.rules ?? [], ...t.style.formatted ? ["formatted"] : []].filter(r => !felt.has(r));

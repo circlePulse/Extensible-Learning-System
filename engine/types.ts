@@ -61,7 +61,7 @@ export type StyleReport = { state: "ok" | "build-failed" | "problem"; diagnostic
 
 // A slow run that notices mistakes which an ordinary run lets pass. by: the tool that does it. "failed" = the tests
 // or the program went wrong in the ordinary way. "cannot" = the program does something that the tool can't follow.
-export type WatchReport = { state: "ok" | "found" | "failed" | "cannot" | "too-slow" | "build-failed" | "problem"; by: string; findings: Diagnostic[]; diagnostics: Diagnostic[]; output: string; problem?: Problem };
+export type WatchReport = { state: "ok" | "found" | "failed" | "cannot" | "too-slow" | "too-much" | "build-failed" | "problem"; by: string; findings: Diagnostic[]; diagnostics: Diagnostic[]; output: string; seconds?: number; problem?: Problem };
 // the code that the compiler works with once everything that writes code has done so
 export type ExpandReport = { state: "ok" | "build-failed" | "problem"; diagnostics: Diagnostic[]; code: string; problem?: Problem };
 
@@ -108,7 +108,7 @@ export interface Runner {
   // rules: look for nothing but these, whatever the code or this computer says about them
   style?(job: Job & { rules?: string[] }, options: unknown, workFolder: string): Promise<StyleReport>;
   // Without tests, it is the program itself that runs. This needs a tool that not everybody has
-  watch?(job: Job & { tests?: CodeFile[] }, options: unknown, workFolder: string): Promise<WatchReport>;
+  watch?(job: Job & { tests?: CodeFile[]; orders?: number }, options: unknown, workFolder: string): Promise<WatchReport>;
   watchMissing?(): Promise<Problem | undefined>; // how to get that tool, if it is not there
   expand?(job: Job, options: unknown, workFolder: string): Promise<ExpandReport>;
   libraries?: {
@@ -155,7 +155,7 @@ export type BoundRunner = {
   format(files: CodeFile[], trusted?: string[]): Promise<FormatReport>;
   offers?(files: CodeFile[]): string[];
   style(job: Job & { rules?: string[] }): Promise<StyleReport>;
-  watch(job: Job & { tests?: CodeFile[] }): Promise<WatchReport>;
+  watch(job: Job & { tests?: CodeFile[]; orders?: number }): Promise<WatchReport>;
   expand(job: Job): Promise<ExpandReport>;
   for(unit: Unit): BoundRunner; // the same, with the libraries that this unit uses
   missingFor(unit: Unit): Promise<Problem | undefined>; // an optional tool that this unit needs and this computer does not have

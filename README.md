@@ -80,7 +80,7 @@ A unit that has not passed, or that was changed since, is held back.
 
 - Code that goes wrong once in many thousands of runs, such as threads that rarely get in each other's way, can pass all 12.
 - A test can only try some inputs. An answer that is wrong for one rare input gets through if no test uses an input like it.
-- The slow run sees only what its tests go through, and one order of the threads. It can't follow code that reads files or uses the network.
+- The slow run sees only what its tests go through, and only as many orders of the threads as the exercise asks for. It does not notice a leak that is kept in a `static`, or two overlapping parts of a list that nobody uses at the same time. It can't follow code that starts other programs, or that calls most functions of C.
 - Code that replaces the memory allocator of the whole program cannot be used in a task that asks for the same value back. The app says so when it does not compile.
 
 **I think my answer is right** is there for a mistake nobody has found yet. It saves your code and lets you move on, and the answer then belongs in the course as one more to try.
@@ -143,7 +143,9 @@ The learner sees "Broken version 1", and the title and the reason only once the 
 
 An exercise can also ask for style: `"style": { "rules": ["clippy::needless_return"], "formatted": true }`. Only the rules that you name count.
 
-For hidden mistakes, add tests that run once more under the slow run: `"watched": { "tests": [{ "path": "tests/memory.rs", "from": "code/keep/memory.rs" }] }`. Keep them small, because the slow run takes many times as long and has only a minute.
+For hidden mistakes, add tests that run once more under the slow run: `"watched": { "tests": [{ "path": "tests/memory.rs", "from": "code/keep/memory.rs" }] }`. Keep them small, because the slow run takes many times as long and has only a minute. The check refuses an exercise whose right answers need more than 15 seconds.
+
+Threads take their turns in one order, unless `"orders": 8` stands beside `tests`. Then eight orders are tried, always the same ones. Short threads are often over before the next one starts, so let the test start them, make them wait for each other at a `Barrier`, and go round 25 times or more.
 
 ### Units that can be skipped
 
