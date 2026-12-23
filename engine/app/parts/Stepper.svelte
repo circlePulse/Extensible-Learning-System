@@ -2,6 +2,7 @@
   import { onDestroy, tick, type Component } from "svelte";
   import CodeView from "./CodeView.svelte";
   import Markdown from "./Markdown.svelte";
+  import Output from "./Output.svelte";
   import { still } from "../ropes.svelte.ts";
   import type { Diagram } from "../../schema.ts";
 
@@ -51,8 +52,8 @@
   <div class="side">
     {#if code && !showsCode}<div class="code"><CodeView {code} {language} line={step.line} label="Program" /></div>{/if}
     <div class={["desk", { still: last === 0 }]}>
-      <div class="lcd say">
-        <!-- every note is laid out, so the display is as tall as the longest and nothing moves between steps -->
+      <div class="say">
+        <!-- every note is laid out, so the panel is as tall as the longest and nothing moves between steps -->
         {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title"><Markdown inline text={s.title} /></p>{/if}<Markdown text={s.note} /></div>{/each}
       </div>
       {#if last > 0}
@@ -68,7 +69,7 @@
         </div>
       {/if}
     </div>
-    {#if prints}<div class="screen out" style:--lines={prints + 1}><span>Program output</span>{step.output ?? ""}</div>{/if}
+    {#if prints}<div class="out"><Output title="Program output" lines={prints}>{step.output ?? ""}</Output></div>{/if}
   </div>
   <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} {code} {language} line={step.line} /></div>
 </section>
@@ -76,10 +77,10 @@
 <style>
   /* The note and the buttons are one panel. It stays in view beside or below the picture, however long the program is. */
   .stepper { display: flex; flex-direction: column; gap: 18px } .side { display: contents }
-  .drawing { order: 1 } .desk { order: 2 } .out { order: 3; min-height: max(76px, calc(var(--lines) * 1lh + 26px)) }
-  .desk:not(.still) { position: sticky; z-index: 3; bottom: 80px; display: grid; gap: 10px; padding: 10px; border-radius: 12px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0b101326 }
+  .drawing { order: 1 } .desk { order: 2 } .out { order: 3 }
+  .desk { display: grid; gap: 10px; padding: 10px; border-radius: 12px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0b101326 } .desk:not(.still) { position: sticky; z-index: 3; bottom: 80px }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .play { min-width: 96px } .play svg { width: 12px; fill: currentColor }
-  .say { display: grid } .say > div { grid-area: 1 / 1; visibility: hidden } .say > .on { visibility: visible; animation: tune .32s steps(5) } @keyframes tune { from { opacity: 0 } }
+  .say { display: grid; padding: 6px 8px 4px; font-size: 16px } .say > div { grid-area: 1 / 1; visibility: hidden } .say > .on { visibility: visible; animation: rise .28s var(--out) }
   @container (min-width: 861px) {
     .stepper:not(.alone) {
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px;
@@ -103,6 +104,5 @@
   .steps i { flex: 1; max-width: 46px; height: 18px; border-radius: 5px; background: var(--pn2); box-shadow: inset 0 1px 3px #0b101340, inset 0 0 0 1px #0b10131f; transition: background .2s, height .2s var(--snap) } .steps .past { background: light-dark(#ffb592, #8c4526) } .steps .on { height: 28px; background: var(--own); box-shadow: inset 0 1px #fff9, 0 0 12px #ff5f1f66 }
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer } .steps:has(:focus-visible) { outline: 3px solid var(--foc); outline-offset: 2px; border-radius: 6px }
   output { font: 500 13px/1 var(--fm); font-stretch: 85%; color: var(--mut); white-space: nowrap }
-  .title { font: 640 16px/1.4 var(--f); font-stretch: 108%; margin-bottom: 3px }
-  .out span { display: block; color: var(--com); font-size: 13px }
+  .title { font: 640 17px/1.4 var(--f); font-stretch: 108%; margin-bottom: 3px }
 </style>

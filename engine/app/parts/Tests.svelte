@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { TestReport } from "../../types.ts";
   import Meter from "./Meter.svelte";
+  import Output from "./Output.svelte";
   let { report }: { report: TestReport } = $props();
   const name = (s: string) => { const t = s.split("::").at(-1)!.replaceAll("_", " "); return t[0].toUpperCase() + t.slice(1); };
   const good = $derived(report.tests.filter(t => t.state === "passed").length);
@@ -21,7 +22,7 @@
           {#if t.expected !== undefined}<dt>Expected</dt><dd>{t.expected}</dd><dt>Got</dt><dd>{t.got}</dd>{/if}
         </dl>
         {#if t.message}<p class="message">{t.message}{#if t.at}{" "}<span class="place">{t.at.path}, line {t.at.line}</span>{/if}</p>{/if}
-        {#if t.output}<pre class="screen"><span>Printed by your code</span>{t.output}</pre>{/if}
+        {#if t.output}<div class="printed"><Output title="Printed by your code">{t.output}</Output></div>{/if}
       {/if}
     </li>
   {/each}
@@ -36,6 +37,6 @@
   .passed b { color: var(--ok) } li:not(.passed) b { color: var(--err) }
   dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 16px; margin: 7px 0 0 22px; font-size: 15px } dt { color: var(--mut) } dd { font: 430 13px/1.75 var(--fm); font-stretch: 80%; overflow-wrap: anywhere; white-space: pre-wrap }
   .place { color: var(--mut) }
-  .message { font-size: 15px; margin: 6px 0 0 22px; white-space: pre-wrap } pre { margin: 9px 0 0 22px } pre span { display: block; color: var(--com) }
+  .message { font-size: 15px; margin: 6px 0 0 22px; white-space: pre-wrap } .printed { margin: 9px 0 0 22px }
   .fit b { white-space: normal }
 </style>

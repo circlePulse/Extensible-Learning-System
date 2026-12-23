@@ -17,7 +17,6 @@ export type Verdict = {
   own?: TrialReport; // how the learner's own tests did
   style?: { advice: Diagnostic[]; untidy: string[]; skipped: { path: string; by: string }[]; unknown: string[]; unjudged?: true; problem?: Problem }; // only looked at when the rest is right
   differences: string[];
-  notes: { code: string; note: string }[];
 };
 
 // Later files replace earlier ones with the same path.
@@ -42,25 +41,26 @@ export type Task = {
   solutions?: CodeFile[][]; // whole answers that are known to be right, for when the tools themselves have changed
 };
 
-export async function judge(runner: BoundRunner, o: Task, errorNotes: Record<string, string> = {}): Promise<Verdict> {
+export async function judge(runner: BoundRunner, o: Task): Promise<Verdict> {
   const job = { name: o.name, files: o.files, folder: o.folder, slot: o.slot };
   const tests = o.tests.length ? await runner.test({ ...job, tests: o.tests }) : undefined;
   const run = o.expect ? await runner.run(job) : undefined;
   const wrong = run && run.state !== "problem" ? differences(o.expect!, run) : [];
   const own = o.own && await runner.tryTests({ ...job, folder: undefined, tests: o.files.filter(f => isOwnTest(f.path, o.own!)), versions: versionsOf(o) });
-  const codes = [...new Set([...(tests?.diagnostics ?? []), ...(run?.diagnostics ?? []), ...(own?.diagnostics ?? [])].filter(d => d.level === "error").flatMap(d => d.code ?? []))];
   const problem = [tests?.state, run?.state, own?.state].some(s => s === "problem" || s === "task-at-fault");
   const works = !problem && (!tests || tests.state === "passed") && !wrong.length && (!own || (own.state === "ok" && !misses(own).length));
   const style = works && o.style ? await judgeStyle(runner, o) : undefined;
   return {
     passed: works && (!style || !!style.unjudged || !(style.problem || style.advice.length || style.untidy.length || style.skipped.length)), problem: problem || !!style?.problem,
-    tests, run, own, style, differences: wrong, notes: codes.filter(c => errorNotes[c]).map(code => ({ code, note: errorNotes[code] })),
+    tests, run, own, style, differences: wrong,
   };
 }
 const versionsOf = (o: Task): Version[] => [
   { files: o.files.filter(f => !isTest(f.path)), folder: o.folder, right: true, mine: !!o.folder || !!o.theirs },
   ...o.own!.versions.map(v => ({ files: v.files, right: v.right })),
 ];
+// the code compiles by itself, but the tests and the code do not fit together
+export const unfit = (v: Verdict) => v.tests?.state === "tests-do-not-fit" || v.own?.state === "only-mine";
 // the versions that were judged wrongly, by their place in the list
 export const misses = (r: TrialReport) => r.versions.flatMap((v, i) => (v.right ? v.tests.length : !v.caughtBy) ? [i] : []);
 

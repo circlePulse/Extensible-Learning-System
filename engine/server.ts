@@ -6,7 +6,6 @@ import { bodyLimit } from "hono/body-limit";
 import { streamText } from "hono/streaming";
 import { z } from "zod";
 import { bring, collect, copies, merge, pack, restore, summary, unpack, Unusable } from "./backup.ts";
-import { notesFor } from "./assist.ts";
 import { bindRunner } from "./bind.ts";
 import { checkCourse } from "./check.ts";
 import { largestUpload } from "./limits.ts";
@@ -73,12 +72,11 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
       return { state: "unchecked" as const };
     };
   };
-  const errorNotes = (loaded: LoadedCourse) => standing(loaded)("error-notes").state === "passed" ? Object.fromEntries(Object.entries(loaded.course.errorNotes).map(([k, v]) => [k, v.note])) : {};
 
   const runnerOf = (loaded: LoadedCourse) => bindRunner(loaded.course, workFolder, { libraryFolder });
   const contextFor = (loaded: LoadedCourse, u: Unit): ActionContext<any> => ({
     unit: u, attempts: storage.attempts(loaded.course.id, u.id), runner: runnerOf(loaded).for(u),
-    projectFolder: join(storage.folder, "projects", loaded.course.id, u.id), errorNotes: errorNotes(loaded),
+    projectFolder: join(storage.folder, "projects", loaded.course.id, u.id),
   });
 
   app.get("/api/courses", c => c.json(open().map(x => isBroken(x) ? { folder: x.folder, errors: x.errors } : {
@@ -125,14 +123,14 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
 
   app.get("/api/courses/:course/checks", c => {
     const loaded = course(c), state = standing(loaded);
-    return c.json([{ id: "error-notes", title: "Notes on compiler errors" }, ...allUnits(loaded.course)].map(u => ({ id: u.id, title: u.title, ...state(u.id) })));
+    return c.json(allUnits(loaded.course).map(u => ({ id: u.id, title: u.title, ...state(u.id) })));
   });
 
   app.post("/api/courses/:course/checks", async c => {
     const loaded = course(c), { only } = z.strictObject({ only: z.array(z.string()).optional() }).parse(await c.req.json());
     const setup = await runnerOf(loaded).setup();
     if (!setup.ok) throw new Refused(409, "The setup is not complete, so the course cannot be checked yet.");
-    const chosen = ["error-notes", ...allUnits(loaded.course).map(u => u.id)].filter(id => !only || only.includes(id)), needy = allUnits(loaded.course).filter(u => u.libraries && chosen.includes(u.id));
+    const chosen = allUnits(loaded.course).map(u => u.id).filter(id => !only || only.includes(id)), needy = allUnits(loaded.course).filter(u => u.libraries && chosen.includes(u.id));
     return streamText(c, async stream => {
       const missing = needy.length ? await runnerOf(loaded).for(needy[0]).librariesMissing() : undefined, now = standing(loaded);
       if (missing) {
@@ -144,7 +142,7 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
       let writing: Promise<unknown> = Promise.resolve();
       await checkCourse(loaded, workFolder, { only: missing ? chosen.filter(id => !needy.some(u => u.id === id)) : only, libraryFolder, signal: stop.signal, onDone: r => {
         storage.setCheck(loaded.course.id, { ...r, version: setup.version });
-        writing = writing.then(() => stream.writeln(JSON.stringify({ id: r.unit, title: titles.get(r.unit) ?? "Notes on compiler errors", state: r.ok ? "passed" : "failed", version: setup.version, results: r.results })));
+        writing = writing.then(() => stream.writeln(JSON.stringify({ id: r.unit, title: titles.get(r.unit), state: r.ok ? "passed" : "failed", version: setup.version, results: r.results })));
       } });
       await writing;
     });
@@ -213,7 +211,7 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
           onOutput: (text, from) => { const last = waiting.at(-1); if (last?.from === from) last.text += text; else waiting.push({ from, text }); timer ??= setTimeout(flush, 30); },
         });
         flush();
-        say({ done: { report: { ...report, stdout: "", stderr: "" }, notes: notesFor(report.diagnostics, context.errorNotes) } });
+        say({ done: { report: { ...report, stdout: "", stderr: "" } } });
       } finally { live.delete(id); await writing; }
     }));
   });

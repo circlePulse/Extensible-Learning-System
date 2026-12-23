@@ -51,7 +51,7 @@
 {#if items}
   <section class="panel">
     <h1>Add a course</h1>
-    {#if added}<div class="lcd gap told" role="status"><p><b>{added.title}</b> is added.</p><a class="button" href="#/{added.id}">Open it</a></div>{/if}
+    {#if added}<div class="slip good gap told" role="status"><p><b>{added.title}</b> is added.</p><a class="button" href="#/{added.id}">Open it</a></div>{/if}
     {#if !offer}
       <Drop accept=".zip,.json,application/zip,application/json" button="Choose a zip file" folder="Choose a folder" {busy} onchoose={look}>
         <p>Drop a course here, as a zip file or a folder. You will see what it is before it is added.</p>
@@ -70,10 +70,10 @@
         {#if offer.replaces}<p>You have this course already. This version {changes(offer.replaces)}. Your progress stays.</p>{/if}
         {#if offer.unchecked}<p>{offer.unchecked === offer.units ? "None of its units have" : offer.unchecked === 1 ? "1 unit has not" : `${offer.unchecked} units have not`} passed the course check yet. They stay closed until you run it under Setup and checks.</p>{/if}
       </div>
-      <div class="warning"><i></i><div><b>Only add a course from someone you trust.</b><p>A course contains code, and the app runs it on this computer. That code can do whatever a program you start yourself can do, such as read, change or delete your files. Nothing in this course has run yet.</p></div></div>
+      <div class="slip warning"><span class="tape care">Careful</span><div><b>Only add a course from someone you trust.</b><p>A course contains code, and the app runs it on this computer. That code can do whatever a program you start yourself can do, such as read, change or delete your files. Nothing in this course has run yet.</p></div></div>
       <p class="gap row"><button class="button main" disabled={busy} onclick={accept} data-action="add-course">{busy ? "Adding…" : offer.replaces ? "I trust it, use this version" : "I trust it, add it"}</button><button class="button" disabled={busy} onclick={drop}>Cancel</button></p>
     {/if}
-    {#if problem}<p class="lcd gap" role="alert">{problem}</p>{/if}
+    {#if problem}<p class="slip alert gap" role="alert">{problem}</p>{/if}
   </section>
 {/if}
 
@@ -81,5 +81,5 @@
   .progress { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px } .progress :global(.meter) { flex: 1 1 200px }
   .told { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px } .told, .offer { animation: rise .3s var(--out) }
   .offer { display: grid; gap: 8px; margin-top: 18px; padding: 20px 24px } .offer > * { max-width: 70ch } .offer .small { margin: 0 }
-  .warning { display: flex; gap: 14px; margin-top: 16px; padding: 16px 20px; border-radius: 8px; background: light-dark(#fff3cf, #3a311a); box-shadow: inset 0 0 0 1px light-dark(#d9a51499, #d9a51455) } .warning i { flex: none; width: 12px; height: 12px; margin-top: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px #d9a51488 } .warning p { max-width: 70ch }
+  .slip.warning { margin-top: 29px } .warning p { max-width: 70ch }
 </style>

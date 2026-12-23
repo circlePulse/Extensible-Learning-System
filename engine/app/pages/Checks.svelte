@@ -8,8 +8,7 @@
   let setup = $state<Setup>(), rows = $state<Row[]>([]), waiting = $state<string[]>([]), fault = $state("");
   const word = { passed: "Passed", failed: "Failed", unchecked: "Not checked" };
   const total = $derived(rows.flatMap(r => r.results ?? []).filter(r => !r.note)), bad = $derived(total.filter(r => !r.ok).length);
-  // one group for each module, and the notes that belong to the whole course on their own
-  const groups = $derived([{ id: "", title: "", rows: rows.filter(r => !course.modules.some(m => m.units.some(u => u.id === r.id))) }, ...course.modules.map(m => ({ id: m.id, title: m.title, rows: rows.filter(r => m.units.some(u => u.id === r.id)) }))].filter(g => g.rows.length));
+  const groups = $derived([...course.modules.map(m => ({ id: m.id, title: m.title, rows: rows.filter(r => m.units.some(u => u.id === r.id)) }))].filter(g => g.rows.length));
   const count = (g: { rows: Row[] }, state: Row["state"]) => g.rows.filter(r => r.state === state).length;
 
   // Libraries are fetched while this page is open, so it asks again until they are there.
@@ -62,7 +61,7 @@
   <div class="head"><h1>Course check</h1><button class="button main" disabled={!setup?.ok || waiting.length > 0} onclick={() => check()}>{waiting.length ? `Checking, ${waiting.length} to go…` : "Check everything"}</button></div>
   <p class="gap md">Every unit is tested with the real compiler before you see it. Listed correct answers must be accepted, listed wrong answers must be rejected, and code must do what the lesson says. A unit that fails is held back. Coding tasks are tried with many answers, so checking everything takes several minutes.</p>
   {#if total.length}<p class="gap" role="status"><b class={bad ? "no" : "yes"}>{total.length - bad} of {total.length} checks passed on this computer.</b></p>{/if}
-  {#if fault}<p class="lcd gap">{fault}</p>{/if}
+  {#if fault}<p class="slip alert gap" role="alert">{fault}</p>{/if}
   <div class="gap">
     {#each groups as g (g.id)}
       {#if g.title}

@@ -92,7 +92,6 @@ export function parseCourse(raw: unknown, folder: string): LoadedCourse | Broken
   const hash = (...value: unknown[]) => createHash("sha256").update(JSON.stringify([course.runner, ...value])).digest("hex").slice(0, 16);
   // another version of a library can change what a unit does, but only if the unit uses libraries
   const hashes = Object.fromEntries(allUnits(course).map(u => [u.id, u.libraries ? hash(u, u.libraries.map(name => course.libraries![name]), course.lock) : hash(u)]));
-  hashes["error-notes"] = hash(course.errorNotes);
   return { folder, course, hashes };
 }
 
