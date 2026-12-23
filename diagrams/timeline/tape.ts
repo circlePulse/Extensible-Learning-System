@@ -94,7 +94,7 @@ export function record(c: Chart): Tape {
       continue;
     }
     if (e.does === "drop") {
-      if (e.by) { if (e.by === l.id) say(`${me} can't drop itself`); else if (over(other(e.by)) || other(e.by).state === "none") say(`${name(e.by)} is not there at ${at} to drop ${me}`); links.push({ kind: "drop", from: e.by, to: l.id, at }); }
+      if (e.by) { if (e.by === l.id) say(`${me} can't drop itself`); else if ((over(other(e.by)) && !(other(e.by).state === "ended" && other(e.by).since === at)) || other(e.by).state === "none") say(`${name(e.by)} is not there at ${at} to drop ${me}`); links.push({ kind: "drop", from: e.by, to: l.id, at }); }
       deeds.push(deed);
       for (const waiting of queue.values()) if (waiting.includes(l.id)) waiting.splice(waiting.indexOf(l.id), 1);
       be(l, at, "dropped");
@@ -112,7 +112,7 @@ export function record(c: Chart): Tape {
       continue;
     }
     if (l.busy !== undefined && l.busy > at) { say(`${me} is busy until ${l.busy}, but it does something else at ${at}`); continue; }
-    if (l.state !== "works") { say(`${me} ${doing(l)} at ${at}, so it can't do anything`); continue; }
+    if (l.state !== "works" && !(e.does === "end" && l.state === "idle")) { say(`${me} ${doing(l)} at ${at}, so it can't do anything`); continue; }
     switch (e.does) {
       case "work":
         if (e.until !== undefined && e.until <= at) say(`${me} works until ${e.until}, which is not after ${at}`);
@@ -125,7 +125,7 @@ export function record(c: Chart): Tape {
         if (e.until !== undefined && e.until <= at) { say(`${me} waits until ${e.until}, which is not after ${at}`); break; }
         if (of?.includes(l.id)) { say(`${me} can't wait for itself`); break; }
         const waits = !of?.every(x => over(other(x)));
-        deeds.push({ ...deed, until: e.until, of, waits });
+        deeds.push({ ...deed, until: e.until, of, waits, text: e.text });
         if (waits) be(l, at, "waits", { why: e.text, of, for: of, until: e.until }); // when they are all over, there is nothing to wait for
         break;
       }
@@ -197,7 +197,7 @@ export function record(c: Chart): Tape {
   const stuck = all.filter(l => l.state === "wants" || l.state === "waits").map(l => l.id), open = all.filter(l => l.state === "works" || l.state === "ready" || l.state === "none").map(l => l.id);
   const list = (ids: string[]) => ids.map(name).join(" and ");
   if (c.ends === "stuck") { if (!stuck.length) say("the picture says that something is stuck in the end, but nothing is"); if (open.length) say(`the picture ends stuck, but ${list(open)} could still go on`); }
-  else if (stuck.length) say(`${list(stuck)} never gets to go on, and the picture does not say "ends": "stuck"`);
+  else if (stuck.length && !(c.ends === "going-on" && open.length && all.every(l => l.state !== "wants"))) say(`${list(stuck)} never gets to go on, and the picture does not say "ends": "stuck"`);
   else if (c.ends === "going-on") { if (!open.length) say(`the picture says "ends": "going-on", but every lane has ended`); } else if (open.length) say(`${list(open)} never ends, and the picture does not say "ends": "going-on"`);
   return { lanes: new Map(all.map(l => [l.id, l.stretches])), before: first, holds, links, marks, deeds, wrong, stuck, end };
 }

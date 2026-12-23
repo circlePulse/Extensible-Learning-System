@@ -32,7 +32,7 @@ export const course = (): any => ({
 export const unit = (c: any, id: string) => c.modules[0].units.find((u: any) => u.id === id);
 
 const temps: string[] = [];
-process.on("exit", () => { for (const t of temps) rmSync(t, { recursive: true, force: true }); });
+process.on("exit", () => { for (const t of temps) rmSync(t, { recursive: true, force: true, maxRetries: 5 }); });
 export const temp = (name: string) => { const t = mkdtempSync(join(tmpdir(), `els-${name}-`)); temps.push(t); return t; };
 
 // Puts a course on disk. "passed" lists the units that count as checked.

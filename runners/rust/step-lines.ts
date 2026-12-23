@@ -6,25 +6,96 @@ import { outline, tokens } from "./outline.ts";
 
 type Range = [number, number];
 const inside = (line: number, [from, to]: Range) => from <= line && line <= to, words = ([from, to]: Range) => from === to ? `line ${from}` : `lines ${from} to ${to}`;
+const pairs: Record<string, string> = { "(": ")", "[": "]", "{": "}" }, closers = new Set(Object.values(pairs));
+
+// The words of a program with their lines, and where every bracket is closed
+function read(code: string) {
+  const t = tokens(code), open: number[] = [], mate = new Map<number, number>(), lines: number[] = [];
+  let line = 1, at = 0;
+  t.forEach((x, i) => {
+    for (; at < x.at; at++) if (code[at] === "\n") line++;
+    lines.push(line);
+    if (x.kind !== "mark") return;
+    if (pairs[x.text]) open.push(i); else if (closers.has(x.text)) { const from = open.pop(); if (from !== undefined) mate.set(from, i); }
+  });
+  return { t, lines, mate };
+}
+// All lines of the statement that is over on this line. Where a block is closed, that is only the line itself
+export function statement(code: string, line: number): number[] {
+  const { t, lines, mate } = read(code), back = new Map([...mate].map(([a, b]) => [b, a])), first = lines.indexOf(line);
+  if (first < 0 || t[first].text === "}") return [line];
+  let i = lines.lastIndexOf(line);
+  if (t[i].text === ";") i--;
+  while (i > 0 && !([";", "{", "}"].includes(t[i].text) && !back.has(i)) && !(t[i].text === "}" && lines[i] < line)) i = (back.get(i) ?? i) - 1;
+  const from = Math.min(lines[Math.min(i + 1, t.length - 1)], line);
+  return Array.from({ length: line - from + 1 }, (_, n) => from + n);
+}
+// The lines on which the block that is closed on this line can be left before its end
+export function leavesEarly(code: string, line: number): number[] {
+  const { t, lines, mate } = read(code);
+  return [...mate].filter(([from, to]) => t[from].text === "{" && lines[to] === line).flatMap(([from, to]) => t.flatMap((x, i) => i > from && i < to && ["return", "?", "break", "continue"].includes(x.text) ? [lines[i]] : []));
+}
+
+// The code that a lane goes through: where it begins, and every function that is called from there
+type Code = { root: Range[]; all: Range[] };
+function paths(program: string, begins: number | undefined, others: Range[] = []): Code {
+  const { t, lines, mate } = read(program), { callables } = outline(program), functions = callables.filter(c => !c.closure), range = (c: { line: number; close: number }): Range => [c.line, c.close];
+  const called = ([from, to]: Range) => functions.filter(f => { const name = f.name.split("::").at(-1)!; return t.some((x, i) => x.text === name && inside(lines[i], [from, to]) && t[i - 1]?.text !== "fn" && !others.some(o => inside(lines[i], o) && o[0] > from)); }).map(range);
+  let root: Range[];
+  if (begins === undefined) root = functions.filter(f => f.name === "main").map(range);
+  else {
+    // the closure, the async block or the function that is handed over in the statement that begins here
+    const i = lines.indexOf(begins);
+    let end = i;
+    while (end < t.length && t[end].text !== ";" && !(closers.has(t[end].text) && !mate.has(end))) end = (mate.get(end) ?? end) + 1;
+    const here: Range = [begins, lines[Math.min(end, t.length - 1)] ?? begins];
+    const blocks = t.flatMap((x, n) => x.text === "async" && n >= i && lines[n] === begins ? [n + (t[n + 1]?.text === "move" ? 2 : 1)] : []).filter(n => t[n]?.text === "{").map((n): Range => [begins, lines[mate.get(n)!]]);
+    const own = [...callables.filter(c => c.closure && c.line === begins).map(range), ...blocks];
+    root = own.length ? own : called(here);
+  }
+  const all = [...root];
+  for (const r of all) for (const f of called(r)) if (!all.some(x => x[0] === f[0] && x[1] === f[1])) all.push(f);
+  return { root, all };
+}
+// where code that begins and ends here can be when it comes to its end: its last line, or the one with nothing but brackets after it
+function endOf(program: string, [from, to]: Range, all: Range[], seen: Range[] = []): number[] {
+  const { t, lines } = read(program), last = t.findLastIndex((x, i) => inside(lines[i], [from, to]) && !closers.has(x.text) && ![";", ","].includes(x.text));
+  // when the last thing it does is to call one of these, that ends together with it
+  const tail = seen.length > 5 ? [] : all.filter(r => !seen.includes(r) && r[0] !== from && t.some((x, i) => lines[i] === lines[last] && x.text === "fn") === false && outline(program).callables.some(c => !c.closure && c.line === r[0] && c.close === r[1] && t.some((x, i) => lines[i] === lines[last] && x.text === c.name.split("::").at(-1))));
+  return [...t[last + 1]?.text === "}" && lines[last + 1] === lines[last] && lines[last] !== to ? [] : [lines[last]], to, ...tail.flatMap(r => endOf(program, r, all, [...seen, [from, to], r]))];
+}
 
 export function timelineLines({ chart }: { chart: Timeline }, program?: string): string[] {
   if (!program) return [];
-  const callables = outline(program).callables, wrong: string[] = [], sure = (e: Timeline["events"][number]) => !!e.line && ["start", "wait", "yield", "take", "send", "receive"].includes(e.does);
+  type Event = Timeline["events"][number];
+  const wrong: string[] = [], sure = (e: Event) => !!e.line && ["start", "wait", "yield", "take", "send", "receive"].includes(e.does);
   if (chart.groups.length > 1) return []; // several runs, of several programs
-  // the code of a lane: the closure that starts with it, or else the whole function around its lines
-  const code = (who: string, line: number): Range | undefined => {
-    const from = chart.events.find(e => e.does === "start" && e.lane === who)?.line, c = callables.find(c => c.closure && c.line === from) ?? callables.find(c => !c.closure && inside(line, [c.line, c.close]));
-    return c && [c.line, c.close];
+  const begins = new Map(chart.events.flatMap(e => e.does === "start" ? [[e.lane, e.line] as const] : [])), roots = new Map([...begins].flatMap(([l, line]) => line ? [[l, paths(program, line).root] as const] : []));
+  const code = new Map<string, Code>();
+  const of = (who: string): Code => {
+    if (!code.has(who)) {
+      const begun = begins.get(who), others = [...roots].filter(([l]) => l !== who).flatMap(([, r]) => r).filter(r => r[0] !== r[1]);
+      // a lane whose beginning is not in the picture can be anywhere
+      code.set(who, begins.has(who) && begun === undefined ? { root: [], all: [] } : begins.has(who) || roots.size || chart.groups[0].lanes.length === 1 || /\bmain\b/i.test(who) ? paths(program, begun, others) : { root: [], all: [] });
+    }
+    return code.get(who)!;
   };
+  const functions = outline(program).callables.map((c): Range => [c.line, c.close]);
   for (const [i, e] of chart.events.entries()) {
     if (!e.line || sure(e)) continue;
     const who = e.does === "drop" ? e.by : e.does === "wake" ? undefined : e.lane;
     if (!who) continue;
-    // a lane starts others in its own code, so that is where it is as well
-    const own = (x: Timeline["events"][number]) => sure(x) && (x.does === "start" ? x.by === who : x.lane === who);
-    const before = chart.events.slice(0, i).findLast(own)?.line, after = chart.events.slice(i + 1).find(own)?.line, body = code(who, before ?? after ?? e.line);
-    if (!body) { wrong.push(`"${e.lane}" does something at ${e.at} on line ${e.line}, which is in no function`); continue; }
-    const from = before ?? body[0], to = after ?? body[1], range: Range = from <= to && inside(from, body) && inside(to, body) ? [from, to] : body; // in a loop it can go back
+    const { root, all } = of(who), known = all.length ? all : functions, here = known.filter(r => inside(e.line!, r)).sort((a, b) => (a[1] - a[0]) - (b[1] - b[0]))[0];
+    if (!here) { wrong.push(all.length ? `"${e.lane}" does something at ${e.at} on line ${e.line}, but the code of "${who}" is on ${all.map(words).join(" and ")}` : `"${e.lane}" does something at ${e.at} on line ${e.line}, which is in no function`); continue; }
+    if (e.does === "end" && root.length) {
+      const ends = new Set(root.flatMap(r => [...endOf(program, r, all), ...leavesEarly(program, r[1])]));
+      if (!ends.has(e.line)) wrong.push(`"${e.lane}" ends at ${e.at} on line ${e.line}, but its code ends on line ${Math.max(...root.map(r => r[1]))}`);
+      continue;
+    }
+    // between what it did before and what it does next, as long as that is in the same piece of code. A lane starts others in its own code
+    const own = (x: Event) => sure(x) && (x.does === "start" ? x.by === who : x.lane === who);
+    const before = chart.events.slice(0, i).findLast(own)?.line, after = chart.events.slice(i + 1).find(own)?.line;
+    const from = before !== undefined && inside(before, here) ? before : here[0], to = after !== undefined && inside(after, here) ? after : here[1], range: Range = from <= to ? [from, to] : here; // in a loop it can go back
     if (!inside(e.line, range)) wrong.push(`"${e.lane}" does something at ${e.at} on line ${e.line}, but by then "${who}" is on ${words(range)}`);
   }
   return wrong;

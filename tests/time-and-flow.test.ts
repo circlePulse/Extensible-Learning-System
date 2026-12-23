@@ -1,8 +1,6 @@
 // Timelines and flow diagrams: their rules, and the comparison with the real program. Every true picture has to be confirmed,
 // and every one with a slip in it refused, or else a wrong picture could reach a lesson.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import flow from "../diagrams/flow/diagram.ts";
@@ -10,50 +8,17 @@ import { follow } from "../diagrams/flow/flow.ts";
 import timeline from "../diagrams/timeline/diagram.ts";
 import { holdsAt, record, stateAt } from "../diagrams/timeline/tape.ts";
 import { allUnits, isBroken, loadCourse } from "../engine/load.ts";
-import type { Evidence, RunReport } from "../engine/types.ts";
-import { flowEvidence } from "../runners/rust/flow-evidence.ts";
-import { flowLines, timelineLines } from "../runners/rust/step-lines.ts";
-import { timelineEvidence } from "../runners/rust/watch.ts";
-import { temp } from "./helpers.ts";
-import { spoiltFlow, spoiltTimeline } from "./spoil.ts";
+import { kinds, said, type Picture } from "./pictures.ts";
 
-const work = temp("time");
-let files = 0;
-const start = (command: string, args: string[], timeout?: number) => new Promise<{ code: number | null; stdout: string; stderr: string }>(resolve => {
-  const child = spawn(command, args, { timeout, killSignal: "SIGKILL" });
-  let stdout = "", stderr = "";
-  child.stdout.on("data", d => { stdout += d; }); child.stderr.on("data", d => { stderr += d; });
-  child.on("close", code => resolve({ code, stdout, stderr }));
-});
-const tools = {
-  compile: async (): Promise<RunReport> => { throw new Error("not needed"); },
-  run: async (code: string): Promise<RunReport> => {
-    const folder = join(work, String(files++)), program = join(folder, "program");
-    mkdirSync(folder); writeFileSync(join(folder, "main.rs"), code);
-    const built = await start("rustc", ["--edition", "2024", "-Awarnings", "-o", program, join(folder, "main.rs")]);
-    if (built.code) return { state: "build-failed", diagnostics: [], stdout: "", stderr: built.stderr };
-    const done = await start(program, [], 5000);
-    return { state: done.code === null ? "timed-out" : done.code ? "crashed" : "ok", diagnostics: [], stdout: done.stdout, stderr: done.stderr };
-  },
-};
-type Picture = { kind: string; chart: any; steps: any[]; leavesOut?: string[] };
-const kinds = { timeline: { kind: timeline, lines: timelineLines, ask: timelineEvidence, spoilt: spoiltTimeline }, flow: { kind: flow, lines: flowLines, ask: flowEvidence, spoilt: spoiltFlow } } as Record<string, any>;
-async function said(d: Picture, code: string): Promise<{ wrong: string[]; unsure: string[] }> {
-  const { kind, lines, ask } = kinds[d.kind], chart = kind.chart.safeParse(d.chart);
-  if (!chart.success) return { wrong: chart.error.issues.map((i: any) => i.message), unsure: [] };
-  const x = { ...d, chart: chart.data, steps: d.steps.map(s => ({ ...s, scene: kind.scene.parse(s.scene) })) }, rules = [...kind.problems(x), ...lines(x, code)];
-  if (rules.length) return { wrong: rules, unsure: [] };
-  const e: Evidence = await ask(x, code, tools);
-  return { wrong: e.doubts, unsure: e.unsure ?? [] };
-}
 async function each<T>(all: T[], work: (x: T) => Promise<void>) { const left = [...all]; await Promise.all([1, 2, 3, 4].map(async () => { for (let x; (x = left.shift()) !== undefined;) await work(x); })); }
 // These still tell the truth: a step may stop just before the output of its line, or one thing earlier or later
 const harmless = [/prints too late$/, /one step later$/];
 // `fair`: slips that leave the picture true for this program, each with the reason beside it
 async function holds(d: Picture, code: string, fair: RegExp[] = []): Promise<number> {
-  assert.deepEqual(await said(d, code), { wrong: [], unsure: [] });
+  const { wrong, unsure } = await said(d, code);
+  assert.deepEqual([wrong, unsure.filter(u => !u.startsWith("the words "))], [[], []]); // no program can confirm words
   const all = [...kinds[d.kind].spoilt(JSON.parse(JSON.stringify(d)))].filter(([what]: [string]) => !harmless.some(h => h.test(what))), missed: string[] = [];
-  await each(all, async ([what, x]) => { const { wrong, unsure } = await said(x, code); if (!wrong.length) missed.push(`${what}${unsure.length ? ` ~ ${unsure}` : ""}`); });
+  await each(all, async ([what, x]) => { const { wrong, unsure } = await said(x, code); if (!wrong.length) missed.push(`${what}${unsure.some(u => !u.startsWith("the words ")) ? ` ~ ${unsure}` : ""}`); });
   assert.deepEqual(missed.filter(m => !fair.some(f => f.test(m))), []);
   return all.length;
 }
@@ -202,7 +167,7 @@ const runs = (last: any[] = [...ask("one"), ...close("one")]) => F(chain, [[[], 
 test("a chain that stops early never asks for the rest", async () => {
   assert.ok(await holds(runs(), lazy, [/^step (3|4): line 4$/, /^step 5: line 5$/, /^step 7: line (8|10)$/]) > 100);
   // the same picture beside a program that takes everything at once
-  assert.match((await said(runs(), lazy.replace("for n in chain.take(1)", "for n in chain.collect::<Vec<_>>().into_iter().take(1)"))).wrong.join(), /but in the program/);
+  assert.match((await said(runs(), lazy.replace("for n in chain.take(1)", "for n in chain.collect::<Vec<_>>().into_iter().take(1)"))).wrong.join(), /the program also has "into_iter" on line 8 and "collect" on line 8 in this chain/);
   assert.match((await said(runs(ask("one", "double", "even", "list")), lazy)).wrong.join(), /ends|asks|gets an answer/);
 });
 test("a channel with room for a few, and one without a limit", async () => {

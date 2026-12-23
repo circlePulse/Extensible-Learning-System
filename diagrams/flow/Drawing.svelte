@@ -57,6 +57,8 @@
     return { duration: 220 + 240 * legs, css: (t: number) => { const n = Math.min(legs - 1, Math.floor(t * legs)), e = 1 - (1 - Math.min(1, t * legs - n)) ** 3, a = stops[n], b = stops[n + 1] ?? a; return `opacity: ${item.gone ? Math.min(1, (1 - t) * 5) : Math.min(1, t * 5)}; translate: ${a[0] + (b[0] - a[0]) * e}px ${a[1] + (b[1] - a[1]) * e}px`; } };
   }
 
+  const leaves = (x: Item) => scenes[at].does.some(h => h.does === "drop" && h.item === x.id); // in this step. It is written down when the item gets there
+
   const list = (all: string[]) => all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
   const spoken = $derived(chart.places.map(p => {
     const has = here(now, p.id).map(x => x.value), asks = now.asks.filter(a => a.by === p.id).map(a => nameOf(a.of)), out = gone(now, p.id).map(x => x.value);
@@ -87,11 +89,12 @@
       <div class={["place", { beside, has: has.length, shut: now.closed.includes(c.place.id) }]} data-place={c.place.id} style:translate="{c.x}px {c.y}px" style:width="{cardWide}px" style:height="{c.height}px">
         <div class="name" style:width={beside ? "40%" : undefined} style:height="{beside ? c.height - (c.says.length ? STRIP : 0) - (c.drops ? STRIP : 0) : HEAD + PAD}px"><b>{c.place.name}</b>{#if c.place.note}<small>{c.place.note}</small>{/if}</div>
         {#if c.says.length}<div class="says" style:bottom="{PAD + (c.drops ? STRIP : 0)}px">{now.says[c.place.id] ?? ""}</div>{/if}
-        {#if c.drops}{const out = $derived(gone(now, c.place.id))}<div class="away" style:bottom="{PAD - 4}px">{#if out.length}<span>lets go:</span>{#each out.slice(-3) as x (x.id)}<s>{x.value}</s>{/each}{#if out.length > 3}<span>+{out.length - 3}</span>{/if}{/if}</div>{/if}
+        {#if c.drops}{const out = $derived(gone(now, c.place.id))}<div class="away" style:bottom="{PAD - 4}px">{#if out.length}{const first = $derived(out.every(leaves))}<span class={{ late: first }}>lets go:</span>{#each out.slice(-3) as x (x.id)}<s class={{ late: leaves(x) }}>{x.value}</s>{/each}{#if out.length > 3}<span>+{out.length - 3}</span>{/if}{/if}</div>{/if}
       </div>
       {#if c.place.role === "queue"}{#each { length: c.place.room ?? 0 } as _, n}{const spot = $derived(slot(c.place.id, n))}<i class="slot" style:translate="{spot[0]}px {spot[1]}px" style:width="{chip}px"></i>{/each}{/if}
       {#each now.closed.includes(c.place.id) ? outOf(c.place.id).slice(0, 1) : [] as to}{const p = $derived(pipes.find(p => p.from === c.place.id && p.to === to)!)}{const left = $derived(p.x2 > p.x1 + 4)}<span class="shutter" data-words style:left={left ? "auto" : `${p.x1 + 16}px`} style:right={left ? `${width - p.x1 + 16}px` : undefined} style:top="{p.y1 + 5}px">nothing more</span>{/each}
     {/each}
+    {#each pipes.filter(p => now.asks.some(a => a.of === p.from && a.by === p.to)) as p (p.from + p.to)}<span class="shutter next" style:left="{p.middle[0] + 17}px" style:top="{p.middle[1] - 10}px" data-words>next?</span>{/each}
     {#each spots as s (s.x.id)}
       <span class={["chip", { gone: s.hidden }]} data-item="{s.x.id} {s.x.at}" style:width="{chip}px" style:translate="{s.left}px {s.top}px" style:transition-delay="{s.delay}s" in:arrive={{ x: s.x, left: s.left, top: s.top }}>{#if s.x.was}<s>{s.x.was}</s>{/if}{s.x.value}</span>
     {/each}
@@ -106,13 +109,13 @@
 
 <style>
   .board { position: relative; background: var(--code); border-radius: 8px; box-shadow: inset 0 3px 7px #000a, 0 1px var(--shine), inset 0 0 0 1px var(--hair); overflow: hidden; color: var(--cink) } .board > * { position: absolute; left: 0; top: 0 }
-  .place { box-sizing: border-box; background: linear-gradient(#363c40, #2a2f32); border-radius: 7px; box-shadow: inset 0 1px #ffffff26, 0 2px 4px #0009, 0 0 0 1px #0008; transition: box-shadow .3s .2s } .place.has { box-shadow: inset 0 1px #ffffff26, 0 2px 4px #0009, 0 0 0 2px var(--own) }
+  .place { box-sizing: border-box; background: linear-gradient(light-dark(#363c40, var(--dark-key)), light-dark(#2a2f32, var(--dark-key2))); border-radius: 7px; box-shadow: inset 0 1px #ffffff26, 0 2px 4px #0009, 0 0 0 1px light-dark(#0008, #ffffff1a); transition: box-shadow .3s .2s } .place.has { box-shadow: inset 0 1px #ffffff26, 0 2px 4px #0009, 0 0 0 2px var(--own) }
   .name { position: absolute; left: 12px; right: 12px; top: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.25 } .name b { font: 640 14px/1.25 var(--fm); font-stretch: 82%; overflow-wrap: anywhere } .name small { font-size: 12.5px; color: #b9c2c5 } .place.shut .name b { color: #b9c2c5 }
-  .says, .away { position: absolute; left: 12px; right: 12px; height: 20px; font: 560 12.5px/20px var(--fm); font-stretch: 80%; white-space: nowrap; overflow: hidden } .says { background: #14181a; border-radius: 4px; padding: 0 8px; color: #dff2b0 } .away { display: flex; gap: 7px; color: #b9c2c5 } .away span { font-family: var(--f) }
+  .says, .away { position: absolute; left: 12px; right: 12px; height: 20px; font: 560 12.5px/20px var(--fm); font-stretch: 80%; white-space: nowrap; overflow: hidden } .says { background: #14181a; border-radius: 4px; padding: 0 8px; color: #dff2b0 } .away { display: flex; gap: 7px; color: #b9c2c5 } .away span { font-family: var(--f) } .late { animation: show .2s .6s both }
   s { text-decoration-thickness: 2px; text-decoration-color: var(--errc) }
   .slot { height: 28px; border: 1.5px dashed #7d8689; border-radius: 5px; box-sizing: border-box }
   .chip { height: 28px; box-sizing: border-box; border-radius: 5px; background: var(--own); color: #14181a; font: 680 13.5px/28px var(--fm); font-stretch: 84%; text-align: center; white-space: nowrap; overflow: hidden; box-shadow: inset 0 1px #fff6, inset 0 -2px #0003, 0 2px 4px #0008; transition: translate .42s var(--out), opacity .2s } .chip s { font-weight: 500; opacity: .75; margin-right: 5px; text-decoration-color: currentcolor; text-decoration-thickness: 1.5px } .chip.gone { opacity: 0 }
-  .plug { fill: #9fb0b4; stroke: #14181a; stroke-width: 1.8 } .shutter { font: 560 12px/20px var(--f); color: #c3cbcd } .end { stroke: var(--cink); stroke-width: 3.4; stroke-linecap: round }
+  .plug { fill: #9fb0b4; stroke: #14181a; stroke-width: 1.8 } .shutter { font: 560 12px/20px var(--f); color: #c3cbcd } .next { color: var(--glow); animation: show .2s .5s both } .end { stroke: var(--cink); stroke-width: 3.4; stroke-linecap: round }
   .asked circle { fill: #14181a; stroke: var(--glow); stroke-width: 1.6 } .arrow { fill: none; stroke: var(--glow); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round } g.asked { animation: show .2s .5s both } @keyframes show { from { opacity: 0 } }
   .run { fill: none; stroke: var(--glow); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 26 200; stroke-dashoffset: 27; animation: run .36s cubic-bezier(.45, 0, .6, 1) both } @keyframes run { from { stroke-dashoffset: 27; opacity: 1 } 90% { opacity: 1 } to { stroke-dashoffset: -101; opacity: 0 } }
   .key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 13px; color: var(--mut) } .key li { display: flex; gap: 7px; align-items: center } .key svg { width: 22px; height: 22px; border-radius: 4px; background: var(--code) } .chip.still { height: 22px; line-height: 22px; min-width: 30px; padding: 0 8px; font-size: 12.5px } .sample s { font: 560 12.5px/1 var(--fm); background: var(--code); color: #b9c2c5; padding: 5px 7px; border-radius: 4px }

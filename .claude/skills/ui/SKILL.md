@@ -53,6 +53,8 @@ A plug and its socket belong in the same svg. Browsers move ordinary elements to
 - Words keep clear of cords, of other words and of what moves. `npm run play` refuses a picture where they meet.
 - When a picture doesn't fit, time scrolls inside it and follows the present. The page itself never scrolls sideways.
 - The key explains only what is somewhere in this picture.
+- What a step is about can be read in that step: a name or a sign is never cut by the line of the present, and nothing is written down before it has happened.
+- `engine/app/style.css` reaches into every drawing, so don't use its class names (`.tape`, `.slip`, `.lcd` and so on) for something else.
 
 ## Questions and answers
 

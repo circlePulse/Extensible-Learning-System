@@ -67,7 +67,7 @@ for (const folder of findCourses(given ? [given] : [])) {
     await context.close();
     server.close();
     storage.close();
-    rmSync(data, { recursive: true, force: true });
+    rmSync(data, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); // something may still be written there
   }));
 }
 await browser.close();

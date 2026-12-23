@@ -45,7 +45,10 @@ mod els_watch {
             // the first turn counts at once: until its first wait, a task only does things that can't be seen from here
             NOW.with_borrow_mut(|n| n.push(Turn { who: self.who, seen: !self.begun, waits: self.waits, since: 0 }));
             if !self.begun { self.begun = true; mark(::std::format!("{}|run", self.who)); }
-            let result = self.inner.as_mut().poll(cx);
+            struct Panics<'a>(&'a mut bool);
+            impl Drop for Panics<'_> { fn drop(&mut self) { if ::std::thread::panicking() { *self.0 = true; act("end"); NOW.with_borrow_mut(|n| n.pop()); } } }
+            let me = &mut *self;
+            let result = { let _ends = Panics(&mut me.done); me.inner.as_mut().poll(cx) };
             if result.is_ready() { self.done = true; act("end"); }
             let turn = NOW.with_borrow_mut(|n| n.pop()).unwrap();
             self.waits = turn.waits;
