@@ -99,10 +99,13 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       await button.click();
       expect(await button.innerText() === "Stop", "a program that was started can be stopped");
       if (typed !== undefined) {
-        const line = program.getByRole("textbox", { name: "Type into the program" });
-        await line.and(page.locator(":not([readonly])")).waitFor({ timeout: 60_000 });
-        for (const text of typed.split("\n").slice(0, -1)) { await line.fill(text); await line.press("Enter"); }
-        await program.getByRole("button", { name: "End input" }).click();
+        // a program that reads nothing can be over before there is anything to type into
+        const line = program.getByRole("textbox", { name: "Type into the program" }).and(page.locator(":not([readonly])")), ended = button.filter({ hasText: "Run" });
+        await line.or(ended).first().waitFor({ timeout: 60_000 });
+        if (typed || await line.count()) {
+          for (const text of typed.split("\n").slice(0, -1)) { await line.fill(text); await line.press("Enter"); }
+          await program.getByRole("button", { name: "End input" }).click({ timeout: typed ? undefined : 1000 }).catch(e => { if (typed) throw e; });
+        }
       }
       await button.filter({ hasText: "Run" }).waitFor({ timeout: 60_000 });
       return await screen.count() ? screen.innerText() : "";
