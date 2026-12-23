@@ -100,8 +100,6 @@ Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A R
 | `quiz` | Answers questions, by choosing or by connecting |
 | `project` | Builds a program in milestones, in a real folder |
 
-Texts are Markdown. A block of code in them that starts with the name of a runner, such as ` ```rust `, gets the same colours as the editor. Leave the name out for output and compiler messages, which stay plain.
-
 A `trace`, and a diagram in a lesson, can show a program that does not run to its end. Say so with `"outcome": { "builds": false, "errorCode": "E0502" }`, or with `"crashes": true`. A program that nobody should run says `"notRun": { "because": "never-ends", "why": "..." }`, or `"must-not-run"`.
 
 A memory diagram in a lesson often has no code beside it. Give it a `"program": { "path": "src/main.rs", "content": "..." }` that goes through the same steps, so that it can be compared as well. Learners don't see that program. If a picture leaves something out on purpose, name it in `"leavesOut": ["args"]`. Anything that could not be compared is listed by `npm run check` with a dot in front. That is not a mistake, but nobody has confirmed it either.
@@ -121,6 +119,8 @@ A memory diagram in a lesson often has no code beside it. Give it a `"program": 
 | `npm run schema` | Writes `course.schema.json`, so an editor can complete and check `course.json` while you type |
 
 Wherever a unit asks a question, a wrong answer never shows the right one. After two different wrong answers the learner can ask to see it. In a quiz only the first try counts.
+
+Texts are Markdown. A block of code in them that starts with the name of a runner, such as ` ```rust `, gets the same colours as the editor. Leave the name out for output and compiler messages, which stay plain.
 
 A unit, a module or the whole course can be reset. **Undo reset** is there right after it, until the learner does something new or leaves the page. Later on, the page **Progress** puts the work back. Until then it is kept in the `resets` table and folder of the learner's data. A unit type needs nothing for this, as long as it keeps its state in attempts, the draft and the project folder.
 
