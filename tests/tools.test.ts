@@ -45,7 +45,7 @@ test("several can be tidied up at once, each with its own settings", async () =>
   await Promise.all(Array.from({ length: 30 }, async (_, i) => assert.deepEqual((await runner.format([lib(wide), lib(`max_width = ${i % 2 ? 40 : 100}\n`, "rustfmt.toml")])).files, i % 2 ? [lib(narrow)] : [])));
 });
 test("code that keeps the formatter away is reported", async () => {
-  for (const by of ["#[rustfmt::skip]", "#![rustfmt::skip]", "#[cfg_attr(rustfmt, rustfmt_skip)]"]) {
+  for (const by of ["#[rustfmt::skip]", "#![rustfmt::skip]", "#[cfg_attr(rustfmt, rustfmt_skip)]", "#[cfg_attr(any(), rustfmt::skip)]", "#[cfg_attr(all(), rustfmt::skip)]"]) {
     const r = await runner.format([lib(tidy, "src/a.rs"), lib(`${by}\n${tidy}`)]);
     assert.deepEqual([r.state, r.skipped?.map(s => s.path)], ["ok", ["src/lib.rs"]], by);
   }
@@ -110,6 +110,14 @@ test("the linter also looks at tests, and one rule that counts as an error does 
   assert.deepEqual(await where([lib(`${tidy}#[cfg(test)]\nmod tests {\n${bad}${used}}\n`)]), ["src/lib.rs"]);
   assert.deepEqual(await where([lib(`#![deny(clippy::pedantic)]\npub fn one() -> i32 {\n    1\n}\n`), lib(`fn main() {\n    println!("{}", two());\n}\n${bad}`, "src/main.rs")]), ["src/main.rs"]);
   assert.deepEqual(await where([lib(`pub ${bad}`)]), ["src/lib.rs"]); // once, although it is looked at with the tests and without
+});
+test("tests or examples that do not build do not keep the linter from the rest", async () => {
+  const bad = "pub fn one() -> i32 {\n    return 1;\n}\n", broken = 'fn x() -> i32 {\n    "a"\n}\n', rules = ["clippy::needless_return"];
+  for (const files of [[lib(`${bad}#[cfg(test)]\nmod tests {\n${broken}}\n`)], [lib(bad), lib(broken, "tests/x.rs")], [lib(bad), lib("fn main() { nothing(); }", "examples/x.rs")]]) {
+    const r = await runner.style({ files, rules });
+    assert.deepEqual([r.state, r.advice.map(d => d.code)], ["ok", rules], files.at(-1)!.path);
+    assert.equal((await runner.style({ files })).state, "build-failed"); // the button still shows what is wrong
+  }
 });
 test("a rule that this linter does not know is reported to the author", async () => {
   const v = await task(none("v.is_empty()"), { style: { rules: ["clippy::len_zero", "clippy::no_such_rule"] } });

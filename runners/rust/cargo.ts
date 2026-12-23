@@ -36,7 +36,18 @@ exclude = ["package"]
 `;
 
 export const packageName = (name = "exercise") => name.replaceAll("-", "_");
-export const nameIn = (folder: string) => /^\[package\][^[]*?^name\s*=\s*["']([^"']+)["']/m.exec(readFileSync(join(folder, "Cargo.toml"), "utf8"))?.[1];
+// where the lines of [package] begin and end in a Cargo.toml
+export function packageTable(toml: string): [number, number] | undefined {
+  const head = /^[ \t]*\[[ \t]*package[ \t]*\][^\n]*\n?/m.exec(toml);
+  if (!head) return;
+  const from = head.index + head[0].length, length = toml.slice(from).search(/^[ \t]*\[/m);
+  return [from, length < 0 ? toml.length : from + length];
+}
+export function nameIn(folder: string): string | undefined {
+  const toml = readFileSync(join(folder, "Cargo.toml"), "utf8"), table = packageTable(toml), name = /["']([^"']+)["']/;
+  const line = table ? /^[ \t]*name[ \t]*=.*/m.exec(toml.slice(...table)) : /^[ \t]*package[ \t]*(?:\.[ \t]*name[ \t]*=.*|=.*?\bname[ \t]*=.*)/m.exec(toml);
+  return name.exec(line?.[0].replace(/^.*?\bname[ \t]*=/, "") ?? "")?.[1];
+}
 
 export type Slot = { root: string; folder: string; target: string; name: string; libraries?: Libraries; env: NodeJS.ProcessEnv };
 
@@ -161,8 +172,8 @@ function cargoSays(text: string, slot: Slot): Diagnostic {
   // The last causes are the ones that say what is wrong. Those before them say where cargo was when it noticed.
   const absent = /failed to download `([\w-]+) v([\w.+-]+)/.exec(text);
   let says = absent ? `the library \`${absent[1]}\` ${absent[2]} is not here yet` : place ? text.slice(0, place.index).trim().split("\n").at(-1)! : /^package `.*does not have that feature/m.exec(text)?.[0] ?? (causes.slice(-2).filter((c, i, all) => i === all.length - 1 || c.startsWith("failed to parse the")).join(": ") || text.split("\n")[0]);
-  const list = l && !l.others && notHere.test(text), needs = list && /no matching package named `([\w-]+)` found/.exec(text)?.[1], by = needs && !(needs in l.list) ? /required by package `([\w-]+) v/.exec(text)?.[1] : undefined;
-  if (by && by in l!.list) says = `\`${by}\` needs \`${needs}\` for the features that this line asks for, and that is not here. ${featuresOf(by, l!)}`;
+  const list = l && !l.others && notHere.test(text), needs = list && /no matching package named `([\w-]+)` found/.exec(text)?.[1], asks = needs && !(needs in l.list) ? /required by package `([\w-]+) v/.exec(text)?.[1] : undefined, by = asks && asks in l!.list ? asks : undefined; // by = the library that needs it. Otherwise the learner asked for it
+  if (by) says = `\`${by}\` needs \`${needs}\` for the features that this line asks for, and that is not here. ${featuresOf(by, l!)}`;
   const message = says.replace(/^error: /, "").replace(/\.$/, "");
   // the line that names the library
   const name = by ?? /(?:package named|requirement|for dependency|depends on|a version for|the library) `([\w-]+)/.exec(message)?.[1], lines = existsSync(join(slot.folder, "Cargo.toml")) ? readFileSync(join(slot.folder, "Cargo.toml"), "utf8").split("\n") : [];

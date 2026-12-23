@@ -107,7 +107,7 @@ export interface Runner {
   };
   // what makes the tests of a course unreliable, such as depending on memory addresses or on the clock
   testProblems?(tests: CodeFile[]): string[];
-  publicNames?(files: CodeFile[]): string[]; // everything that code outside of these files can use
+  offers?(files: CodeFile[]): string[]; // everything that code outside of these files can use, one line for each
   // files a learner needs to open a project on its own, outside the app
   projectFiles?(name: string, options: unknown, libraries?: Libraries): CodeFile[];
   // rules of the language that a diagram has to obey; returns what is wrong
@@ -141,7 +141,7 @@ export type BoundRunner = {
   ownTests(job: Job): Promise<TestReport>;
   tryTests(job: Job & { tests: CodeFile[]; versions: Version[] }): Promise<TrialReport>;
   format(files: CodeFile[], trusted?: string[]): Promise<FormatReport>;
-  publicNames?(files: CodeFile[]): string[];
+  offers?(files: CodeFile[]): string[];
   style(job: Job & { rules?: string[] }): Promise<StyleReport>;
   for(unit: Unit): BoundRunner; // the same, with the libraries that this unit uses
   librariesMissing(): Promise<Problem | undefined>; // waits until they are ready, or says why they can't be

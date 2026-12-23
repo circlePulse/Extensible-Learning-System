@@ -19,7 +19,7 @@ export async function format(files: CodeFile[], o: Options, workFolder: string, 
   try { return await formatAll(files, o, settings); } finally { rmSync(settings, { recursive: true, force: true }); }
 }
 // lines that keep the formatter away from the code after them
-const skips = /#!?\[(?:rustfmt::skip|rustfmt_skip|cfg_attr\((?:any\()?rustfmt\b)[^\]]*\]/, bare = (code: string) => tokens(code).filter(t => t.kind !== "literal").map(t => t.text).join("");
+const skips = /#!?\[[^\]]*\b(?:rustfmt::skip|rustfmt_skip)\b[^\]]*\]/, bare = (code: string) => tokens(code).filter(t => t.kind !== "literal").map(t => t.text).join("");
 async function formatAll(files: CodeFile[], o: Options, settings: string): Promise<FormatReport> {
   const changed: CodeFile[] = [], code = files.filter(f => f.path.endsWith(".rs"));
   const edition = /^edition\s*=\s*["'](\d+)["']/m.exec(files.find(f => f.path === "Cargo.toml")?.content ?? "")?.[1] ?? o.edition;
@@ -41,7 +41,10 @@ export async function style(job: Job & { rules?: string[] }, o: Options, workFol
   // "force-warn" can't be switched off by a line in the code, or by [lints] in Cargo.toml. With "cap-lints", advice that
   // the code itself calls an error does not stop the linter before it has seen the rest, which includes the tests.
   const after = ["--", "--cap-lints=warn", ...job.rules ? ["-A", "clippy::all", ...job.rules.flatMap(r => ["--force-warn", r])] : []];
-  const built = await build(["clippy", "--all-targets"], slot.folder, slot, o, workFolder, { signal: job.signal, after, testWarnings: true, env: { CLIPPY_CONF_DIR: settings } });
+  const look = (...targets: string[]) => build(["clippy", ...targets], slot.folder, slot, o, workFolder, { signal: job.signal, after, testWarnings: true, env: { CLIPPY_CONF_DIR: settings } });
+  let built = await look("--all-targets");
+  // tests or examples of the learner's own that don't build must not keep the linter from the rest
+  if (job.rules && !built.ok && !built.problem && !missing.test(built.doubtful ?? "")) built = await look();
   if (!built.ok && missing.test(built.doubtful ?? "")) return { ...nothing, state: "problem", problem: notThere("linter", "clippy") };
   if (built.problem) return { ...nothing, state: "problem", problem: built.problem };
   const of = (code = "") => code.startsWith("clippy::"), broken = built.diagnostics.filter(d => d.level === "error" && !of(d.code));

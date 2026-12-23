@@ -8,6 +8,7 @@ import { caughtBy, judge, misses, versionName, type OwnTests } from "../engine/c
 import { checkCourse } from "../engine/check.ts";
 import { bindRunner } from "../engine/bind.ts";
 import { isBroken, parseCourse } from "../engine/load.ts";
+import { offers } from "../runners/rust/offers.ts";
 import { errors, course, temp, unit } from "./helpers.ts";
 
 const work = mkdtempSync(join(tmpdir(), "els-own-tests-"));
@@ -91,9 +92,9 @@ test("tests can't find out which version they look at", async () => {
 });
 
 test("tests may read files that lie beside them, on every version", async () => {
-  const more = [{ path: "tests/data/cases.txt", content: "-4 -2\n0 0\n4 2\n" }, { path: "data/cases.txt", content: "-4 -2\n0 0\n" }, { path: "tests/cases.txt", content: "-4 -2\n0 0\n" }];
+  const more = [{ path: "tests/data/cases.txt", content: "-4 -2\n0 0\n4 2\n" }, { path: "data/cases.txt", content: "-4 -2\n0 0\n" }, { path: "tests/cases.txt", content: "-4 -2\n0 0\n" }, { path: "src/cases.txt", content: "-4 -2\n0 0\n" }];
   const read = (how: string) => judge(runner, { files: [...lib("n / 2"), ...more, { path: "tests/mine.rs", content: `#[test] fn t() { for line in ${how}.lines() { let (n, h) = line.split_once(' ').unwrap(); assert_eq!(exercise::half(n.parse().unwrap()), h.parse::<i32>().unwrap()); } }` }], tests: [], own });
-  for (const how of ['std::fs::read_to_string("tests/data/cases.txt").unwrap()', 'std::fs::read_to_string("data/cases.txt").unwrap()', 'include_str!("cases.txt")', 'include_str!("data/cases.txt")', 'include_str!("../data/cases.txt")', 'std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/data/cases.txt")).unwrap()']) {
+  for (const how of ['std::fs::read_to_string("tests/data/cases.txt").unwrap()', 'std::fs::read_to_string("data/cases.txt").unwrap()', 'include_str!("cases.txt")', 'include_str!("data/cases.txt")', 'include_str!("../data/cases.txt")', 'include_str!("../src/cases.txt")', 'std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/data/cases.txt")).unwrap()']) {
     const v = await read(how);
     assert.equal(v.passed, true, `${how}: ${JSON.stringify(v.own)}`);
   }
@@ -112,7 +113,7 @@ test("a package may give its version in any way", async () => {
   const toml = (text: string) => judge(runner, { files: [...lib("n / 2"), { path: "Cargo.toml", content: text }, { path: "tests/mine.rs", content: `use exercise::half;\n${good}` }], tests: [], own, theirs: true });
   for (const text of [
     '[dependencies]\n\n[package]\nname = "exercise"\nversion = "0.1.0"\nedition = "2024"\n', '[package]\nname = "exercise"\nedition = "2024"\nversion.workspace = true\n\n[workspace]\npackage.version = "1.2.3"\n',
-    '[package] # mine\nname = "exercise"\nedition = "2024"\n[lib]\npath = "src/lib.rs"\n', '[package]\nversion = { workspace = true }\nname = "exercise"\nedition = "2024"\n[workspace.package]\nversion = "2.0.0"\n', 'package.name = "exercise"\npackage.version = "3.0.0"\npackage.edition = "2024"\n',
+    '[package] # mine\nname = "exercise"\nedition = "2024"\n[lib]\npath = "src/lib.rs"\n', '[package]\nversion = { workspace = true }\nname = "exercise"\nedition = "2024"\n[workspace.package]\nversion = "2.0.0"\n', '[ package ]\nauthors = ["Me"]\nname = "my-half"\nedition = "2024"\n', 'package.name = "exercise"\npackage.version = "3.0.0"\npackage.edition = "2024"\n',
   ]) { const v = await toml(text); assert.equal(v.passed, true, `${text}\n${JSON.stringify(v.own)}`); }
 });
 
@@ -178,9 +179,33 @@ test("the course check finds a version that is not what it says", async () => {
 
 test("the course check finds names that only some versions have, because a good test could use them", async () => {
   const task = (t: any) => t.ownTests.versions[0].files[0], first = "pub const FIRST: i32 = 0;";
-  assert.match((await complaints(t => { t.files[1].content += first; })).join("\n"), /all versions of the code offer the same to the tests: FIRST is only in “the given code”/);
+  assert.match((await complaints(t => { t.files[1].content += first; })).join("\n"), /all versions of the code offer the same to the tests: const FIRST: i32 is only in “the given code”/);
   assert.match((await complaints(t => { task(t).content += "#[derive(Debug)] pub struct Year(pub i32);"; })).join("\n"), /Debug for Year is only in “also right”/);
   assert.deepEqual(await complaints(t => { for (const f of [t.files[1], ...t.ownTests.versions.map((v: any) => v.files[0])]) f.content += first; task(t).content += "fn hidden() {} pub(crate) fn also_hidden() { hidden() }"; }), []);
+});
+
+const offered = (code: string | Record<string, string>) => offers(Object.entries(typeof code === "string" ? { "src/lib.rs": code } : code).map(([path, content]) => ({ path, content }))).sort();
+test("versions that are the same for a test count as the same, however they are written", () => {
+  for (const [what, a, b] of [
+    ["private things", "pub fn a() {}", "mod x { pub fn h() {} } enum Q { A } #[derive(Debug)] struct R; impl Clone for R {} pub(crate) fn h() {} pub fn a() { x::h() } #[cfg(test)] mod tests { pub fn x() {} }"],
+    ["made in a private module and given on", "pub struct P { pub n: u8 } impl P { pub fn a(&self) {} }", "mod x { pub struct Q { pub n: u8, m: u8 } impl Q { pub fn a(&self) {} fn b() {} } } pub use x::Q as P;"],
+    ["one use or two, or all", "mod x { pub fn a() {} pub fn b() {} } pub use x::{a, b};", "mod x { pub fn a() {} pub fn b() {} } pub use x::a; pub use x::b;"],
+    ["with a star", "pub fn a() {}", "mod x { pub fn a() {} } pub use x::*;"],
+    ["a trait by hand", "#[derive(Clone, Debug)] pub struct P;", "use std::fmt; pub struct P; impl fmt::Debug for P {} impl Clone for P {}"],
+    ["paths, names, lifetimes", "pub fn a(x: &str, mut y: Vec<u8>) -> std::fmt::Result {}", "pub fn a<'a>(text: &'a str, y: std::vec::Vec<u8>,) -> fmt::Result {}"],
+    ["impl or a letter", "pub fn a(x: impl AsRef<str>) {}", "pub fn a<T: AsRef<str>>(x: T) {}"], ["Self", "pub struct P; impl P { pub fn new() -> Self { P } }", "pub struct P; impl P { pub const fn new() -> P { P } }"],
+    ["other letters", "pub struct P<T>(pub T); pub trait T {} impl<A> T for Vec<A> {}", "pub struct P<U: Copy>(pub U); pub trait T {} impl<B> T for Vec<B> {}"],
+    ["text that only looks like code", "pub fn a() {}", 'pub fn a() { let _ = "pub fn b"; /* pub fn c */ }'],
+    ["another file", "pub mod x { pub fn a() {} } pub use y::B; mod y { pub struct B; }", { "src/lib.rs": "pub mod x; mod y; pub use y::B;", "src/x.rs": "pub fn a() {}", "src/y/mod.rs": "pub struct B; pub fn c() {}", "src/main.rs": "pub fn d() {}" }],
+  ] as [string, string, string | Record<string, string>][]) assert.deepEqual(offered(b), offered(a), what);
+});
+test("whatever a test could feel is a difference between two versions", () => {
+  for (const [a, b] of [
+    ["pub fn a(x: u8) {}", "pub fn a(x: u16) {}"], ["pub fn a() -> u8 { 1 }", "pub fn a() -> u16 { 1 }"], ["pub fn a(x: &mut u8) {}", "pub fn a(x: &u8) {}"], ["pub fn a<T>(x: T) {}", "pub fn a<T>(x: T, y: T) {}"], ["pub fn a() {}", "fn a() {}"],
+    ["pub struct P(pub u8);", "pub struct P(u8);"], ["pub struct P { pub x: u8 }", "pub struct P { x: u8 }"], ["pub enum E { A, B }", "pub enum E { A }"], ["pub enum E { A(u8) }", "pub enum E { A }"], ["#[derive(PartialEq)] pub struct P;", "pub struct P;"],
+    ["pub struct P; impl P { pub fn a(self) {} }", "pub struct P; impl P { pub fn a(&self) {} }"], ["pub struct P; pub struct Q; impl P { pub fn a() {} } impl Q { pub fn a() {} }", "pub struct P; pub struct Q; impl P { pub fn a() {} }"],
+    ["pub trait T { fn a(&self); fn b(&self) {} }", "pub trait T { fn a(&self); }"], ["pub struct P; impl From<u8> for P {}", "pub struct P; impl From<u16> for P {}"], ["#[macro_export] macro_rules! m { () => {} }", ""], ["pub const A: u8 = 1;", "pub const A: u16 = 1;"],
+  ]) assert.notDeepEqual(offered(a), offered(b), a);
 });
 
 test("the format wants another right version and a broken one, and a file for the tests", () => {

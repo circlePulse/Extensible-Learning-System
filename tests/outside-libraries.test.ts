@@ -1,6 +1,6 @@
 // Outside libraries: fetched once, built once, and from then on used without internet.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bindRunner } from "../engine/bind.ts";
@@ -88,6 +88,9 @@ test("an own Cargo.toml decides, and mistakes in it are explained in its words",
     assert.match(await says('serde = "1"\n'), /serde/);
     assert.match(await says('itoa = "=1.0.0"\n'), /The libraries here are: itoa 1\.0\.[1-9]\d*, cfg-if 1\.\d+\.\d+/); // the versions that are really there
     assert.match(await says('itoa = { version = "1", features = ["no-panic"] }\n'), /`itoa` needs `no-panic` for the features that this line asks for, and that is not here\. Here, `itoa` only has the features that it comes with/);
+    const other = (await toml('itoa = "1"\nregex-lite = "0.1"\n')).tests!.diagnostics[0]; // it names the line, and what there is
+    assert.deepEqual([other.spans[0]?.path, other.spans[0]?.line], ["Cargo.toml", 8]);
+    assert.match(other.message, /regex-lite.*The libraries here are: itoa/);
     assert.match(await says("itoa = 1\n"), /Cargo\.toml/);
     assert.match(await says('itoa = "1"\nitoa = "1"\n'), /duplicate|twice/i);
   });
@@ -130,6 +133,25 @@ test("a library that was damaged after it was fetched is fetched again", online,
   const again = await makeReady(libraries);
   assert.ok(again.ok, JSON.stringify(again));
   assert.ok(statSync(join(sources, toml)).size > 0);
+  // without internet, what was fetched is unpacked again, and one damaged library does not cost the others
+  writeFileSync(join(sources, toml), "");
+  await discard(libraries);
+  const packed = join(libraryFolder, "cargo/registry/cache"), all = () => (readdirSync(packed, { recursive: true }) as string[]).filter(f => f.endsWith(".crate")).sort(), before = all();
+  await unplugged(async () => {
+    const mended = await makeReady(libraries);
+    assert.ok(mended.ok, JSON.stringify(mended));
+    const one = before.find(f => /itoa/.test(f))!, good = readFileSync(join(packed, one));
+    writeFileSync(join(packed, one), "nonsense"); writeFileSync(join(sources, toml), "");
+    await discard(libraries);
+    assert.equal((await makeReady(libraries)).ok, false);
+    assert.deepEqual(all(), before);
+    writeFileSync(join(packed, one), good);
+    assert.equal((await makeReady(libraries)).ok, true);
+  });
+  // with internet, that one is fetched again
+  writeFileSync(join(packed, before.find(f => /itoa/.test(f))!), "nonsense"); writeFileSync(join(sources, toml), "");
+  await discard(libraries);
+  assert.equal((await makeReady(libraries)).ok, true);
 });
 test("two that ask at once make them only once, and several slots do not mix", online, async () => {
   const { libraries, loaded } = await withLibraries();

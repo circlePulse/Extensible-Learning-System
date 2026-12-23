@@ -143,8 +143,8 @@ export async function checkTask(c: CheckContext, t: { name?: string; label: stri
   c.expect(accept.length >= fewestTrials && reject.length >= fewestTrials, `${t.label}at least ${fewestTrials} more right and ${fewestTrials} more wrong answers are tried`, `there are ${accept.length} and ${reject.length}`);
   c.expect(!wrongly.rejected.length, `${t.label}${accept.length} more right answers accepted`, wrongly.rejected.join("\n"));
   c.expect(!wrongly.accepted.length, `${t.label}${reject.length} more wrong answers rejected`, wrongly.accepted.join("\n"));
-  // Two versions with different names would make a good test fit one and not the other, and nobody could tell the learner why.
-  const names = t.own && c.runner.publicNames && [...t.starter.some(f => f.editable && !isTest(f.path)) ? [] : [{ title: "the given code", files: t.starter as CodeFile[] }], ...t.own.versions].map(v => ({ title: v.title, has: new Set(c.runner.publicNames!(v.files.filter(f => !isTest(f.path)))) }));
+  // If two versions did not offer the same, a good test could fit one and not the other, and nobody could tell the learner why.
+  const names = t.own && c.runner.offers && [...t.starter.some(f => f.editable && !isTest(f.path)) ? [] : [{ title: "the given code", files: t.starter as CodeFile[] }], ...t.own.versions].map(v => ({ title: v.title, has: new Set(c.runner.offers!(v.files.filter(f => !isTest(f.path)))) }));
   if (names) {
     const all = [...new Set(names.flatMap(n => [...n.has]))], differ = all.filter(x => names.some(n => !n.has.has(x)));
     c.expect(!differ.length, `${t.label}all versions of the code offer the same to the tests`, differ.map(x => `${x} is only in ${names.filter(n => n.has.has(x)).map(n => `“${n.title}”`).join(" and ")}`).join("; "));

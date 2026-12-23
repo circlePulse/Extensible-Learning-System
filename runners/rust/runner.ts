@@ -11,7 +11,7 @@ import { loanRules } from "./loan-rules.ts";
 import { memoryEvidence } from "./memory-evidence.ts";
 import { memoryRules } from "./memory-rules.ts";
 import { format, style } from "./tools.ts";
-import { publicNames } from "./names.ts";
+import { offers } from "./offers.ts";
 import { tryTests } from "./trial-tests.ts";
 
 const oldest: Record<Options["edition"], [number, number]> = { "2021": [1, 80], "2024": [1, 85] }; // track.rs needs 1.80
@@ -145,7 +145,7 @@ const runner: Runner = {
   libraries: { entry, lock, lockFile: "Cargo.lock", ready: async l => { const r = await makeReady(l); return r.ok ? undefined : r.problem; } },
   projectFiles: (name, o, l) => [{ path: "Cargo.toml", content: manifest(packageName(name), o as Options, l) }, { path: ".gitignore", content: "target/\n" }, ...l ? [{ path: "Cargo.lock", content: l.lock }] : []],
   testProblems,
-  publicNames,
+  offers,
   sceneRules: { memory: memoryRules },
   diagramRules: { loans: loanRules },
   evidence: {

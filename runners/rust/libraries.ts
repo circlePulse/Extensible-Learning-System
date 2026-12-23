@@ -100,8 +100,14 @@ async function make(l: Libraries, place: string): Promise<Ready> {
     if (got.code !== 0) got = await fetch(online(l));
     // what was fetched before may be damaged, and cargo does not notice that by itself
     if (got.code !== 0 && damaged.test(got.stderr)) {
-      for (const part of ["src", "cache"]) rmSync(join(home(l), "registry", part), { recursive: true, force: true });
-      got = await fetch(online(l));
+      const packed = join(home(l), "registry/cache"), aside = `${packed}.${process.pid}`;
+      rmSync(join(home(l), "registry/src"), { recursive: true, force: true }); // is unpacked again from "cache"
+      got = await fetch({ ...environment(), ...env });
+      if (got.code !== 0 && existsSync(packed)) { // so that is damaged as well. The rest of it is kept until something better has come
+        renameSync(packed, aside);
+        got = await fetch(online(l));
+        if (got.code === 0) rmSync(aside, { recursive: true, force: true }); else { rmSync(packed, { recursive: true, force: true }); renameSync(aside, packed); }
+      }
     }
     if (got.end === "missing") return cannot("Rust is not installed", "The app could not find `cargo`. Open Setup to see how to install it.");
     if (got.code !== 0) return /needs to be updated but --locked/.test(got.stderr)

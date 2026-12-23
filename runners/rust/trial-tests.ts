@@ -8,7 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodeFile, Diagnostic, Job, TestCase, TrialReport, Version } from "../../engine/types.ts";
-import { build, checksManifest, clear, lay, nameIn, outside } from "./cargo.ts";
+import { build, checksManifest, clear, lay, nameIn, outside, packageTable } from "./cargo.ts";
 import { write, type Options } from "./environment.ts";
 import { byChance, listTests, pool, runCase, testRuns as times, type Case } from "./cases.ts";
 
@@ -19,7 +19,7 @@ export async function tryTests(job: Job & { tests: CodeFile[]; versions: Version
   const fault = (detail: string): TrialReport => ({ ...report, state: "task-at-fault", problem: { title: "This task has a mistake in it", detail } });
   const numbers = job.versions.map((_, i) => ({ n: i + 1, by: Math.random() })).sort((a, b) => a.by - b.by).map(x => x.n), at = (i: number) => join(slot.root, "versions", String(numbers[i]));
   // what the learner's tests may read, beside the code of any version
-  const data = job.files.filter(f => !/^(src\/|Cargo\.(toml|lock)$|build\.rs$)|^tests\/.*\.rs$/.test(f.path));
+  const data = job.files.filter(f => !/^(Cargo\.(toml|lock)|build\.rs)$|^(src|tests)\/.*\.rs$/.test(f.path));
   write(slot.root, [{ path: "Cargo.toml", content: `[workspace]\nresolver = "2"\nmembers = ["checks/*"]\nexclude = ["versions"]\n` }, ...job.libraries ? [{ path: "Cargo.lock", content: job.libraries.lock }] : []]);
   for (const [i, v] of job.versions.entries()) {
     lay(at(i), { ...v, files: [...data, ...v.files], libraries: job.libraries }, slot.name, o);
@@ -101,9 +101,9 @@ export async function tryTests(job: Job & { tests: CodeFile[]; versions: Version
 
 // Gives the package this version, wherever and however its Cargo.toml says it now
 function numbered(toml: string, version: string): string {
-  const line = `version = "${version}"`, head = /^[ \t]*\[[ \t]*package[ \t]*\][^\n]*\n?/m.exec(toml);
-  if (!head) return `package.${line}\n${toml.replace(/^[ \t]*package[ \t]*\.[ \t]*version\b.*\n?/m, "")}`;
-  const from = head.index + head[0].length, length = toml.slice(from).search(/^[ \t]*\[/m), to = length < 0 ? toml.length : from + length;
+  const line = `version = "${version}"`, table = packageTable(toml);
+  if (!table) return `package.${line}\n${toml.replace(/^[ \t]*package[ \t]*\.[ \t]*version\b.*\n?/m, "")}`;
+  const [from, to] = table;
   return `${toml.slice(0, from).trimEnd()}\n${line}\n${toml.slice(from, to).replace(/^[ \t]*version[ \t]*(\.[ \t]*workspace[ \t]*)?=.*\n?/m, "")}${toml.slice(to)}`;
 }
 const explain = (d: Diagnostic): Diagnostic => /CARGO_BIN_EXE_/.test(d.message) ? { ...d, message: `${d.message}. Your tests are tried on several versions of the code, and those have no program to start. Test the functions instead` } : d;

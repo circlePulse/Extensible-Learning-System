@@ -156,6 +156,13 @@ test("a broken Cargo.toml is named as the cause", async () => {
   assert.match(r.diagnostics[0].rendered, /Cargo\.toml/);
 });
 
+test("a package may have any name, wherever its Cargo.toml says it", async () => {
+  for (const toml of ['[package]\nauthors = ["Me"]\nname = "my-till"\nversion = "0.1.0"\nedition = "2024"\n', '[ package ] # mine\nkeywords = [\n  "a",\n]\nname = "my-till"\nedition = "2024"\n', '[lib]\nname = "other"\n\n[package]\nname = "my-till"\nedition = "2024"\n', 'package.name = "my-till"\npackage.edition = "2024"\n', 'package = { edition = "2024", name = "my-till" }\n']) {
+    const r = await rust.test({ files: [{ path: "src/lib.rs", content: "pub fn one() -> i32 { 1 }" }, { path: "Cargo.toml", content: toml }], tests: [{ path: "tests/a.rs", content: "#[test] fn a() { assert_eq!(exercise::one(), 1); }" }] }, o, work);
+    assert.equal(r.state, "passed", `${toml}\n${JSON.stringify(r.diagnostics)}`);
+  }
+});
+
 // ---- grading must not depend on luck, on the computer, or on how a value is stored
 
 const pass = (body: string) => `pub fn pass(text: String) -> String { ${body} }`;
