@@ -1,0 +1,13 @@
+/* Code in white: the colours of the first version, kept as an archive and not part of the app. To bring them back, import this file in main.ts instead of code-sand.css. */
+:root {
+  --code-name: #e9edec; /* names, and everything without a kind of its own */
+  --code-function: #e9edec; /* names of functions, where they are written and called */
+  --code-sign: #e9edec; /* brackets, commas and semicolons */
+  --code-operator: #e9edec; /* signs that do something, such as = and + */
+  --code-keyword: #ff9b72; /* words of the language */
+  --code-type: #ffd479; /* types */
+  --code-string: #c3e08c; /* text */
+  --code-number: #86c5ff; /* numbers, true and false */
+  --code-macro: #cdb6ff; /* macros */
+  --code-comment: #949fa3; /* comments */
+}

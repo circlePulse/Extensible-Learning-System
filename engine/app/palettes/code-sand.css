@@ -1,0 +1,13 @@
+/* Code in sand: the colours in use. Code stands on a dark ground in both lights, so there is only one set. main.ts says which file is used. */
+:root {
+  --code-name: #dcbf94; /* names, and everything without a kind of its own */
+  --code-function: #ffdc7a; /* names of functions, where they are written and called */
+  --code-sign: #a89783; /* brackets, commas and semicolons */
+  --code-operator: #c09a78; /* signs that do something, such as = and + */
+  --code-keyword: #ff8660; /* words of the language */
+  --code-type: #6fd3c3; /* types */
+  --code-string: #b9d27c; /* text */
+  --code-number: #8cc4f5; /* numbers, true and false */
+  --code-macro: #d3b0ee; /* macros */
+  --code-comment: #9c978c; /* comments */
+}

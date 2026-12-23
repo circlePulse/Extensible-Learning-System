@@ -14,7 +14,7 @@ Only rules that the code does not show by itself are written here. If a rule and
 - `--own` (orange) means owns, and blue (`--bor`, and `#4b8df5` for cables and lamps) means borrows, in every diagram. In a timeline and a flow, orange is what a thread holds, or an item in the place that has it. Outside diagrams, orange marks the main action and the place where you are. Blue also marks what is set aside. Neither is ever decoration.
 - `--cord-1` to `--cord-6` only tell things apart: parts of the course, or pairs in a question. They never carry a meaning.
 - Never say something with colour alone. Add a word, a sign or a shape. Lamps come with a word, if only for screen readers.
-- Use the tokens in `engine/app/style.css`. The dark half of each one is in `engine/app/palettes/`. A colour written out in a component has to work in both lights.
+- Use the tokens in `engine/app/style.css`. The dark half of each one is in `engine/app/palettes/`, and so are the colours of code. In code, names, brackets and signs are never white: the learner finds that too bright. A colour written out in a component has to work in both lights.
 - Dark mode is black. Panels stand apart by thin lines of light (`--hair`, `--shine`), not by a lighter grey. Too much grey is what the first version got wrong. `grey.css` is an archive: keep it complete when you add a token, but don't use it.
 - `.button.main` is for the step that comes next, once in each part of a page. A step that takes something away is a plain button in `--err`, after the safe one.
 

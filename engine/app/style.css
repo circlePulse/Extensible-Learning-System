@@ -7,7 +7,7 @@
   --ink: light-dark(#14181a, var(--dark-ink)); --mut: light-dark(#51595d, var(--dark-mut)); --line: light-dark(#c6cdcf, var(--dark-line)); --edge: light-dark(#a3acaf, var(--dark-edge)); --shine: light-dark(#fff, var(--dark-shine));
   --own: #ff5f1f; --bor: light-dark(#1c62d6, #62a0ff); --err: light-dark(#b9240f, #ff8a72); --ok: light-dark(#0f6b3c, #5fd394); --warn: #d9a514; --link: light-dark(#1350ad, #8ab8ff); --foc: light-dark(#1c62d6, #8ab8ff);
   --rack: light-dark(#1c2022, var(--dark-rack)); --rack2: light-dark(#2a2f32, var(--dark-rack2)); --rink: #eef1f0; --rmut: #a9b2b5; --rline: light-dark(#3a4145, var(--dark-rline));
-  --plate: light-dark(#e9eceb, var(--dark-plate)); --slip: light-dark(#fff, var(--dark-slip)); --slip2: light-dark(#f3f5f4, var(--dark-slip2)); --code: light-dark(#171b1d, var(--dark-code)); --cink: #e9edec; --hl: light-dark(#2f383b, var(--dark-hl)); --hair: light-dark(#0000, var(--dark-hair)); --com: #949fa3; --errc: #ff8a72; --glow: #dff2b0;
+  --plate: light-dark(#e9eceb, var(--dark-plate)); --slip: light-dark(#fff, var(--dark-slip)); --slip2: light-dark(#f3f5f4, var(--dark-slip2)); --code: light-dark(#171b1d, var(--dark-code)); --cink: #e9edec; --hl: light-dark(#283135, var(--dark-hl)); --hair: light-dark(#0000, var(--dark-hair)); --com: #949fa3; --errc: #ff8a72; --glow: #dff2b0;
   --lcd: light-dark(#cbdc9c, var(--dark-lcd)); --lcd2: light-dark(#b9cc87, var(--dark-lcd2)); --lcdink: light-dark(#1a220d, #d9ecae); --lcdedge: light-dark(#6d7a4c, #000); --lcddim: light-dark(#3f4a24, #9db075); --lcdbad: light-dark(#7d1200, #ffa48f);
   --cord-1: #ffc21a; --cord-2: #ff7fa5; --cord-3: #27c7ab; --cord-4: #a58bff; --cord-5: #b5dc3a; --cord-6: #e6e9e8;
   --f: "Archivo Variable", system-ui, sans-serif; --fm: "Martian Mono Variable", Menlo, monospace;
@@ -62,11 +62,12 @@ summary { cursor: pointer; padding: 6px 0; font-weight: 560 }
 
 /* writing */
 .md { max-width: 66ch } .md h2 { font-size: 19px } .md * + h2 { margin-top: 1.5em } .md > * + * { margin-top: .8em } .md ul { list-style: disc; padding-left: 1.3em } .md ol { list-style: decimal; padding-left: 1.4em } .md li + li { margin-top: .3em } .md li::marker { color: var(--mut) }
-.md pre { background: var(--code); color: var(--cink); border-radius: 8px; padding: 13px 17px; overflow: auto; font: 400 13.5px/1.75 var(--fm); font-stretch: 80%; box-shadow: inset 0 3px 7px #000a, 0 1px var(--shine) } .md pre:has(> .language-sh) { white-space: pre-wrap; overflow-wrap: anywhere } .md pre code { font-size: 1em; background: none; padding: 0; overflow-wrap: normal }
+.md pre { background: var(--code); color: var(--code-name); border-radius: 8px; padding: 13px 17px; overflow: auto; font: 400 13.5px/1.75 var(--fm); font-stretch: 80%; box-shadow: inset 0 3px 7px #000a, 0 1px var(--shine) } .md pre:has(> .language-sh) { white-space: pre-wrap; overflow-wrap: anywhere } .md pre code { font-size: 1em; background: none; padding: 0; overflow-wrap: normal }
 .md :not(pre) > code { background: light-dark(#0b101314, #ffffff17); padding: 2px 4px; margin-inline: -1px; border-radius: 4px }
 
-.tok-keyword, .tok-operatorKeyword { color: #ff9b72 } .tok-string, .tok-string2 { color: #c3e08c } .tok-number, .tok-bool, .tok-literal { color: #86c5ff } .tok-comment { color: var(--com) }
-.tok-typeName, .tok-className, .tok-namespace { color: #ffd479 } .tok-macroName, .tok-meta { color: #cdb6ff }
+/* code. The colours are in palettes/ */
+.tok-punctuation { color: var(--code-sign) } .tok-operator { color: var(--code-operator) } .tok-keyword, .tok-operatorKeyword { color: var(--code-keyword) } .tok-string, .tok-string2 { color: var(--code-string) } .tok-number, .tok-bool, .tok-literal { color: var(--code-number) }
+.tok-function { color: var(--code-function) } .tok-typeName, .tok-className, .tok-namespace { color: var(--code-type) } .tok-macroName, .tok-meta { color: var(--code-macro) } .tok-comment { color: var(--code-comment) }
 
 /* moving between pages: the work slides, the rack stays */
 @view-transition { navigation: none }
