@@ -60,10 +60,13 @@ export function screens(steps: { output?: string; done: number }[], pieces: Piec
 
 // Things can't happen in this order when one of them is due clearly earlier than another that the picture shows before it.
 // "late" is for something that may well be shown too early, but not too late
-export function order(list: { told: string; at: number; late?: true }[]): string[] {
-  let last: typeof list[number] | undefined;
+export function order(list: { told: string; at: number; late?: true; slept?: boolean }[]): string[] {
+  let last: typeof list[number] | undefined, woke: typeof last;
   for (const x of list) {
-    if (last && x.at < last.at - close) return [`in the picture, ${last.told} before ${x.told}, but in the program that comes ${last.at - x.at} ms later`];
+    // two that have slept are only as close together as their times say
+    const by = last && x.at < last.at - close ? last : x.slept && woke && x.at < woke.at ? woke : undefined;
+    if (by) return [`in the picture, ${by.told} before ${x.told}, but in the program that comes ${by.at - x.at} ms later`];
+    if (x.slept && !(woke && woke.at > x.at)) woke = x;
     if (!x.late && (!last || x.at > last.at)) last = x;
   }
   return [];
@@ -77,18 +80,23 @@ export function unit(clock?: string): number | undefined {
 }
 // A length of time in words, such as "300 ms"
 export function duration(text = ""): { ms: number; alone: boolean } | undefined {
-  const found = /(\d+(?:[.,]\d+)?)\s*([a-zµ]+)\b/i.exec(text), one = unit(found?.[2]);
-  return found && one ? { ms: Number(found[1].replace(",", ".")) * one, alone: found[0] === text.trim() } : undefined;
+  const found = /(\d+(?:[.,]\d+)*)\s*([a-zµ]+)\b/i.exec(text), one = unit(found?.[2]), number = found?.[1].replace(/,(?=\d{3}(?!\d))/g, "").replace(",", "."); // 1,050 and 1.5
+  return found && one ? { ms: Number(number) * one, alone: found[0] === text.trim() } : undefined;
 }
 
-// Whether a picture shows a value as the program has it. Quotes and the space beside a sign don't matter, and of a value with
-// a name and fields, the names may be left out
-export function same(shown: string, real: string): boolean {
-  const plain = (s: string) => s.replace(/["'&]/g, "").replace(/\s+/g, " ").replace(/ ?([^\p{L}\p{N}\s_]) ?/gu, "$1").trim(), a = plain(shown), b = plain(real);
-  if (a === b) return true;
+// Whether a picture shows a value as the program has it. Quotes and the space beside a sign don't matter. Of a type with
+// fields, the names may be left out, but not the name of one of several kinds, such as Some or the variants of an enum
+export function same(shown: string, real: string, kinds = new Set<string>()): boolean {
+  const plain = (s: string) => s.replace(/\\(["'\\])/g, "$1").replace(/["&]|(?<!\p{L})'|'(?!\p{L})/gu, "").replace(/\s+/g, " ").replace(/ ?([^\p{L}\p{N}\s_]) ?/gu, "$1").trim(), a = plain(shown), b = plain(real);
+  if (a === b || a === b.replace(/(?<![\w.])(\d+)\.0(?![\w.])/g, "$1")) return true;
   if (!/^[A-Z]\w* ?[({]/.test(real)) return false;
-  const words = (s: string) => s.match(/[\p{L}\p{N}_.-]+:?/gu) ?? [], has = words(a).map(w => w.toLowerCase()), all = words(b);
+  const words = (s: string) => s.match(/[\p{L}\p{N}_.-]+:?|[^\s\p{L}\p{N}(){}[\],]/gu) ?? [], has = words(a), all = words(b), bare = (w = "") => w.toLowerCase().replace(/:$/, "");
   let i = 0;
-  for (const [n, w] of all.entries()) if (has[i] === w.toLowerCase() || has[i] === w.toLowerCase().replace(/:$/, "")) i++; else if (n && !w.endsWith(":")) return false; // a value is missing
+  for (const [n, w] of all.entries()) {
+    const name = !n || w.endsWith(":"); // only for names, small letters are as good as capitals
+    if (has[i] === w || (name && has[i] && bare(has[i]) === bare(w))) i++;
+    else if (!name || ["Some", "Ok", "Err", ...kinds].includes(w)) return false; // a value is missing
+  }
   return i === has.length;
 }
+export const kindsIn = (shapes: { variants: { name?: string }[] }[]) => new Set(shapes.flatMap(s => s.variants.flatMap(v => v.name ?? [])));

@@ -535,9 +535,9 @@ mod std {
         }
         impl<T: ?Sized> RwLock<T> {
             #[track_caller]
-            pub fn read(&self) -> LockResult<RwLockReadGuard<'_, T>> { let id = id_of(&self.id); w::take(id, w::line(Location::caller()), true); RwLockReadGuard::of(id, self.inner.read()) }
+            pub fn read(&self) -> LockResult<RwLockReadGuard<'_, T>> { if w::free("RwLock") { w::cannot("it leaves out what happens to an RwLock") } let id = id_of(&self.id); w::take(id, w::line(Location::caller()), true); RwLockReadGuard::of(id, self.inner.read()) }
             #[track_caller]
-            pub fn write(&self) -> LockResult<RwLockWriteGuard<'_, T>> { let id = id_of(&self.id); w::take(id, w::line(Location::caller()), false); RwLockWriteGuard::of(id, self.inner.write()) }
+            pub fn write(&self) -> LockResult<RwLockWriteGuard<'_, T>> { if w::free("RwLock") { w::cannot("it leaves out what happens to an RwLock") } let id = id_of(&self.id); w::take(id, w::line(Location::caller()), false); RwLockWriteGuard::of(id, self.inner.write()) }
             pub fn try_read(&self) -> TryLockResult<RwLockReadGuard<'_, T>> { w::cannot("it uses try_read") }
             pub fn try_write(&self) -> TryLockResult<RwLockWriteGuard<'_, T>> { w::cannot("it uses try_write") }
         }

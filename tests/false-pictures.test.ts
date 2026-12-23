@@ -2,6 +2,8 @@
 // at least be listed for the author ("open"). The truth has to pass.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { checkDiagram } from "../engine/check-diagram.ts";
+import { duration, same } from "../runners/rust/heard.ts";
 import { lanes, places, said, type Picture } from "./pictures.ts";
 
 const jobs: (() => Promise<void>)[] = [];
@@ -88,7 +90,7 @@ test("a lock is given back where the program does it", async () => {
   lie("before the body", held, body(6, { 1: "1\n" }), /gives back "key" on line 8, not on line 6/);
   const early = `use std::sync::Mutex;\nuse std::thread;\nstatic BOX: Mutex<i32> = Mutex::new(5);\nfn draw(n: i32) -> bool {\n    let mut b = BOX.lock().unwrap();\n    if *b < n {\n        return false;\n    }\n    *b -= n;\n    true\n}\nfn main() {\n    let a = thread::spawn(|| draw(9));\n    let ok = a.join().unwrap();\n    println!("{ok} {}", draw(2));\n}\n`;
   const from = (line: number, end = "") => lanes("main a", `0 a start @13 by=main\n1 main wait @14 for=a\n2 a take @5 thing=box\n3 a give @${line} thing=box\n4 a end${end}\n5 main take @5 thing=box\n6 main give @11 thing=box\n7 main end`, { things: "box", out: { 7: "false true\n" } });
-  truth("by leaving a function early", early, from(7)); truth("by leaving a function early, at its last line", early, from(11));
+  for (const line of [7, 11]) open(`by leaving a function early, shown on line ${line}`, early, from(line), /the line where a lock is given back/); // no run tells these two apart
   lie("on a line in between", early, from(9), /gives back "box" on line 11, not on line 9/);
   lie("on a line of another function", early, from(15), /line 15, but the code of "a" is on line 13 and lines 4 to 11/);
   lie("a thread ends in the middle", early, from(7, " @6"), /"a" ends at 4 on line 6, but its code ends on line 13/);
@@ -158,4 +160,74 @@ test("a channel shows when a value is ready, and when a sender has nothing more 
   truth("a sender is gone when its thread is over", slow, places(all, pipes, "7 | make s a 1; move s q\n13 | move s m | 1\\n\n11 | close a | 1\\nstill here\\n\n12 | close q; close m"));
   lie("a sender is gone too early", slow, places(all, pipes, "7 | make s a 1; move s q\n11 | close a\n13 | move s m | still here\\n1\\n\n12 | close q; close m"), /"a" has nothing more to send before "m" gets 1, but in the program that comes 100 ms later/);
   await finish();
+});
+
+test("the names on a line belong to what the picture shows there", async () => {
+  const kitchen = `${U}static KNIFE: Mutex<u32> = Mutex::new(1);\nstatic BOARD: Mutex<u32> = Mutex::new(1);\nfn main() {\n    let ann = thread::spawn(|| {\n        let k = KNIFE.lock().unwrap();\n        println!("Ann has the knife");\n        drop(k);\n    });\n    let ben = thread::spawn(|| {\n        let b = BOARD.lock().unwrap();\n        println!("Ben has the board");\n        drop(b);\n    });\n    ann.join().unwrap();\n    ben.join().unwrap();\n}\n`;
+  const both = (ann: string, ben: string, knife: string, board: string) => lanes("main ann ben", `0 ${ann} start @7 by=main\n1 ${ben} start @12 by=main\n2 main wait @17 for=${ann}\n3 ${ann} take @8 thing=${knife}\n4 ${ben} take @13 thing=${board}\n5 ${ann} give @10 thing=${knife}\n6 ${ben} give @15 thing=${board}\n7 ${ann} end\n8 ${ben} end\n8.5 main wait @18 for=${ben}\n9 main end`, { things: "knife board", out: { 3: "Ann has the knife\n", 4: "Ann has the knife\nBen has the board\n" } });
+  truth("two threads and two locks", kitchen, both("ann", "ben", "knife", "board"));
+  lie("the threads are swapped", kitchen, both("ben", "ann", "knife", "board"), /"ben" starts on line 7, but that line is about "ann"/);
+  lie("the locks are swapped", kitchen, both("ann", "ben", "board", "knife"), /"ann" takes "board" on line 8, but that line is about "knife"/);
+  const plain = kitchen.replace("let ann", "let first").replace("ann.join", "first.join").replace("let ben", "let second").replace("ben.join", "second.join");
+  truth("the program has other names", plain, both("ann", "ben", "knife", "board"));
+  // whoever is spoken to can be named too, so one such line alone is no proof
+  const greets = `${U}fn greet(who: &str) { println!("Hello {who}"); }\nfn main() {\n    let h = thread::spawn(|| greet("Ben"));\n    h.join().unwrap();\n    thread::spawn(|| println!("Hi")).join().unwrap();\n}\n`;
+  open("a line that names somebody else", greets, lanes("main ann ben", "0 ann start @6 by=main\n1 main wait @7 for=ann\n2 ann end\n3 ben start @8 by=main\n4 main wait @8 for=ben\n5 ben end\n6 main end", { out: { 2: "Hello Ben\n", 5: "Hello Ben\nHi\n" } }), /whether "ann" starts on line 6, because that line names "ben"/);
+  const forks = `${U}fn main() {\n    let forks = [Mutex::new(0), Mutex::new(0)];\n    let a = forks[0].lock().unwrap();\n    let b = forks[1].lock().unwrap();\n    drop(b);\n    drop(a);\n}\n`, eats = (x: string, y: string) => ({ ...lanes("main", `0 main take @6 thing=${x}\n1 main take @7 thing=${y}\n2 main give @8 thing=${y}\n3 main give @9 thing=${x}\n4 main end`, { things: "fork0 fork1" }) });
+  truth("the number in a list", forks, eats("fork0", "fork1"));
+  lie("the numbers are swapped", forks, eats("fork1", "fork0"), /"main" takes "fork1" on line 6, but that line is about "fork0"/);
+  const mail = `use std::sync::mpsc;\nuse std::thread;\nfn main() {\n    let (tx, rx) = mpsc::channel();\n    let tx2 = tx.clone();\n    let ann = thread::spawn(move || {\n        tx.send("from Ann").unwrap();\n    });\n    let ben = thread::spawn(move || {\n        tx2.send("from Ben").unwrap();\n    });\n    for w in rx {\n        println!("{w}");\n    }\n}\n`;
+  const letters = (one: string, two: string) => places(`a~${one}~source~6 b~${two}~source~9 q~channel~queue m~main~end`, "a>q b>q q>m", "7 | make s a from Ann; move s q\n10 | make t b from Ben; move t q\n13 | move s m | from Ann\\n\n13 | move t m | from Ann\\nfrom Ben\\n\n12 | close a; close b; close q; close m");
+  truth("two senders", mail, letters("Ann", "Ben"));
+  lie("the senders are swapped", mail, letters("Ben", "Ann"), /"Ben" starts on line 6, but that line is about "Ann"/);
+  await finish();
+});
+
+test("a line where a lock could be given back, but is not", async () => {
+  const cut = (n: number) => `${U}static KEY: Mutex<i32> = Mutex::new(${n});\nfn half(n: i32) -> Result<i32, String> { if n % 2 == 0 { Ok(n / 2) } else { Err("odd".into()) } }\nfn cut() -> Result<i32, String> {\n    let g = KEY.lock().unwrap();\n    let h = half(*g)?;\n    println!("half");\n    Ok(h)\n}\nfn main() {\n    println!("{:?}", cut());\n}\n`, at = (line: number, out: string) => lanes("main", `0 main take @7 thing=key\n1 main give @${line} thing=key\n6 main end`, { things: "key", out: { 1: out.replace(/.*\)\n$/, ""), 6: out } });
+  open("a ? that is not taken", cut(4), at(8, "half\nOk(2)\n"), /the line where a lock is given back \(8\)/);
+  open("a ? that is taken", cut(3), at(11, 'Err("odd")\n'), /the line where a lock is given back \(11\)/);
+  const loop = `${U}static KEY: Mutex<i32> = Mutex::new(3);\nfn main() {\n    let g = KEY.lock().unwrap();\n    for i in 0..3 {\n        if i == 1 { continue; }\n        println!("{i}");\n    }\n}\n`, round = (line: number) => lanes("main", `0 main take @6 thing=key\n1 main give @${line} thing=key\n6 main end`, { things: "key", out: { 0: "0\n2\n" } });
+  truth("a continue has nothing to do with it", loop, round(11));
+  lie("on the line of a continue", loop, round(8), /gives back "key" on line 11, not on line 8/);
+  const pop = `${U}static KEY: Mutex<Vec<i32>> = Mutex::new(vec![]);\nfn main() {\n    KEY.lock().unwrap().push(1);\n    while let Some(x) = KEY.lock().unwrap().pop() {\n        println!("{x}");\n    }\n}\n`, turns = (last: number) => lanes("main", `0 main take @6 thing=key\n1 main give @6 thing=key\n2 main take @7 thing=key\n3 main give @9 thing=key\n4 main take @7 thing=key\n5 main give @${last} thing=key\n6 main end`, { things: "key", out: { 2: "1\n" } });
+  truth("a lock in the head of a while let, for every round", pop, turns(9));
+  open("the last round ends where it began", pop, turns(7), /the line where a lock is given back \(7\)/);
+  const worker = `${U}fn main() {\n    let (tx, rx) = mpsc::channel::<i32>();\n    let a = thread::spawn(move || {\n        loop {\n            match rx.recv() {\n                Ok(n) => println!("{n}"),\n                Err(_) => break,\n            }\n        }\n    });\n    drop(tx);\n    a.join().unwrap();\n}\n`;
+  truth("a break that only leaves a loop", `// no async here\n${worker}`, lanes("main a", "0 a start @7 by=main\n1 a receive @9\n2 main wait @16 for=a\n2.5 a wake\n8 a end @14\n9 main end"));
+  await finish();
+});
+
+test("values are compared to the letter, and only what goes without saying may be left out", () => {
+  for (const [shown, real] of [["12", "12"], ["Some(12)", "Some(12)"], ["order 4 Soup", 'Order { table: 4, dish: "Soup" }'], ["4, Soup", 'Order { table: 4, dish: "Soup" }'], ["4", "Order(4)"], ['say "hi"', '"say \\"hi\\""'], ["C:\\new", '"C:\\\\new"'], ["1", "1.0"], ["[1, 2.5]", "[1.0, 2.5]"], ["it's", '"it\'s"']]) assert.ok(same(shown, real), `${shown} for ${real}`);
+  for (const [shown, real] of [["12", "Some(12)"], ["1", "Ok(1)"], ["Some(3)", "Some(Some(3))"], ["order 4 SOUP", 'Order { table: 4, dish: "Soup" }'], ["Order 4", 'Order { table: 4, dish: "Soup" }'], ["Order", "Order(4)"], ["Temp(4)", "Temp(-4)"], ["Sum(1 * 2)", 'Sum("1 + 2")'], ["10", "1.0"], ["1", "1.05"], ["its", '"it\'s"'], ["1.0", "1"]]) assert.ok(!same(shown, real), `${shown} for ${real}`);
+  assert.deepEqual([same("4", "Cook(4)"), same("4", "Cook(4)", new Set(["Cook"])), same("cook 4", "Cook(4)", new Set(["Cook"]))], [true, false, true]);
+  assert.deepEqual(["1,050 ms", "1.5 s", "1,5 s", "2,000,000 us", "for 3 s"].map(t => duration(t)?.ms), [1050, 1500, 1500, 2000, 3000]);
+});
+
+test("things that sleep wake in the order of their times, however close they are", async () => {
+  const code = (a: number, b: number) => `${U}fn main() {\n    let a = thread::spawn(|| {\n        ${nap(a)}\n        println!("a");\n    });\n    let b = thread::spawn(|| {\n        ${nap(b)}\n        println!("b");\n    });\n    a.join().unwrap();\n    b.join().unwrap();\n}\n`, d = lanes("main a b", "0 a start @5 by=main\n1 b start @9 by=main\n2 main wait @13 for=a\n3 a wait @6 until=5\n4 b wait @10 until=7\n6 a end\n6.5 main wait @14 for=b\n8 b end\n9 main end", { out: { 6: "a\n", 8: "a\nb\n" } });
+  truth("1 ms and 4 ms", code(1, 4), d); lie("4 ms and 1 ms", code(4, 1), d, /"a" goes on before "b" goes on, but in the program that comes 3 ms later/);
+  await finish();
+});
+
+test("a chain may call its source by the name of the list, and a sender may work in a function", async () => {
+  const chain = `fn main() {\n    let prices = [3, 4];\n    for n in prices.iter().map(|n| n * 2) {\n        println!("{n}");\n    }\n}\n`, steps = "3 | ask twice; ask from; make a from 3; move a twice; change a 6\n4 | move a loop | 6\\n\n3 | ask twice; ask from; make b from 4; move b twice; change b 8\n4 | move b loop | 6\\n8\\n\n3 | ask twice; ask from; close from; close twice; close loop";
+  const d = places("from~prices~source~3 twice~map~~3 loop~for~end~3", "from>twice twice>loop", steps, { pulled: true });
+  truth("prices", chain, d);
+  lie("prices, with a stage in between that is not shown", chain.replace(".iter()", ".iter().rev().rev()"), d, /also has "rev" on line 3/);
+  const send = `${U}fn send_all(tx: mpsc::Sender<i32>) {\n    tx.send(1).unwrap();\n    tx.send(2).unwrap();\n}\nfn main() {\n    let (tx, rx) = mpsc::channel();\n    thread::spawn(move || send_all(tx));\n    for n in rx {\n        println!("{n}");\n    }\n}\n`, sent = (one: number) => places("a~a~source~10 q~channel~queue m~main~end", "a>q q>m", `${one} | make x a 1; move x q\n6 | make y a 2; move y q\n12 | move x m | 1\\n\n12 | move y m | 1\\n2\\n\n11 | close a; close q; close m`);
+  truth("a sender in a function", send, sent(5));
+  lie("a sender in a function, on a line of main", send, sent(9), /step 1 points at line 9, but what happens in it is on line 10 or lines 4 to 7/);
+  await finish();
+});
+
+test("a program that prints something else at other times is confirmed by the run that was compared", async () => {
+  const results = async (prints: string | undefined, printed: string) => {
+    const all: { ok: boolean; what: string; note?: boolean }[] = [], expect = (ok: boolean, what: string) => { all.push({ ok, what }); }, run = { state: "ok", stdout: printed, stderr: "", diagnostics: [] };
+    const runner = { run: async () => run, diagramProblems: () => [], evidence: async () => ({ doubts: [], prints }) };
+    await checkDiagram({ runner, expect, note: (what: string) => { all.push({ ok: true, what, note: true }); } } as any, { kind: "timeline", steps: [{ line: 1, note: "x", output: "2 was first\n", scene: {} }] }, "diagram", { path: "src/main.rs", code: "fn main() {}" } as any);
+    return [all.every(r => r.ok), all.some(r => r.note)];
+  };
+  assert.deepEqual([await results("2 was first\n", "1 was first\n"), await results("2 was first\n", "2 was first\n"), await results("1 was first\n", "1 was first\n"), await results(undefined, "1 was first\n")], [[true, true], [true, false], [false, false], [false, false]]);
 });

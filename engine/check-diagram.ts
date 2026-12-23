@@ -39,7 +39,9 @@ export async function checkDiagram(c: CheckContext, d: Diagram, label: string, s
     const printed = d.steps.map(s => s.output ?? ""), last = printed.at(-1)!;
     if (run && (shown || d.steps.some(s => s.output !== undefined))) {
       const sorted = (text: string) => text.trimEnd().split("\n").sort().join("\n");
-      c.expect(sameText(last, run.stdout) || (!!found?.prints && sameText(sorted(last), sorted(run.stdout))), `${label}: the output shown is what the program prints`, `shown ${JSON.stringify(last)}, printed ${JSON.stringify(run.stdout)}`);
+      const confirmed = found?.prints !== undefined && sameText(sorted(last), sorted(found.prints)), alike = sameText(last, run.stdout) || (confirmed && sameText(sorted(last), sorted(run.stdout)));
+      if (!alike && confirmed) c.note(`${label}: the program doesn't print the same every time. The picture shows ${JSON.stringify(last)}, and another run printed ${JSON.stringify(run.stdout)}`);
+      c.expect(alike || confirmed, `${label}: the output shown is what the program prints`, `shown ${JSON.stringify(last)}, printed ${JSON.stringify(run.stdout)}`);
       c.expect(printed.every((s, i) => !i || s.startsWith(printed[i - 1])), `${label}: output only ever grows`);
     } else c.expect(printed.every(s => !s), `${label}: a program that does not run shows no output`);
   }

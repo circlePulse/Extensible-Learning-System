@@ -5,9 +5,10 @@ import { join } from "node:path";
 import type { Chart, Event } from "../../diagrams/timeline/diagram.ts";
 import { record, type Deed } from "../../diagrams/timeline/tape.ts";
 import type { Evidence, RunReport } from "../../engine/types.ts";
-import { close, duration, heard, order, same, screens, unit, type Heard, type Piece } from "./heard.ts";
-import { tokens } from "./outline.ts";
-import { leavesEarly, statement } from "./step-lines.ts";
+import { close, duration, heard, kindsIn, order, same, screens, unit, type Heard, type Piece } from "./heard.ts";
+import { outline, tokens } from "./outline.ts";
+import { leavesEarly, statement, whileOf } from "./step-lines.ts";
+import { before, misnamed, Names, starters } from "./whose-line.ts";
 
 export type Tools = { compile(code: string): Promise<RunReport>; run(code: string): Promise<RunReport> };
 type Timeline = { chart: Chart; leavesOut?: string[]; steps: { line?: number; output?: string; scene: { until: number } }[] };
@@ -61,11 +62,27 @@ export function unwatchedIn(code: string, left: Set<string>, like = unwatched): 
 export const nothing = (left: Set<string>, kinds: string[], code: string) => { const names = new Set(tokens(code).map(t => t.text)), odd = [...left].filter(x => !kinds.includes(x) && !names.has(x)); return odd.length ? [`"leavesOut" names ${odd.map(x => `"${x}"`).join(" and ")}, which the program does not have`] : []; };
 
 export async function timelineEvidence(d: Timeline, code: string, tools: Tools): Promise<Evidence> {
-  const c = d.chart, tape = record(c), left = new Set(d.leavesOut ?? []);
+  const c = d.chart, left = new Set(d.leavesOut ?? []);
   if (c.groups.length > 1) return unsure("it compares several runs");
   const odds = nothing(left, ["sleep", "join", "start", "end", "take", "give"], code);
   if (odds.length) return { doubts: odds };
-  if (/\basync\b/.test(code)) return taskEvidence(d, code, tools);
+  const names = named(c, code), tasks = tokens(code).some(t => t.text === "async");
+  if (names.wrong.length) return { doubts: names.wrong };
+  const found = await (tasks ? taskEvidence : threadEvidence)(d, code, tools);
+  return { ...found, unsure: [...found.unsure ?? [], ...names.open] };
+}
+// Whether the lines name whoever the picture shows on them
+function named(c: Chart, code: string) {
+  const lanes = new Names(c.groups.flatMap(g => g.lanes)), things = new Names(c.things ?? []);
+  return misnamed(lanes, [
+    ...starters(lanes, code, c.events.flatMap(e => e.does === "start" ? [{ id: e.lane, line: e.line }] : [])),
+    ...c.events.flatMap(e => e.does === "wait" && e.for && e.line ? [{ ids: [e.for].flat(), spot: before(code, e.line, ["join", "await"]), line: e.line, what: `"${lanes.name(e.lane)}" waits for "${[e.for].flat().map(lanes.name).join('" and "')}"` }] : []),
+    ...c.events.flatMap(e => e.does === "take" && e.line ? [{ ids: [e.thing], names: things, spot: before(code, e.line, ["lock", "read", "write"]), line: e.line, what: `"${lanes.name(e.lane)}" takes "${things.name(e.thing)}"` }] : []),
+  ]);
+}
+
+async function threadEvidence(d: Timeline, code: string, tools: Tools): Promise<Evidence> {
+  const c = d.chart, tape = record(c), left = new Set(d.leavesOut ?? []);
   if (c.groups.some(g => g.turns)) return { doubts: ['the lanes of a group take turns, but the program has no tasks that share one thread'] };
   const lanes = c.groups.flatMap(g => g.lanes), starts = c.events.filter(e => e.does === "start") as Extract<Event, { does: "start" }>[];
   const main = lanes.find(l => !starts.some(e => e.lane === l.id) && (starts.some(e => e.by === l.id) || /\bmain\b/i.test(l.name)))?.id;
@@ -96,26 +113,29 @@ export async function timelineEvidence(d: Timeline, code: string, tools: Tools):
   if (h.word !== "fine") return { doubts: [`the program does not get to the end of the picture (${run.state})`] };
   const doubts = h.text === "stuck" && c.ends !== "stuck" ? ["the program is stuck in the end, and the picture does not show that"] : [], open: string[] = [];
   const told = (x: typeof seen[number]) => `"${x.who}" ${{ start: `starts "${x.of?.join()}"`, take: `wants "${x.of?.join()}"`, got: `gets "${x.of?.join()}"`, give: `gives back "${x.of?.join()}"`, wait: "waits", woke: "goes on", send: `sends ${x.text}`, receive: "looks for a message", received: `gets ${x.text}`, end: "ends", drop: "is stopped" }[x.does as string]}`;
-  doubts.push(...order(seen.map((x, i) => ({ told: told(x), at: h.times[i].at }))), ...missing(h, seen.map(told)));
+  doubts.push(...order(seen.map((x, i) => ({ told: told(x), at: h.times[i].at, slept: x.does === "woke" && !x.of }))), ...missing(h, seen.map(told)));
   if (c.clock && !factor) open.push(`how long anything takes, because "${c.clock}" is no unit of time`);
   else if (factor && left.has("sleep")) open.push("how long anything takes, because the picture leaves out that threads sleep");
   else if (factor) {
     const give = Math.max(10, tape.end * factor * 0.03), off = seen.findIndex((x, i) => Math.abs(x.at * factor - h.times[i].at) > give);
     if (off >= 0) doubts.push(`${told(seen[off])} at ${seen[off].at} ${c.clock} in the picture, but the program gets there after ${h.times[off].at / factor} ${c.clock}`);
   }
-  const lines = new Set<number>();
+  const lines = new Set<number>(), kinds = kindsIn(outline(code).shapes);
   for (const [i, x] of seen.entries()) {
-    if (x.text && h.said.has(i + 1)) { const real = h.said.get(i + 1)!; if (real === unknown) open.push("what the messages say"); else if (!same(x.text, real)) doubts.push(`"${x.who}" ${x.does === "send" ? "sends" : "gets"} the message ${real}${x.line ? ` on line ${x.line}` : ""}, not ${x.text}`); }
+    if (x.text && h.said.has(i + 1)) { const real = h.said.get(i + 1)!; if (real === unknown) open.push("what the messages say"); else if (!same(x.text, real, kinds)) doubts.push(`"${x.who}" ${x.does === "send" ? "sends" : "gets"} the message ${real}${x.line ? ` on line ${x.line}` : ""}, not ${x.text}`); }
     if (x.does !== "give" || !x.line) continue;
     const real = h.lines.get(i + 1) ?? 0;
-    if (!real) lines.add(x.line);
-    else if (!statement(code, real).includes(x.line) && !(leavesEarly(code, real).includes(x.line))) doubts.push(`"${x.who}" gives back "${x.of!.join()}" on line ${real}, not on line ${x.line}`);
+    // the end of a block is where the compiler puts everything that leaves it, so an early way out can't be told from the last line
+    const early = real ? leavesEarly(code, real) : [];
+    const held = seen.slice(0, i).findLast(y => y.does === "take" && y.of![0] === x.of![0])?.line; // "while let" can end where it began
+    if (!real || (early.length && [real, ...early].includes(x.line)) || (held === x.line && x.line !== real && whileOf(code, real) === held)) lines.add(x.line);
+    else if (!statement(code, real).includes(x.line)) doubts.push(`"${x.who}" gives back "${x.of!.join()}" on line ${real}, not on line ${x.line}`);
   }
   if (lines.size) open.push(`the line where a lock is given back (${[...lines].join(", ")})`);
   const slept = (e: Event) => { const i = seen.findIndex(x => x.does === "wait" && x.lane === e.lane && x.at === e.at); return h.slept.get(i + 1); };
   const words = unread(c, slept);
   doubts.push(...words.wrong, ...screens(shownBy(d, seen), h.pieces));
-  return { prints: true, doubts, unsure: [...new Set(open), ...h.unseen.length ? [`what "main" does, because it is not in the picture: it ${h.unseen.slice(0, 3).join(", it ")}`] : [], ...earlyEnds(d, code), ...unwatchedIn(code, left), ...words.open] };
+  return { prints: printed(h.pieces), doubts, unsure: [...new Set(open), ...h.unseen.length ? [`what "main" does, because it is not in the picture: it ${h.unseen.slice(0, 3).join(", it ")}`] : [], ...earlyEnds(d, code), ...unwatchedIn(code, left), ...words.open] };
 }
 // What the program does before the picture is over, and the picture does not show, or what it shows after the program is over
 export function missing(h: Heard, told: string[]): string[] {
@@ -134,6 +154,7 @@ export function unseen(run: RunReport, word?: string, text = ""): Evidence | und
   if (word === "cannot") return unsure(text);
 }
 const shownBy = (d: Timeline, deeds: { at: number }[]) => d.steps.map(s => ({ output: s.output, done: deeds.filter(x => x.at <= s.scene.until).length }));
+export const printed = (pieces: Piece[]) => pieces.map(p => p.text).join("");
 export const list = (words: string[]) => words.length ? [`the words ${words.slice(0, 3).map(w => `"${w}"`).join(", ")}${words.length > 3 ? ` and ${words.length - 3} more` : ""}`] : [];
 // Words that no program can confirm. Only a length of time can be compared with the real one
 function unread(c: Chart, took: (e: Event) => number | undefined): { wrong: string[]; open: string[] } {
@@ -191,7 +212,7 @@ async function taskEvidence(d: Timeline, code: string, tools: Tools): Promise<Ev
     const times = due(log.slice(0, plan.length)), off = factor ? plan.findIndex((x, i) => Math.abs(x.at * factor - times[i]) > Math.max(10, record(c).end * factor * 0.03)) : -1;
     if (off >= 0) doubts.push(`${told(plan[off])} at ${plan[off].at} ${c.clock} in the picture, but the program gets there after ${times[off] / factor!} ${c.clock}`);
     const words = unread(c, e => log[plan.findIndex(x => x.who === e.lane && x.at === e.at && x.does === e.does)]?.ms);
-    return { prints: true, doubts: [...doubts, ...words.wrong], unsure: [...open, ...earlyEnds(d, code), ...elsewhere(code, left), ...words.open] };
+    return { prints: printed(pieces), doubts: [...doubts, ...words.wrong], unsure: [...open, ...earlyEnds(d, code), ...elsewhere(code, left), ...words.open] };
   }
   return { doubts: [doubt] };
 }

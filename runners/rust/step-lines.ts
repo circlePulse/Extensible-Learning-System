@@ -30,10 +30,25 @@ export function statement(code: string, line: number): number[] {
   const from = Math.min(lines[Math.min(i + 1, t.length - 1)], line);
   return Array.from({ length: line - from + 1 }, (_, n) => from + n);
 }
-// The lines on which the block that is closed on this line can be left before its end
+// The lines on which the block that is closed on this line can be left before its end. A "break" that only leaves a loop
+// inside of it does not count, and neither does what a closure in it gives back
 export function leavesEarly(code: string, line: number): number[] {
-  const { t, lines, mate } = read(code);
-  return [...mate].filter(([from, to]) => t[from].text === "{" && lines[to] === line).flatMap(([from, to]) => t.flatMap((x, i) => i > from && i < to && ["return", "?", "break", "continue"].includes(x.text) ? [lines[i]] : []));
+  const { t, lines, mate } = read(code), open = (i: number, kinds: string[]) => { while (t[i] && t[i].text !== "{" && t[i].text !== ";") i = t[i].text !== "{" && mate.has(i) ? mate.get(i)! + 1 : i + 1; return kinds.length && t[i]?.text === "{" ? i : -1; };
+  const loops = t.flatMap((x, i) => ["loop", "while", "for"].includes(x.text) ? [open(i, [x.text])] : []).filter(i => i >= 0);
+  // closures, functions and pieces of async code that begin inside have a "return" of their own
+  const apart = t.flatMap((x, i) => x.text === "fn" || (x.text === "async" && ["{", "move"].includes(t[i + 1]?.text)) ? [open(i, ["fn"])] : x.text === "|" || x.text === "||" ? [t[i + 1]?.text === "{" ? i + 1 : -1] : []).filter(i => i >= 0);
+  return [...mate].filter(([from, to]) => t[from].text === "{" && lines[to] === line).flatMap(([from, to]) => t.flatMap((x, i) => {
+    if (i <= from || i >= to || !["return", "?", "break", "continue", "panic"].includes(x.text)) return [];
+    const between = (starts: number[]) => starts.some(s => s > from && s < i && mate.get(s)! > i);
+    return between(apart) || (["break", "continue"].includes(x.text) && !t[i + 1]?.text.startsWith("'") && between(loops)) ? [] : [lines[i]];
+  }));
+}
+
+// The line on which a "while" begins, if its block is closed on this line. What its condition holds is let go when it is over
+export function whileOf(code: string, line: number): number | undefined {
+  const { t, lines, mate } = read(code), from = [...mate].find(([from, to]) => t[from].text === "{" && lines[to] === line)?.[0] ?? -1;
+  const at = t.findLastIndex((x, i) => i < from && ["while", "{", "}", ";"].includes(x.text));
+  return t[at]?.text === "while" ? lines[at] : undefined;
 }
 
 // The code that a lane goes through: where it begins, and every function that is called from there
@@ -95,7 +110,8 @@ export function timelineLines({ chart }: { chart: Timeline }, program?: string):
     // between what it did before and what it does next, as long as that is in the same piece of code. A lane starts others in its own code
     const own = (x: Event) => sure(x) && (x.does === "start" ? x.by === who : x.lane === who);
     const before = chart.events.slice(0, i).findLast(own)?.line, after = chart.events.slice(i + 1).find(own)?.line;
-    const from = before !== undefined && inside(before, here) ? before : here[0], to = after !== undefined && inside(after, here) ? after : here[1], range: Range = from <= to ? [from, to] : here; // in a loop it can go back
+    const from = before !== undefined && inside(before, here) ? before : here[0], to = after !== undefined && inside(after, here) ? after : here[1];
+    const round = before !== undefined && before === after && looped(program, before), range: Range = from <= to && !round ? [from, to] : here; // in a loop it can go back
     if (!inside(e.line, range)) wrong.push(`"${e.lane}" does something at ${e.at} on line ${e.line}, but by then "${who}" is on ${words(range)}`);
   }
   return wrong;
@@ -110,6 +126,7 @@ function block(code: string, line: number): Range {
   for (let deep = 0; i < all.length; i++) { if (all[i].text === "{") deep++; else if (all[i].text === "}") deep--; if (deep <= 0) break; }
   return [line, lines[i] ?? line];
 }
+const looped = (code: string, line: number) => /^\s*('\w+:\s*)?(for|while|loop)\b/.test(code.split("\n")[line - 1] ?? "") || loopAround(code, line) !== undefined;
 // the line where the innermost loop around this one begins, unless it begins here
 export function loopAround(code: string, line: number): number | undefined {
   const starts = code.split("\n").flatMap((l, i) => /^\s*('\w+:\s*)?(for|while|loop)\b/.test(l) ? [i + 1] : []);
@@ -127,6 +144,8 @@ export function flowLines({ chart: c, steps }: { chart: Flow; steps: { line?: nu
   }
   if (wrong.length) return wrong;
   const at = new Map<string, string>(), last = new Map<string, number>();
+  // a thread is at work where it starts, and in every function that it calls
+  const works = (line: number): Range[] => { const own = block(code, line); return [own, ...c.pulled ? [] : paths(code, line).all.filter(r => !(inside(r[0], own) && inside(r[1], own)))]; };
   for (const [i, s] of steps.entries()) {
     const where = new Set<string>(), many: Range[] = [];
     for (const h of s.scene.does) {
@@ -148,11 +167,10 @@ export function flowLines({ chart: c, steps }: { chart: Flow; steps: { line?: nu
     for (const p of known) {
       const [from, to] = block(code, p.line!);
       if (c.pulled) many.push(p.role === "end" && s.scene.does.some(h => h.does === "move" && h.to === p.id) ? [from, to] : [from, from]);
-      else if (loops(from, to)) many.push([from, to]);
-      else many.push([Math.max(from, last.get(p.id) ?? 0), sent && inside(sent, [from, to]) ? sent : to]);
+      else for (const r of works(p.line!)) many.push(loops(...r) ? r : [inside(last.get(p.id) ?? 0, r) ? last.get(p.id)! : r[0], sent && inside(sent, r) ? sent : r[1]]);
     }
     if (!many.some(r => inside(s.line!, r))) wrong.push(`step ${i + 1} points at line ${s.line}, but what happens in it is on ${[...new Set(many.map(words))].join(" or ")}`);
-    for (const p of known) if (inside(s.line, block(code, p.line!))) last.set(p.id, s.line);
+    for (const p of known) if (works(p.line!).some(r => inside(s.line!, r))) last.set(p.id, s.line);
   }
   return wrong;
 }

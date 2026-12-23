@@ -3,10 +3,11 @@
 import type { Chart, Scene } from "../../diagrams/flow/diagram.ts";
 import { follow, type Passing } from "../../diagrams/flow/flow.ts";
 import type { Evidence } from "../../engine/types.ts";
-import { tokens, type Token } from "./outline.ts";
+import { outline, tokens, type Token } from "./outline.ts";
 import { loopAround } from "./step-lines.ts";
-import { order, same, screens, type Piece } from "./heard.ts";
-import { list, missing, nothing, runThreads, rustText, unseen, unsure, unwatchedIn, watched, type Tools } from "./watch.ts";
+import { kindsIn, order, same, screens, type Piece } from "./heard.ts";
+import { misnamed, Names, starters } from "./whose-line.ts";
+import { list, missing, nothing, printed, runThreads, rustText, unseen, unsure, unwatchedIn, watched, type Tools } from "./watch.ts";
 
 type Flow = { chart: Chart; leavesOut?: string[]; steps: { line?: number; output?: string; scene: Scene }[] };
 const told = (p: { from: string; to: string; what: string; value?: string }) => p.what === "ask" ? `"${p.to}" asks "${p.from}"` : p.what === "item" ? `${p.value} goes from "${p.from}" to "${p.to}"` : `"${p.from}" tells "${p.to}" that nothing more comes`;
@@ -17,7 +18,7 @@ export async function flowEvidence(d: Flow, code: string, tools: Tools): Promise
   const found = d.chart.pulled ? await chain(d, code, tools, passing, left) : /\bmpsc\b/.test(code) ? await channel(d, code, tools, passing, left) : unsure("only chains of iterators and channels between threads can be watched");
   // words that no program can confirm
   const words = [...d.chart.places.flatMap(p => p.note ?? []), ...d.steps.flatMap(s => s.scene.does.flatMap(h => h.does === "show" ? h.text : []))];
-  return found.prints ? { ...found, unsure: [...found.unsure ?? [], ...list([...new Set(words)])] } : found;
+  return found.prints !== undefined ? { ...found, unsure: [...found.unsure ?? [], ...list([...new Set(words)])] } : found;
 }
 
 // Everything that works on the items of a chain, one after another. What ends a chain is no stage of its own
@@ -54,6 +55,8 @@ function stagesLeftOut(d: Flow, code: string, all: Token[], calls: Map<string, n
     for (let by = made(end, at); by >= 0; by = made(by - 2, by)) {
       known.add(by);
       if (shown.has(by)) break;
+      // the first call in a chain is where the items come from, also when the picture calls it by the name of the list
+      if (made(by - 2, by) < 0 && d.chart.places.some(p => p.role === "source" && !calls.has(p.id) && p.line === lineOf(all[by].at))) break;
       if (!left.has(all[by].text)) wrong.add(`"${all[by].text}" on line ${lineOf(all[by].at)}`);
     }
   }
@@ -99,6 +102,7 @@ async function chain(d: Flow, code: string, tools: Tools, passing: Passing[], le
   const run = await tools.run(program), not = unseen(run);
   if (not) return not;
   const log: { what: string; from: string; to: string; value?: string }[] = [], pieces: Piece[] = [{ id: 0, who: "", after: 0, before: 1, needs: [], text: "" }];
+  const kinds = kindsIn(outline(code).shapes);
   let over = false;
   for (const part of run.stdout.split("\u0001")) {
     const at = part.indexOf("\u0002"), [what, pipe, ...value] = at < 0 ? [] : part.slice(0, at).split("|");
@@ -110,9 +114,9 @@ async function chain(d: Flow, code: string, tools: Tools, passing: Passing[], le
     const x = passing[i], y = log[i], step = x && `step ${x.step + 1} shows that ${told(x)}`;
     if (!x) return { doubts: [`the picture ends, but in the program ${told(y)}`] };
     if (!y) return { doubts: [`${step}, but by then nothing more happens in the program`] };
-    if (x.what !== y.what || x.from !== y.from || x.to !== y.to || (x.what === "item" && !same(x.value ?? "", y.value ?? ""))) return { doubts: [`${step}, but in the program ${told(y)}`] };
+    if (x.what !== y.what || x.from !== y.from || x.to !== y.to || (x.what === "item" && !same(x.value ?? "", y.value ?? "", kinds))) return { doubts: [`${step}, but in the program ${told(y)}`] };
   }
-  return { prints: true, doubts: screens(d.steps.map((s, i) => ({ output: s.output, done: passing.filter(p => p.step <= i).length })), pieces), unsure: out.open };
+  return { prints: printed(pieces), doubts: screens(d.steps.map((s, i) => ({ output: s.output, done: passing.filter(p => p.step <= i).length })), pieces), unsure: out.open };
 }
 
 // ---- threads and a channel: they may only send and receive when the picture says so
@@ -120,6 +124,8 @@ async function channel(d: Flow, code: string, tools: Tools, passing: Passing[], 
   const { places, pipes } = d.chart, queues = places.filter(p => p.role === "queue"), starts = places.filter(p => p.role !== "queue" && p.line), main = places.filter(p => p.role !== "queue" && !p.line);
   if (queues.length !== 1 || places.some(p => p.role === "stage")) return unsure("only one channel between threads can be watched");
   if (main.length > 1) return { doubts: [`${main.map(p => `"${p.id}"`).join(" and ")} have no line, but only one of them can be the main thread. The others need the line where their thread starts`] };
+  const threads = new Names(places.filter(p => p.role !== "queue")), names = misnamed(threads, starters(threads, code, starts)), kinds = kindsIn(outline(code).shapes);
+  if (names.wrong.length) return { doubts: names.wrong };
   const queue = queues[0].id, takers = pipes.filter(p => p[0] === queue).map(p => p[1]);
   if (takers.length !== 1) return unsure("a channel has only one receiver");
   // what the picture shows, in the words of the threads
@@ -142,7 +148,7 @@ async function channel(d: Flow, code: string, tools: Tools, passing: Passing[], 
   // besides what the threads do, a picture shows when a value is there, and when a sender has nothing more to send
   const whole: (Parameters<typeof order>[0][number] & { step: number; n: number })[] = deeds.map((x, i) => ({ step: x.step, n: i, told: says(x), at: h.times[i].at }));
   for (const [i, x] of deeds.entries()) {
-    if (h.said.has(i + 1)) { const real = h.said.get(i + 1)!; if (real === "\u0003") open.add("what the messages say"); else if (!same(x.text, real)) doubts.push(`"${x.who}" ${x.does === "send" ? "sends" : "gets"} the message ${real}, not ${x.text}`); }
+    if (h.said.has(i + 1)) { const real = h.said.get(i + 1)!; if (real === "\u0003") open.add("what the messages say"); else if (!same(x.text, real, kinds)) doubts.push(`"${x.who}" ${x.does === "send" ? "sends" : "gets"} the message ${real}, not ${x.text}`); }
     if (x.does !== "send") continue;
     const made = d.steps.slice(0, x.step + 1).flatMap(s => s.scene.does).findLast(m => m.does === "move" && m.to === queue && passing.find(p => p.step === x.step && p.from === x.who && p.value === x.text)) as { item: string } | undefined;
     for (const m of made ? at("make", m => m.item === made.item && m.at === x.who) : []) whole.push({ step: m.step, n: deeds.filter(y => y.step <= m.step).length - 0.5, told: `"${x.who}" has ${x.text} ready`, at: h.times[i].arrived, late: true });
@@ -153,5 +159,5 @@ async function channel(d: Flow, code: string, tools: Tools, passing: Passing[], 
     else whole.push({ step: c.step, n: deeds.filter(y => y.step <= c.step).length - 0.4, told: `"${p.id}" has nothing more to send`, at: gone.at });
   }
   doubts.push(...order(whole.sort((a, b) => a.step - b.step || a.n - b.n)), ...missing(h, deeds.map(says)), ...screens(d.steps.map((s, i) => ({ output: s.output, done: deeds.filter(x => x.step <= i).length })), h.pieces));
-  return { prints: true, doubts, unsure: [...open, ...unwatchedIn(code, left)] };
+  return { prints: printed(h.pieces), doubts, unsure: [...open, ...names.open, ...unwatchedIn(code, left)] };
 }
