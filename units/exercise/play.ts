@@ -23,7 +23,7 @@ const play: Player = async (page, unit, t) => {
   await page.waitForTimeout(900);
   await page.reload();
   await page.locator(".cm-content").waitFor();
-  t.expect((await page.locator(".cm-content").innerText()).replace(/\s+/g, "") === (at(first.files, editable[0].path) ?? editable[0]).content.replace(/\s+/g, ""), "unfinished code survives a reload");
+  t.expect(await t.written() === (at(first.files, editable[0].path) ?? editable[0]).content, "unfinished code survives a reload");
   for (const tool of unit.tools ?? []) {
     await page.locator(`[data-action=${tool}]`).click();
     await page.locator("[data-verdict=helped]").waitFor({ timeout: 60_000 });
