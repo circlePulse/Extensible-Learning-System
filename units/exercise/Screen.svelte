@@ -4,7 +4,9 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { ScreenProps } from "../../engine/app/api.ts";
+  import Brief from "../../engine/app/parts/Brief.svelte";
   import Broken from "../../engine/app/parts/Broken.svelte";
+  import Compare from "../../engine/app/parts/Compare.svelte";
   import Dispute from "../../engine/app/parts/Dispute.svelte";
   import Display from "../../engine/app/parts/Display.svelte";
   import Files, { type Tab } from "../../engine/app/parts/Files.svelte";
@@ -80,10 +82,10 @@
 
 {#snippet tests()}{#if verdict?.tests && !problem}<Tests report={verdict.tests} />{/if}{/snippet}
 <div class="two">
-  <div class="brief">
+  <Brief>
     <Markdown text={unit.view.prompt} />
     <Hints total={unit.view.hints.total} opened={unit.view.hints.opened} onopen={async hint => (await act("hint", { hint }))?.text} />
-  </div>
+  </Brief>
   <div class="desk">
     <Files {tabs} {language} diagnostics={stale ? [] : diagnostics} onchange={change} onrun={check} onadd={mayAdd ? add : undefined} />
     <p class="row"><button class="button main" disabled={!!busy} onclick={check} data-action="check">{busy === "check" ? "Checking…" : "Check my answer"}</button>
@@ -101,14 +103,14 @@
       {#if verdict}
         <div class="detail">
           {#if problem}<Report {problem} />{/if}
-          {#each verdict.differences as d}<p><Markdown inline text={d} /></p>{/each}
+          {#if verdict.apart}<div><Compare apart={verdict.apart} printed={verdict.run!.stdout} /></div>{:else}{#each verdict.differences as d}<p><Markdown inline text={d} /></p>{/each}{/if}
           {#if verdict.own && !problem}<Versions own={verdict.own} path={unit.view.ownTests.path} />{/if}
           {#if verdict.watched && !problem}<div><Watched report={verdict.watched} judged /></div>{/if}
           {#if !unstyled}{@render tests()}{/if}
           {#if verdict.style?.untidy.length}<p>Not formatted yet: {verdict.style.untidy.join(", ")}. The button Format does it for you.</p>{/if}
           {#each verdict.style?.skipped ?? [] as s (s.path)}<p>{s.path} tells the formatter to leave some of it alone. Take out <code>{s.by}</code>, and then press Format.</p>{/each}
           {#if verdict.style?.unjudged}<p>The style was not judged, because the tools on this computer want something else than when the course was made.</p>{/if}
-          {#if !problem}<Report report={verdict.run ?? { diagnostics: (verdict.tests ?? verdict.own)!.diagnostics }} ran={!!verdict.run} apart={unfit(verdict)} advice={verdict.style?.advice} warn={verdict.own?.state === "no-tests"} />{/if}
+          {#if !problem}<Report report={verdict.run ?? { diagnostics: (verdict.tests ?? verdict.own)!.diagnostics }} ran={!!verdict.run} apart={unfit(verdict)} advice={verdict.style?.advice} warn={verdict.own?.state === "no-tests"} mark={verdict.apart?.line} />{/if}
           {#if unstyled}{@render tests()}{/if}
           {#if !verdict.passed && !verdict.problem && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
         </div>
@@ -123,8 +125,8 @@
 {#if unit.view.solutions}<Solutions solutions={unit.view.solutions} {language} />{/if}
 
 <style>
-  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 24px 36px; align-items: start } .brief { position: sticky; top: calc(var(--top) + 22px); display: grid; gap: 22px; max-height: calc(100vh - var(--top) - 130px); overflow: auto; scrollbar-width: thin; padding: 2px 4px 6px 2px }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 24px 36px; align-items: start }
   .row { margin: 14px 0 18px } .detail { display: grid; gap: 16px; margin-top: 16px } .detail h2 { margin-bottom: -4px } .detail :global(ul:empty) { display: none } .stale .detail { opacity: .5 }
   .after { margin-top: 34px; padding: 22px 26px; display: grid; gap: 14px; max-width: 840px }
-  @container (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr) } .brief { position: static; max-height: none } }
+  @container (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr) } }
 </style>

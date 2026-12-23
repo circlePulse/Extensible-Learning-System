@@ -4,8 +4,9 @@
   import Markdown from "./Markdown.svelte";
   import Output from "./Output.svelte";
   // ran: false if only the messages of the compiler count, and there is no program to speak of.
+  // mark: a line of the output that is not as it should be, counted from 1
   // apart: the code compiles by itself, and the errors are about how the tests and the code fit together
-  let { report, problem, advice = [], ran = true, apart = false, warn = false }: { report?: Pick<RunReport, "diagnostics"> & Partial<RunReport>; problem?: Problem; advice?: Diagnostic[]; ran?: boolean; apart?: boolean; warn?: boolean } = $props();
+  let { report, problem, advice = [], ran = true, apart = false, warn = false, mark }: { report?: Pick<RunReport, "diagnostics"> & Partial<RunReport>; problem?: Problem; advice?: Diagnostic[]; ran?: boolean; apart?: boolean; warn?: boolean; mark?: number } = $props();
   const errors = $derived(report?.diagnostics.filter(d => d.level === "error") ?? []);
   const warnings = $derived(report?.diagnostics.filter(d => d.level === "warning") ?? []);
   const cut = (s: string) => s.length > 20_000 ? `${s.slice(0, 10_000)}\n\n… ${(s.length - 20_000).toLocaleString("en")} characters left out …\n\n${s.slice(-10_000)}` : s;
@@ -32,7 +33,7 @@
 {#if errors.length}<Output title="Compiler message" says="{apart ? "The tests can't use the code" : "Did not compile"}, {count(errors.length, "error")}" bad code>{@render messages(errors)}</Output>{/if}
 {#if advice.length}<Output title="Linter message" says="{advice.length} {advice.length === 1 ? "piece" : "pieces"} of advice" code>{@render messages(advice)}</Output>{/if}
 {#if ran && says && report}
-  <Output title="Program output" {says} bad={report.state !== "ok" && report.state !== "stopped"}>{cut(out)}{#if report.stderr}<span class={["err", { apart: out }]}>{cut(report.stderr.trim())}</span>{:else if !out}<span class="dim">It printed nothing.</span>{/if}</Output>
+  <Output title="Program output" {says} bad={report.state !== "ok" && report.state !== "stopped"}>{#if mark && mark <= lines && out.trim() && out.length <= 20_000}{#each out.trimEnd().split("\n") as l, i}{#if i + 1 === mark}<span class="here">{l || " "}</span>{:else}{l}{"\n"}{/if}{/each}{:else}{cut(out)}{/if}{#if report.stderr}<span class={["err", { apart: out }]}>{cut(report.stderr.trim())}</span>{:else if !out}<span class="dim">It printed nothing.</span>{/if}</Output>
   {#if hint}<p class="hint">{hint}</p>{/if}
 {/if}
 {#if warnings.length}<details class="warnings" open={warn}><summary>{count(warnings.length, "compiler warning")}</summary><Output title="Compiler message" says={count(warnings.length, "warning")} code>{@render messages(warnings)}</Output></details>{/if}

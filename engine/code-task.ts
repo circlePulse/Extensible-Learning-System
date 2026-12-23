@@ -1,7 +1,7 @@
 // What exercises and projects have in common: putting files together, and turning a run into a verdict.
-import { differences, errorCodes } from "./outcome.ts";
+import { differences, errorCodes, partsAt, sameText } from "./outcome.ts";
 import type { Outcome } from "./schema.ts";
-import type { BoundRunner, CheckContext, CodeFile, Diagnostic, Problem, RunReport, SourceFile, TestReport, TrialReport, Trials, Version, WatchReport } from "./types.ts";
+import type { Apart, BoundRunner, CheckContext, CodeFile, Diagnostic, Problem, RunReport, SourceFile, TestReport, TrialReport, Trials, Version, WatchReport } from "./types.ts";
 
 export type Solution = { title: string; tradeoff?: string; files: SourceFile[] };
 export type Reject = { title: string; why: string; caughtBy?: string; files: SourceFile[] };
@@ -18,6 +18,7 @@ export type Verdict = {
   watched?: WatchReport; // only looked at when the rest is right
   style?: { advice: Diagnostic[]; untidy: string[]; skipped: { path: string; by: string }[]; unknown: string[]; unjudged?: true; problem?: Problem }; // only looked at when the rest is right
   differences: string[];
+  apart?: Apart; // it ran well, but printed something else
 };
 
 // Later files replace earlier ones with the same path.
@@ -48,6 +49,7 @@ export async function judge(runner: BoundRunner, o: Task): Promise<Verdict> {
   const tests = o.tests.length ? await runner.test({ ...job, tests: o.tests }) : undefined;
   const run = o.expect ? await runner.run(job) : undefined;
   const wrong = run && run.state !== "problem" ? differences(o.expect!, run) : [];
+  const said = o.expect?.stdout, apart = run?.state === "ok" && said !== undefined && !sameText(said, run.stdout) && !sameText(said, run.stdout.trimEnd()) ? partsAt(said, run.stdout) : undefined;
   const own = o.own && await runner.tryTests({ ...job, folder: undefined, tests: o.files.filter(f => isOwnTest(f.path, o.own!)), versions: versionsOf(o) });
   const problem = [tests?.state, run?.state, own?.state].some(s => s === "problem" || s === "task-at-fault");
   const works = !problem && (!tests || tests.state === "passed") && !wrong.length && (!own || (own.state === "ok" && !misses(own).length));
@@ -55,7 +57,7 @@ export async function judge(runner: BoundRunner, o: Task): Promise<Verdict> {
   const style = sound && o.style ? await judgeStyle(runner, o) : undefined;
   return {
     passed: sound && (!style || !!style.unjudged || !(style.problem || style.advice.length || style.untidy.length || style.skipped.length)), problem: problem || watched?.state === "problem" || !!style?.problem,
-    tests, run, own, watched, style, differences: wrong,
+    tests, run, own, watched, style, differences: wrong, apart,
   };
 }
 const versionsOf = (o: Task): Version[] => [

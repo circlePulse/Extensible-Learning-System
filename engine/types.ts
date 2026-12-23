@@ -65,6 +65,8 @@ export type WatchReport = { state: "ok" | "found" | "failed" | "cannot" | "too-s
 // the code that the compiler works with once everything that writes code has done so
 export type ExpandReport = { state: "ok" | "build-failed" | "problem"; diagnostics: Diagnostic[]; code: string; problem?: Problem };
 
+// Where the output of a program first leaves what it should print. line: counted from 1
+export type Apart = { want: string; line: number };
 export type Tool = { name: string; ok: boolean; found?: string; needed: string; fix?: string; some?: boolean; optional?: boolean; busy?: boolean }; // some: only some units need it. optional: and those can be skipped. busy: it is being fetched
 export type Setup = { ok: boolean; version: string; tools: Tool[] };
 

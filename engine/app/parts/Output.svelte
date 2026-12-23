@@ -38,5 +38,7 @@
   .view { position: relative } .more::after, .wider::before { content: ""; position: absolute; inset: auto 0 0; height: 44px; background: linear-gradient(#0000, var(--lcd2)); pointer-events: none } .wider::before { inset: 0 0 0 auto; height: auto; width: 44px; background: linear-gradient(90deg, #0000, var(--lcd2)) } .wait { position: absolute; inset: 50% 16px auto; translate: 0 -50% }
   pre { min-height: calc(var(--lines, 1) * 1lh + 26px); max-height: 340px; padding: 13px 16px; overflow: auto; font: 440 14px/1.62 var(--fm); font-stretch: 82%; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-color: var(--lcddim) #0000 } .code { max-height: 640px; white-space: pre; overflow-wrap: normal } pre:focus-visible { outline: 2px solid var(--lcdink); outline-offset: -4px }
   pre :global(.bad) { color: var(--lcdbad); font-weight: 680 } pre :global(.strong) { font-weight: 680 } pre :global(.dim) { color: var(--lcddim) }
+  /* the first line that is not as it should be */
+  pre :global(.here) { display: block; margin-inline: -16px; padding-inline: 16px; background: color-mix(in srgb, var(--lcdink) 15%, #0000); box-shadow: inset 5px 0 var(--lcdink); font-weight: 680 }
   pre :global(.err) { color: var(--lcdbad); font-weight: 480 } pre :global(.apart) { display: block; margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--lcddim) }
 </style>
