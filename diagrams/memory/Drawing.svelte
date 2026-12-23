@@ -12,7 +12,7 @@
   // Everything that ever appears gets its place from the start, so nothing jumps while stepping.
   const plan = $derived.by(() => {
     const frames = new Map<string, { title: string; slots: Map<string, Slot> }>(), heap = new Map<string, Block>(), fixed = new Map<string, Block>();
-    const rooms = new Map<string, number>(), ported = new Set<string>(), toSlot = new Set<string>(), long = new Set<string>(), kinds = new Set<Link["kind"]>(), crowded = new Set<string>();
+    const rooms = new Map<string, number>(), ported = new Set<string>(), toSlot = new Set<string>(), widest = new Map<string, string>(), kinds = new Set<Link["kind"]>(), crowded = new Set<string>();
     let lanes = 0, back = false; // how many cables run side by side from block to block, at most, and if any go from a block to a variable
     for (const s of scenes) {
       const count = new Map<string, number>();
@@ -29,10 +29,12 @@
       for (const b of s.static) if (!fixed.has(b.id)) fixed.set(b.id, b);
       const parts = links(s).filter(l => l.range).map(l => l.to);
       for (const to of parts) if (parts.indexOf(to) !== parts.lastIndexOf(to)) crowded.add(to);
-      for (const l of links(s)) { ported.add(l.from); kinds.add(l.kind); if (l.toSlot) toSlot.add(l.from); if (l.kind === "exclusive" || l.kind === "raw") long.add(l.from); }
+      for (const l of links(s)) { ported.add(l.from); kinds.add(l.kind); if (l.toSlot) toSlot.add(l.from); }
+      const shown = look(s);
+      for (const v of shown.slots.values()) { const word = tag(v, shown); if (states.indexOf(word) > states.indexOf(widest.get(v.id) ?? "")) widest.set(v.id, word); }
       lanes = Math.max(lanes, links(s).filter(l => l.inBlock && !l.toSlot).length); back ||= links(s).some(l => l.inBlock && l.toSlot);
     }
-    return { frames, heap, fixed, rooms, ported, toSlot, long, kinds, crowded, lanes: Math.min(lanes, 6), back };
+    return { frames, heap, fixed, rooms, ported, toSlot, widest, kinds, crowded, lanes: Math.min(lanes, 6), back };
   });
   function look(s: Scene) {
     const count = new Map<string, number>(), frames = new Set<string>(), slots = new Map<string, Slot>();
@@ -45,9 +47,10 @@
   }
   const now = $derived(look(scenes[at]));
   // a variable with fields is known by the strongest pointer in it
-  const kindOf = (id: string) => { const parts = [id, ...(now.slots.get(id)?.fields ?? []).map(f => f.id)], mine = now.links.filter(l => parts.includes(l.from)); return (["owns", "exclusive", "shared", "weak", "raw"] as const).find(k => mine.some(l => l.kind === k)); };
+  const kindOf = (id: string, at = now) => { const parts = [id, ...(at.slots.get(id)?.fields ?? []).map(f => f.id)], mine = at.links.filter(l => parts.includes(l.from)); return (["owns", "exclusive", "shared", "weak", "raw"] as const).find(k => mine.some(l => l.kind === k)); };
   const said = { owns: "owner", shared: "borrows", exclusive: "borrows to change", weak: "watches", raw: "raw pointer", none: "" };
-  const tag = (v: Slot) => v.state === "moved" ? "moved" : v.state === "dropped" ? "ended" : said[kindOf(v.id) ?? "none"];
+  const states = ["", "ended", "owner", "moved", "borrows", "watches", "raw pointer", "borrows to change"]; // from narrow to wide
+  const tag = (v: Slot, at = now) => v.state === "moved" ? "moved" : v.state === "dropped" ? "ended" : said[kindOf(v.id, at) ?? "none"];
 
   // What this step changed. It is lit up for a moment, because the change is what the step is about.
   let fresh = $state.raw(new Set<string>()), seen: ReturnType<typeof look> | undefined;
@@ -194,8 +197,8 @@
           {const v = $derived(now.slots.get(id))}
           {const shown = $derived(v ?? first)}
           <div class="slot {v ? v.state : 'none'} {v ? kindOf(id) ?? '' : ''}" data-slot={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
-            <div class={["plate", { long: plan.long.has(id) }]}>
-              <div class={["top", { wired: plan.ported.has(id) && !plan.toSlot.has(id) }]}><b>{shown.name}</b>{#if shown.type}<span>{shown.type}</span>{/if}<em>{v ? tag(v) : ""}</em></div>
+            <div class="plate">
+              <div class={["top", { wired: plan.ported.has(id) && !plan.toSlot.has(id) }]}><b>{shown.name}</b> <em data-widest={plan.widest.get(id)}>{v ? tag(v) : ""}</em>{#if shown.type}<span>{shown.type}</span>{/if}</div>
               {#if !plan.rooms.has(id) || shown.value !== undefined}<div class="value">
                 {#if plan.toSlot.has(id)}<s class={["port", { taken: taken.has(id) }]} data-port={id}></s>{/if}
                 {#key shown.value}<span class="reading">{shown.value ?? ""}</span>{/key}
@@ -261,10 +264,12 @@
   /* a variable is a plate that slides into its bay */
   .slot { position: relative; min-height: 66px; margin-bottom: 9px; border-radius: 7px; background: light-dark(#0b101312, #0000003d); box-shadow: inset 0 1px 3px light-dark(#0b101333, #000a) }
   .plate { height: 100%; min-height: 66px; padding: 7px 11px 8px; border-radius: 7px; background: linear-gradient(var(--key), var(--key2)); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132e, #0008), 0 3px 0 light-dark(#a9b2b5, #0c0e0f), 0 6px 12px #0b10131f; transition: translate .4s var(--out), opacity .25s, background .3s, box-shadow .3s }
-  .top { display: flex; gap: 4px 7px; align-items: baseline } .wired { padding-right: 28px } .long { min-height: 90px } .long .top { flex-wrap: wrap } /* room for a long word such as "borrows to change" */
-  .top b { flex: none; font: 640 16px/1.45 var(--fm); font-stretch: 88% } .top span { font: 13px/1.4 var(--f); font-stretch: 88%; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-  .top em { flex: none; margin-left: auto; font: 560 13px/1 var(--f); display: flex; align-items: center; gap: 6px; white-space: nowrap }
-  .top em:not(:empty)::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
+  /* The word for the state stands at the right. What doesn't fit beside it, such as a long type, goes on a line of its own. */
+  .top { display: flow-root; font: 430 13px/1.45 var(--fm); font-stretch: 80% } .wired { padding-right: 28px }
+  .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88% } .top span { display: inline-block; color: var(--mut); overflow-wrap: anywhere }
+  .top em { float: right; margin-left: 7px; font: 560 13px/23px var(--f); text-align: right; white-space: nowrap }
+  .top em[data-widest]::after { content: attr(data-widest); display: block; height: 0; padding-left: 16px; visibility: hidden } /* so that nothing moves when the word changes */
+  .top em:not(:empty)::before { content: ""; display: inline-block; margin-right: 6px; vertical-align: -1px; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
   .owns .top em::before { background: var(--own); box-shadow: 0 0 9px #ff5f1f99 } .shared .top em::before, .exclusive .top em::before { background: #4b8df5; box-shadow: 0 0 9px #4b8df599 }
   .value { display: flex; gap: 10px; align-items: center; font: 430 13px/1.5 var(--fm); font-stretch: 80%; min-height: 24px } .value .ptr { margin-left: auto; white-space: nowrap; color: var(--mut) }
   .port { display: inline-block; flex: none; width: 21px; height: 21px; margin-left: 7px; vertical-align: -6px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.6px, #24292b 5px 5.2px, #98a3a7 5.8px 7.8px, #69757a 8.4px 10px, #0000 10.5px) } .value > .port { margin-left: -2px }
@@ -300,11 +305,12 @@
   @media (max-width: 640px) { .stage { padding: 12px 10px 12px 34px; gap: 0 26px } .heap { margin: -12px -10px -12px -14px; padding: 12px 10px 12px 14px } .plate { padding-inline: 8px } .value { gap: 5px } .top span { display: none } .cells i { font-size: 15px; min-height: 36px } }
   /* in a narrow column, a heap with cables beside it gets more of the width */
   @container drawing (max-width: 540px) {
+    .wired { padding-right: 15px } .top, .top em { font-stretch: 76% } .top em { margin-left: 5px } .top em:not(:empty)::before { margin-right: 4px } .top em[data-widest]::after { padding-left: 14px }
     .stage:has(.woven) { --lane: 10px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) } .woven { --beside: calc(12px + var(--lanes) * var(--lane)) } .woven .named { padding: 0 9px; gap: 4px; font-stretch: 75% }
-    .stage:has(.woven) .wired { padding-right: 15px } .stage:has(.woven) .top em { gap: 4px; font-stretch: 84% } .value .reading { text-wrap: balance } .block small { flex-wrap: wrap; gap: 4px 6px } .count { white-space: nowrap }
+    .value .reading { text-wrap: balance } .block small { flex-wrap: wrap; gap: 4px 6px } .count { white-space: nowrap }
   }
   @container drawing (max-width: 400px) {
     .stage:has(.woven) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) }
-    .stage:has(.woven) .wired { padding-right: 0; gap: 4px 5px }
+    .stage:has(.woven) .wired { padding-right: 0 }
   }
 </style>

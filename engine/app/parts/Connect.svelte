@@ -86,5 +86,5 @@
   .taken { background: none } svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } circle { stroke: #14181a; stroke-width: 1.6 }
   .refused { animation: refuse .34s } @keyframes refuse { 20% { translate: -7px 0 } 45% { translate: 6px 0 } 70% { translate: -3px 0 } }
   .bay { margin-bottom: 14px } .send { margin: 2px 0 12px }
-  @media (max-width: 640px) { .bay { padding: 10px; gap: 0 40px } .bay button { font-size: 15px; padding: 6px 8px } }
+  @media (max-width: 640px) { .bay { padding: 10px 8px; gap: 0 32px } .bay button { font-size: 15px; padding: 6px 7px; gap: 7px } .bay :global(.whole) { white-space: pre-wrap } }
 </style>
