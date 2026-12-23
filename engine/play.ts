@@ -105,7 +105,7 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       });
     },
     async use(program, { args, typed }) {
-      const button = program.locator("[data-action=run]"), screen = program.locator(".screen").first();
+      const button = program.locator("[data-action=run]"), screen = program.locator(".console .output pre");
       if (args) await program.getByRole("textbox", { name: "Arguments" }).fill(join(args));
       await button.click();
       expect(await button.innerText() === "Stop", "a program that was started can be stopped");

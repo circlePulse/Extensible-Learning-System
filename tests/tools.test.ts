@@ -156,7 +156,7 @@ test("a program without tests, or with a mistake in them, is no crash", async ()
   const broken = await runner.ownTests({ files: [inside("    #[test]\n    fn inner() { let _: bool = one(); }\n")] });
   assert.deepEqual([broken.state, broken.diagnostics[0].code], ["build-failed", "E0308"]);
 });
-test("help never judges, and explains the errors it knows", async () => {
-  const h = await assist(runner, "test", { files: [inside("    #[test]\n    fn inner() { let _: i32 = \"1\"; }\n")], editable: [] }, { E0308: "Two types that do not match." });
-  assert.deepEqual([h.tool, h.notes], ["test", [{ code: "E0308", note: "Two types that do not match." }]]);
+test("help never judges, and passes on what the compiler says", async () => {
+  const h = await assist(runner, "test", { files: [inside("    #[test]\n    fn inner() { let _: i32 = \"1\"; }\n")], editable: [] });
+  assert.deepEqual([h.tool, h.tool === "test" && h.tests.diagnostics.find(d => d.level === "error")?.code], ["test", "E0308"]);
 });

@@ -34,6 +34,10 @@ test("a compiler error keeps its code and its place", async () => {
   assert.deepEqual([d.code, d.level], ["E0382", "error"]);
   assert.equal(d.spans.find(s => s.primary)!.line, 4);
   assert.match(d.rendered, /value borrowed here after move/);
+  assert.doesNotMatch(d.rendered, /\x1b/);
+  const marked = (as: string) => d.marks!.filter(m => m.as === as).map(m => d.rendered.slice(m.from, m.to));
+  assert.equal(marked("bad")[0], "error[E0382]");
+  assert.ok(marked("bad").includes("value borrowed here after move") && marked("strong").includes("value moved here") && marked("dim").includes("|"), JSON.stringify(d.marks));
 });
 
 test("a syntax error has no code but is still the learner's to fix", async () => {

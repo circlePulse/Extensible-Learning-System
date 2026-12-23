@@ -81,7 +81,7 @@
       {:else if Screen}
         <div class="body">{#if open}<Screen {unit} language={course.language} {act} {live} {saveDraft} {reload} />{/if}</div>
       {/if}
-      {#if fault}<div class="lcd fault" role="alert">{fault}<br>This is a problem with the app, not with your answer.</div>{/if}
+      {#if fault}<div class="slip alert fault" role="alert">{fault}<br>This is a problem with the app, not with your answer.</div>{/if}
     {/if}
   </article>
 </div>

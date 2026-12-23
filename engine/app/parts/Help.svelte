@@ -21,7 +21,7 @@
   {:else if help.tool === "test"}
     {#if help.tests.tests.length}<Tests report={help.tests} />{:else}<p class="said">There are no tests in this code yet.</p>{/if}
   {/if}
-  {#if build}<Report report={{ state: "build-failed", stdout: "", stderr: "", diagnostics: build.diagnostics }} notes={help.notes} advice={help.tool === "style" ? help.style.advice : []} titled={false} />{/if}
+  {#if build}<Report report={{ diagnostics: build.diagnostics }} ran={false} advice={help.tool === "style" ? help.style.advice : []} />{/if}
 {/if}
 
 <style>

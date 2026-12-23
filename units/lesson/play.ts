@@ -42,8 +42,8 @@ const play: Player = async (page, unit, t) => {
     if (b.outcome?.builds === false) {
       const block = page.locator(".diagram").nth(i);
       await block.getByRole("button", { name: "Show the compiler's message" }).click();
-      await block.locator(".answer .diagnostics").waitFor();
-      t.expect((await block.locator(".answer").innerText()).includes(b.outcome.errorCode ?? "Compiler error"), `diagram ${i + 1}: the learner sees the compiler's own message`);
+      await block.locator(".answer .output").waitFor();
+      t.expect((await block.locator(".answer").innerText()).includes(b.outcome.errorCode ?? "error"), `diagram ${i + 1}: the learner sees the compiler's own message`);
     }
   }
   if (!unit.blocks.some((b: any) => b.type === "check")) {

@@ -40,7 +40,7 @@ const play: Player = async (page, unit, t) => {
   }
   if (unit.run) {
     const screen = await t.use(page.locator("article .two"), { args: unit.run.args ?? [], typed: unit.run.stdin ?? "" });
-    t.expect(screen.length > "Program output".length + 2 && await page.locator("[data-verdict=ran] .console").count() === 1, "running it shows the output", screen);
+    t.expect(!!screen.trim() && !screen.includes("It printed nothing") && await page.locator("[data-verdict=ran] .console").count() === 1, "running it shows the output", screen);
   }
 };
 export default play;

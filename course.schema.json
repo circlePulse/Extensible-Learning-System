@@ -75,28 +75,7 @@
    }
   },
   "errorNotes": {
-   "default": {},
-   "type": "object",
-   "propertyNames": {
-    "type": "string"
-   },
-   "additionalProperties": {
-    "type": "object",
-    "properties": {
-     "note": {
-      "type": "string",
-      "minLength": 1
-     },
-     "example": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "note",
-     "example"
-    ],
-    "additionalProperties": false
-   }
+   "description": "Not used any more. Learners read the compiler's own messages."
   },
   "modules": {
    "minItems": 1,

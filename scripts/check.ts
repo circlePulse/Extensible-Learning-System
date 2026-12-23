@@ -25,8 +25,7 @@ for (const folder of folders) {
   console.log(`${total - bad} of ${total} checks passed.`);
   failed ||= bad > 0;
   if (!only.length) {
-    const order = ["error-notes", ...allUnits(loaded.course).map(u => u.id)];
-    const units = Object.fromEntries(order.flatMap(id => { const c = done.find(d => d.unit === id)!; return c.ok ? [[id, c.hash]] : []; }));
+    const units = Object.fromEntries(allUnits(loaded.course).flatMap(({ id }) => { const c = done.find(d => d.unit === id)!; return c.ok ? [[id, c.hash]] : []; }));
     writeFileSync(join(folder, "checked.json"), `${JSON.stringify({ checkedWith: setup.version, units }, null, 2)}\n`);
   }
 }

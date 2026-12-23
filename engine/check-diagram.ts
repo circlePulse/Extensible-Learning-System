@@ -57,7 +57,4 @@ export async function checkDiagram(c: CheckContext, d: Diagram, label: string, s
 export const viewDiagram = (d: Diagram) => ({ kind: d.kind, chart: d.chart, steps: d.steps });
 export const viewProgram = (t: Traced) => ({ code: t.code, refused: t.outcome && !t.outcome.builds ? { code: t.outcome.errorCode } : undefined, crashes: t.outcome?.crashes || undefined, notRun: t.notRun });
 // what the compiler really says about a program that is refused
-export async function refusal(runner: BoundRunner, t: Traced, errorNotes: Record<string, string>) {
-  const report = await runner.run({ files: [{ path: t.path, content: t.code }], buildOnly: true });
-  return { report, notes: [...new Set(report.diagnostics.flatMap(d => d.code ?? []))].filter(x => errorNotes[x]).map(code => ({ code, note: errorNotes[code] })) };
-}
+export const refusal = (runner: BoundRunner, t: Traced) => runner.run({ files: [{ path: t.path, content: t.code }], buildOnly: true });

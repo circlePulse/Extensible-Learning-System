@@ -17,7 +17,7 @@ const trace: UnitType<Trace> = {
       input: z.strictObject({ step: z.number().int().min(0) }),
       run: async (_, { step }) => ({ result: {}, record: { step } }),
     },
-    refusal: { input: z.strictObject({}), run: async ({ unit, runner, errorNotes }) => ({ result: await refusal(runner, unit, errorNotes) }) },
+    refusal: { input: z.strictObject({}), run: async ({ unit, runner }) => ({ result: await refusal(runner, unit) }) },
   },
   finished: (u, attempts) => attempts.some(a => a.action === "reach" && a.data.step === u.diagram.steps.length - 1),
   async check(u, c) { await checkDiagram(c, u.diagram, "diagram", u); },

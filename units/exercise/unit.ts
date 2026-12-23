@@ -43,17 +43,17 @@ const exercise: UnitType<Exercise> = {
   actions: {
     check: {
       input: z.strictObject({ files: given }),
-      run: async ({ unit, runner, errorNotes }, { files }) => {
-        const all = mine(unit, files), result = await judge(runner, task(unit, all), errorNotes);
+      run: async ({ unit, runner }, { files }) => {
+        const all = mine(unit, files), result = await judge(runner, task(unit, all));
         return { result, record: result.problem ? undefined : { passed: result.passed, files: all } };
       },
     },
     assist: {
       input: z.strictObject({ files: given, tool }),
-      run: async ({ unit, runner, errorNotes }, { files, tool }) => {
+      run: async ({ unit, runner }, { files, tool }) => {
         if (!unit.tools?.includes(tool) && !(tool === "format" && unit.style?.formatted)) throw new Error("This exercise has no such button.");
         const all = mine(unit, files), { editable } = task(unit, all);
-        return { result: await assist(runner, tool, { files: all, editable: all.filter(f => editable!.includes(f.path)) }, errorNotes) };
+        return { result: await assist(runner, tool, { files: all, editable: all.filter(f => editable!.includes(f.path)) }) };
       },
     },
     hint: {

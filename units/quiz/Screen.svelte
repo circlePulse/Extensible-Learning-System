@@ -18,7 +18,7 @@
 {#key round}
   <ol class="quiz">{#each questions as q (q.id)}<li><Question question={q} standing={answered[q.id]} onsend={send} /></li>{/each}</ol>
 {/key}
-<div class="lcd score" role="status">
+<div class="slip score" role="status">
   <Meter value={score} bad={given - score} total={questions.length} label="{score} right and {given - score} wrong on the first try, of {questions.length}" />
   {#if given < questions.length}{given} of {questions.length} answered. You need {needed} right on the first try to finish.
   {:else}<span>{score} of {questions.length} right on the first try. {score >= needed ? "That is enough to finish this quiz." : `You need ${needed}. ${open ? "Finish the questions you missed" : "Read the reasons above"}, then try another round.`}</span>

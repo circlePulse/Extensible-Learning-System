@@ -63,7 +63,7 @@
 <section class="panel">
   <h2>Bring in a copy</h2>
   {#if done}
-    <div class="lcd gap done" role="status"><p><b>{done.text}</b> What you had before is kept under Earlier copies.</p><p class="row"><button class="button" disabled={!!busy} onclick={() => back(done!.copy, "It is as it was before.")} data-action="undo">Undo</button><a class="button" href="#/{course.id}">Course map</a></p></div>
+    <div class="slip good gap done" role="status"><p><b>{done.text}</b> What you had before is kept under Earlier copies.</p><p class="row"><button class="button" disabled={!!busy} onclick={() => back(done!.copy, "It is as it was before.")} data-action="undo">Undo</button><a class="button" href="#/{course.id}">Course map</a></p></div>
   {/if}
   {#if !look}
     <Drop accept=".json,application/json" button="Choose a file" busy={busy === "look"} onchoose={open}>
@@ -92,7 +92,7 @@
     <p class="gap">What you have now is saved first, so you can undo this. Only bring in files you saved yourself, because the code in them runs when you check it.</p>
     <p class="gap row"><button class="button main" disabled={!!busy || (way === "merge" && !look.news)} onclick={bring} data-action="bring">{busy === "bring" ? "Bringing it in…" : empty ? "Bring it in" : way === "merge" ? "Merge" : "Replace"}</button><button class="button" disabled={!!busy} onclick={() => { look = undefined; }}>Cancel</button></p>
   {/if}
-  {#if fault}<p class="lcd gap" role="alert">{fault}</p>{/if}
+  {#if fault}<p class="slip alert gap" role="alert">{fault}</p>{/if}
 </section>
 
 {#if now?.copies.length}

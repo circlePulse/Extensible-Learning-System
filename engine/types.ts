@@ -8,7 +8,9 @@ export type Trials = Record<"accept" | "reject", { title: string; content: strin
 
 // ---- what a runner reports back. "problem" always means the app or the setup is at fault, never the learner.
 export type Span = { path: string; line: number; column: number; endLine: number; endColumn: number; label?: string; primary: boolean };
-export type Diagnostic = { level: "error" | "warning"; code?: string; message: string; rendered: string; spans: Span[] };
+export type Mark = { from: number; to: number; as: "bad" | "strong" | "dim" };
+// marks: the parts of "rendered" that stand out in a terminal, such as the place of the mistake. The page gives them colours of its own
+export type Diagnostic = { level: "error" | "warning"; code?: string; message: string; rendered: string; marks?: Mark[]; spans: Span[] };
 export type Problem = { title: string; detail: string };
 
 export type RunReport = {
@@ -156,7 +158,6 @@ export type ActionContext<U> = {
   attempts: Attempt[];
   runner: BoundRunner;
   projectFolder: string; // a real folder the learner owns; only created when a unit writes to it
-  errorNotes: Record<string, string>;
 };
 
 export type Action<U> = {

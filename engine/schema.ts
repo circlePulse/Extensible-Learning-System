@@ -98,7 +98,6 @@ export type Course = {
   libraries?: Record<string, any>; // in the words of the runner
   lock?: string; // their exact versions, from the file beside course.json
   parts: { id: string; title: string; optional: boolean }[];
-  errorNotes: Record<string, { note: string; example: string }>;
   modules: Module[];
 };
 
@@ -112,7 +111,7 @@ export function courseSchema(plugins: { units: UnitType[]; diagrams: DiagramKind
     runner: z.strictObject({ id: z.enum(plugins.runners.map(r => r.id)), options: z.record(z.string(), z.unknown()).default({}) }),
     libraries: z.record(z.string(), z.unknown()).optional(), // outside libraries, and which version of each
     parts: z.array(z.strictObject({ id, title: z.string(), optional: z.boolean().default(false) })).default([]),
-    errorNotes: z.record(z.string(), z.strictObject({ note: md, example: z.string() })).default({}), // the example must trigger the error
+    errorNotes: z.unknown().optional().describe("Not used any more. Learners read the compiler's own messages."), // so that courses from before still open
     modules: z.array(z.strictObject({ id, part: id.optional(), title: z.string(), goal: z.string(), units: z.array(unit).min(1) })).min(1),
   }).superRefine((course: any, ctx) => {
     const seen = new Set<string>();

@@ -55,11 +55,11 @@ const given = (u: Project): CodeFile[] => u.files.filter(f => !f.editable).map((
 // the learner's folder as it is, except that files they may not change are the course's own
 async function judgeFolder(c: ActionContext<Project>, ms: Milestone[]): Promise<Verdict> {
   const job = { name: c.unit.id, folder: c.projectFolder, files: given(c.unit) }, own = ms.filter(m => m.ownTests), last = own.at(-1);
-  if (!last) return judge(c.runner, { ...job, tests: testsOf(ms) }, c.errorNotes);
+  if (!last) return judge(c.runner, { ...job, tests: testsOf(ms) });
   // the learner's own tests are tried by themselves, after the course's tests have accepted the code they are for
-  const first = testsOf(ms).length ? await judge(c.runner, { ...job, tests: testsOf(ms) }, c.errorNotes) : undefined;
+  const first = testsOf(ms).length ? await judge(c.runner, { ...job, tests: testsOf(ms) }) : undefined;
   if (first && !first.passed) return first;
-  const second = await judge(c.runner, { ...job, files: merge(readFolder(c.projectFolder), given(c.unit)), tests: [], own: last.ownTests }, c.errorNotes);
+  const second = await judge(c.runner, { ...job, files: merge(readFolder(c.projectFolder), given(c.unit)), tests: [], own: last.ownTests });
   return { ...second, tests: first?.tests };
 }
 const testsOf = (ms: Milestone[]) => ms.flatMap(m => m.tests);
@@ -133,7 +133,7 @@ const project: UnitType<Project> = {
       run: async (c, { tool }) => {
         if (!c.unit.tools?.includes(tool)) throw new Error("This project has no such button.");
         const files = readFolder(c.projectFolder), fixed = given(c.unit);
-        return { result: await assist(c.runner, tool, { name: c.unit.id, folder: c.projectFolder, files: fixed, editable: files.filter(f => !fixed.some(g => g.path === f.path)) }, c.errorNotes) };
+        return { result: await assist(c.runner, tool, { name: c.unit.id, folder: c.projectFolder, files: fixed, editable: files.filter(f => !fixed.some(g => g.path === f.path)) }) };
       },
     },
     hint: {
