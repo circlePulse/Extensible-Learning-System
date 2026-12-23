@@ -5,10 +5,9 @@
   import { setDiagnostics } from "@codemirror/lint";
   import { Compartment, EditorState, Transaction } from "@codemirror/state";
   import { drawSelection, EditorView, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers } from "@codemirror/view";
-  import { classHighlighter } from "@lezer/highlight";
   import { onMount, untrack } from "svelte";
   import type { Diagnostic } from "../../types.ts";
-  import { language as load } from "../highlight.ts";
+  import { highlighters, language as load } from "../highlight.ts";
 
   let { value, language, path, diagnostics = [], readonly = false, onchange, onrun, label }: {
     value: string; language: string; path: string; diagnostics?: Diagnostic[]; readonly?: boolean; onchange?: (text: string) => void; onrun?: () => void; label: string;
@@ -23,7 +22,7 @@
         doc: untrack(() => value),
         extensions: [
           lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(), indentUnit.of("    "),
-          syntaxHighlighting(classHighlighter), support.of([]), EditorState.readOnly.of(untrack(() => readonly)),
+          ...highlighters.map(h => syntaxHighlighting(h)), support.of([]), EditorState.readOnly.of(untrack(() => readonly)),
           EditorView.contentAttributes.of({ "aria-label": `${untrack(() => label)}. Press Escape, then Tab, to leave the editor.`, spellcheck: "false", tabindex: "0" }),
           keymap.of([{ key: "Mod-Enter", run: () => { onrun?.(); return true; } }, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.updateListener.of(u => {
