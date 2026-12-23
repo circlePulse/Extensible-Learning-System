@@ -204,7 +204,7 @@ New kinds are folders, and they are picked up without changing the engine.
 - **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. It can also describe a `chart` that stays the same in every step, and list `problems` that make a picture meaningless. What a language guarantees belongs in its runner, as `diagramRules`, or as `evidence` that comes from its compiler or from running the program. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
 - **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it. A formatter, a linter, trying out a learner's tests, a slow run that finds hidden mistakes, expanding code and outside libraries are optional parts of it.
 - **A program that is used while it runs** is a `live` entry of a unit type. The engine starts it, passes on what is typed, and ends it when the page is left.
-- **The colours of dark mode** are a file in `engine/app/palettes/`, and `engine/app/main.ts` imports the one in use. `grey.css` is the first version, kept as an archive.
+- **The colours of dark mode** are a file in `engine/app/palettes/`, and `engine/app/main.ts` imports the one in use. `grey.css` is the first version, kept as an archive. The colours of code work the same way: `code-sand.css` is in use, and `code-white.css` is the archive.
 
 Before you change a screen or a diagram, read the [interface guide](.claude/skills/ui/SKILL.md). It holds the rules for colour, motion, wording and accessibility.
 
