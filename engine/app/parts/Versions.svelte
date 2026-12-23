@@ -3,6 +3,7 @@
   import { misses, versionName } from "../../code-task.ts";
   import type { TrialReport } from "../../types.ts";
   import Meter from "./Meter.svelte";
+  import Output from "./Output.svelte";
   let { own, path }: { own: TrialReport; path: string } = $props();
   const name = (s: string) => { const t = s.split("::").at(-1)!.replaceAll("_", " "); return t[0].toUpperCase() + t.slice(1); };
   const wrong = $derived(new Set(misses(own))), good = $derived(own.versions.length - wrong.size);
@@ -24,7 +25,7 @@
         {#if v.why}<p class="by">{v.why}</p>{/if}
         {#each v.tests as t}
           <p class="by">{t.state === "timed-out" ? `Your test “${name(t.name)}” takes too long on it.` : v.mine ? `Your test “${name(t.name)}” fails on it, so there is a mistake in one of the two.` : `Your test “${name(t.name)}” fails on it, although the code is right.`}</p>
-          {#if t.message}<pre class="screen out">{t.message}{#if t.at}<span>{t.at.path}, line {t.at.line}</span>{/if}</pre>{/if}
+          {#if t.message}<div class="said"><Output title="What the test said" says={t.at && `${t.at.path}, line ${t.at.line}`} bad>{t.message}</Output></div>{/if}
         {/each}
         {#if i === lastRefused}<p class="by">A test that fails on right code would fail on anything, so it does not count as catching a broken version.</p>{/if}
       </li>
@@ -38,5 +39,5 @@
   li { padding: 10px 0; border-bottom: 1px solid var(--line); animation: rise .3s calc(var(--i) * 55ms) var(--out) both }
   li > p:first-child { display: flex; align-items: baseline; gap: 11px } li > p > span:first-of-type { flex: 1 } b { font-weight: 620 } li b { white-space: nowrap; color: var(--ok) } .bad b { color: var(--err) }
   li i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #27b566; box-shadow: 0 0 8px #27b56688 } .bad i { background: var(--err); box-shadow: none }
-  .by { margin: 2px 0 0 22px; font-size: 15px; color: var(--mut) } pre { margin: 8px 0 0 22px } pre span { display: block; color: var(--com) }
+  .by { margin: 2px 0 0 22px; font-size: 15px; color: var(--mut) } .said { margin: 8px 0 0 22px }
 </style>

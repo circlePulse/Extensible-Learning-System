@@ -7,19 +7,18 @@ export class LiveRun {
   state = $state<"none" | "building" | "running" | "over" | "lost">("none");
   log = $state.raw<Log>(empty);
   report = $state.raw<RunReport>();
-  notes = $state.raw<{ code: string; note: string }[]>([]);
   #id = ""; #start: ScreenProps["live"]; #stopped = false;
   constructor(start: ScreenProps["live"]) { this.#start = start; }
   get busy() { return this.state === "building" || this.state === "running"; }
 
   // Is done when the program is over.
   async run(name: string, input: unknown) {
-    this.state = "building"; this.log = empty; this.report = undefined; this.notes = []; this.#id = ""; this.#stopped = false;
+    this.state = "building"; this.log = empty; this.report = undefined; this.#id = ""; this.#stopped = false;
     await this.#start(name, input, line => {
       if (line.id) { this.#id = line.id; if (this.#stopped) this.stop(); }
       if (line.started) this.state = "running";
       for (const from of ["out", "err"] as const) if (line[from]) this.log = append(this.log, { from, text: line[from] });
-      if (line.done) { this.report = line.done.report; this.notes = line.done.notes; }
+      if (line.done) this.report = line.done.report;
     });
     this.state = this.report ? "over" : "lost"; // without a report the app itself failed, and the page says why
   }

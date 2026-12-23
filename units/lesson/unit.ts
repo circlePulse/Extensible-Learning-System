@@ -3,7 +3,7 @@ import { differences } from "../../engine/outcome.ts";
 import { answer, answerShape, find, reveal, revealShape, settled, standings, viewQuestion } from "../../engine/questions.ts";
 import type { Diagram, Outcome, Question } from "../../engine/schema.ts";
 import { questionAnswer } from "../../engine/sheet.ts";
-import { args, assist, filesGiven, notesFor, toolsOf, type Tool } from "../../engine/assist.ts";
+import { args, assist, filesGiven, toolsOf, type Tool } from "../../engine/assist.ts";
 import { learnerFiles } from "../../engine/code-task.ts";
 import { safePath, tool } from "../../engine/schema.ts";
 import type { SourceFile, UnitType } from "../../engine/types.ts";
@@ -65,26 +65,26 @@ const lesson: UnitType<Lesson> = {
     reveal: { input: revealShape, run: async ({ unit, attempts }, { question }) => reveal(find(questions(unit), question), attempts) },
     run: {
       input: z.strictObject({ block: z.number().int(), code: z.string().max(100_000) }),
-      run: async ({ unit, runner, errorNotes }, { block, code }) => {
+      run: async ({ unit, runner }, { block, code }) => {
         const b = unit.blocks[block];
         if (b?.type !== "code" || !b.actions.includes("run")) throw new Error("That code cannot be run.");
         const report = await runner.run({ files: [{ path: b.path, content: code }] });
-        return { result: { report, notes: notesFor(report.diagnostics, errorNotes) } };
+        return { result: report };
       },
     },
     assist: {
       input: z.strictObject({ block: z.number().int(), files: filesGiven(safePath), tool }),
-      run: async ({ unit, runner, errorNotes }, { block, files, tool }) => {
+      run: async ({ unit, runner }, { block, files, tool }) => {
         const b = programAt(unit, block, tool), mine = learnerFiles(b.files, files, false);
-        return { result: await assist(runner, tool, { files: mine, editable: mine.filter(f => b.files.some(s => s.path === f.path && s.editable)) }, errorNotes) };
+        return { result: await assist(runner, tool, { files: mine, editable: mine.filter(f => b.files.some(s => s.path === f.path && s.editable)) }) };
       },
     },
     refusal: {
       input: z.strictObject({ block: z.number().int() }),
-      run: async ({ unit, runner, errorNotes }, { block }) => {
+      run: async ({ unit, runner }, { block }) => {
         const b = unit.blocks[block], t = b?.type === "diagram" ? program(b) : undefined;
         if (!t) throw new Error("That diagram has no program.");
-        return { result: await refusal(runner, t, errorNotes) };
+        return { result: await refusal(runner, t) };
       },
     },
     read: { input: z.strictObject({}), run: async () => ({ result: {}, record: {} }) },

@@ -6,6 +6,8 @@
   --dark-pn2: #1a1d1f; /* recessed areas */
   --dark-key: #343a3d; /* buttons */
   --dark-key2: #2b3033; /* lower edge of a button */
+  --dark-slip: #343a3d; /* notes and messages */
+  --dark-slip2: #2b3033; /* notes and messages, lower edge */
   --dark-ink: #edf0ef; /* text */
   --dark-mut: #a5aeb1; /* quieter text */
   --dark-line: #3c4346; /* dividers */

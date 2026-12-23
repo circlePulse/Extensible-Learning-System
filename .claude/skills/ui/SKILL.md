@@ -25,11 +25,14 @@ Look in `engine/app/parts/` before you draw something new.
 | For | Use |
 | --- | --- |
 | A cable, and anything that swings or gets plugged in | `Cord`, `Socket` and `Ropes` from `ropes.svelte.ts` |
-| Results and messages from the app | `.lcd`, or `Display` for the verdict of a check |
+| What a program printed, what the compiler, the linter or a test said | `Output`, as a rule through `Report` or `Console` |
+| The verdict of a check | `Display` |
+| A note, a rule, a hint, an explanation, a message from the app | `.slip`. A `.tape` in it names the kind of note, `.alert` and `.good` put a sign in front |
+| A few numbers to read at a glance, such as the progress on the map | `.lcd` |
 | A program somebody uses while it runs | `RunButton`, `Arguments` and `Console`, with one `LiveRun` for all three. Run and Stop are one button, so the focus stays |
 | What a helping button found (tests, formatter, linter) | `Help`, under a heading with the name of the button. All buttons of one program share one place for results |
 | How the learner's own tests did | `Versions`, and `Broken` once the unit is finished. What is wrong with a version is never sent before that |
-| Program output and code | `.screen`, `CodeView`, `Editor` |
+| Code | `CodeView`, `Editor` |
 | Text from a course | `Markdown`. It gives code blocks their colours. Code inside a sentence stays plain |
 | Something recessed, something raised | `.well`, `.panel` |
 | Progress | `Meter`, `Strip`, `Status` |
@@ -37,6 +40,13 @@ Look in `engine/app/parts/` before you draw something new.
 | Steps to go through | `Stepper` |
 
 A plug and its socket belong in the same svg. Browsers move ordinary elements to whole pixels but not the parts of an svg, so a circle made of both ends up off centre. Give round things equal, whole sizes, and look at them enlarged.
+
+## Output and notes
+
+- The green glass in a dark frame, with a lamp and a few words on how it went, means output. The glass turns orange when the code did not compile or the program went wrong. A program that the learner stopped did not go wrong.
+- Nothing else on a page with code may look like it, in either colour. Notes, hints, the text beside a diagram and messages from the app are plates with ordinary writing. The difference is in the shape and the surface, so it also holds without colour.
+- The compiler's message is shown whole and in its own words, because reading it is part of learning. The course adds no comment. The runner passes on what stands out in it as `marks`, and `Output` gives them colours.
+- "Not yet" is orange too, on purpose. Omar decided that its words are enough to tell it from an error.
 
 ## Motion
 

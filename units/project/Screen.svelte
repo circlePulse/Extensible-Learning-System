@@ -22,7 +22,7 @@
   import Versions from "../../engine/app/parts/Versions.svelte";
   import { toolNames, toolsBusy } from "../../engine/app/tools.ts";
   import type { Help as Answer, Tool } from "../../engine/assist.ts";
-  import { problemOf, type Verdict } from "../../engine/code-task.ts";
+  import { problemOf, unfit, type Verdict } from "../../engine/code-task.ts";
   let { unit, language, act, live, reload }: ScreenProps = $props();
 
   type File = { path: string; content: string; disk?: string; theirs?: string }; // disk: what the folder held when last seen
@@ -114,7 +114,7 @@
 </ol>
 {#if !unit.view.begun}
   <div class="prompt"><Markdown text={milestone.prompt} /></div>
-  <div class="lcd start"><p>A project lives in an ordinary folder, so you can also open it in your own editor or terminal. It will be created here:<br><code>{unit.view.folder}</code></p><button class="button main" onclick={begin}>Start project</button></div>
+  <div class="slip start"><p>A project lives in an ordinary folder, so you can also open it in your own editor or terminal. It will be created here:<br><code>{unit.view.folder}</code></p><button class="button main" onclick={begin}>Start project</button></div>
 {:else}
   <div class="two">
     <div class="brief">
@@ -123,7 +123,7 @@
       <p class="small folder">Your files: <code>{unit.view.folder}</code></p>
     </div>
     <div>
-      {#if clash}<div class="lcd clash" role="alert"><p>{clash.path} was changed outside the app while you were editing it here.</p><p class="row"><button class="button" onclick={() => settle(clash, false)}>Use the other version</button><button class="button" onclick={() => settle(clash, true)}>Keep this version</button></p></div>{/if}
+      {#if clash}<div class="slip alert clash" role="alert"><p>{clash.path} was changed outside the app while you were editing it here.</p><p class="row"><button class="button" onclick={() => settle(clash, false)}>Use the other version</button><button class="button" onclick={() => settle(clash, true)}>Keep this version</button></p></div>{/if}
       <Files {tabs} {language} diagnostics={stale ? [] : diagnostics} onchange={change} onrun={check} onadd={unit.view.learnerMayAddFiles ? add : undefined} />
       <p class="row"><button class="button main" disabled={!!busy} onclick={check} data-action="check">{busy === "check" ? "Checking…" : `Check milestone ${milestones.indexOf(milestone) + 1}`}</button>
         {#each unit.view.tools as Tool[] as t}<button class="button" disabled={!!busy} onclick={() => use(t)} data-action={t}>{busy === t ? toolsBusy[t] : toolNames[t]}</button>{/each}
@@ -141,7 +141,7 @@
           {:else if verdict}
             {#if verdict.own}<Versions own={verdict.own} path={milestones.find(m => m.id === checked)?.ownTests?.path ?? "tests"} />{/if}
             {#if verdict.tests}<Tests report={verdict.tests} />{/if}
-            <Report report={{ diagnostics: [...verdict.tests?.diagnostics ?? [], ...verdict.own?.diagnostics ?? []], state: "build-failed", stdout: "", stderr: "" }} notes={verdict.notes} warn={verdict.own?.state === "no-tests"} />
+            <Report report={{ diagnostics: [...verdict.tests?.diagnostics ?? [], ...verdict.own?.diagnostics ?? []] }} ran={false} apart={unfit(verdict)} warn={verdict.own?.state === "no-tests"} />
             {#if !verdict.passed && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
           {:else if ran}<section aria-label="Result"><h2 class="result-name">Run</h2><Console run={program} typing /></section>
           {:else if help}<section aria-label="Result"><h2 class="result-name">{toolNames[help.tool]}</h2><Help {help} /></section>{/if}

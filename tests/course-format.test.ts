@@ -42,7 +42,15 @@ for (const path of ["../up.rs", "/etc/up.rs", "src/../../up.rs", "~/up.rs", "a\\
 test("units that were checked by an older version stay checked", () => {
   const loaded = loadCourse(join(import.meta.dirname, "older-course"));
   assert.ok(!isBroken(loaded), "the older course no longer loads");
-  assert.deepEqual(loaded.hashes, loaded.stamp!.units);
+  const { "error-notes": _, ...units } = loaded.stamp!.units; // there were notes on compiler errors then
+  assert.deepEqual(loaded.hashes, units);
+});
+test("a course that still has notes on compiler errors opens as before", () => {
+  const c = course(), plain = parseCourse(course(), temp("plain"));
+  c.errorNotes = { E0382: { note: "A value moved.", example: "fn main() {}" } };
+  const loaded = parseCourse(c, temp("notes"));
+  assert.ok(!isBroken(loaded) && !isBroken(plain));
+  assert.deepEqual(loaded.hashes, plain.hashes);
 });
 
 test("text can live in files next to the course", () => {

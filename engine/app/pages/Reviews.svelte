@@ -3,6 +3,7 @@
   import { api, type CourseSummary } from "../api.ts";
   import CodeView from "../parts/CodeView.svelte";
   import Markdown from "../parts/Markdown.svelte";
+  import Output from "../parts/Output.svelte";
   type From = { course: string; about: string; part?: string; module: string; goal: string; title: string; label: string };
   type Review = {
     unit: string; at: string; note: string; shown: string; why?: string; files: { path: string; content: string }[]; removed?: boolean;
@@ -42,7 +43,7 @@
 <section class="panel">
   <h1>Set aside</h1>
   <p class="gap md">When you press “I think my answer is right”, the answer is kept here. Copy it into a chat with someone who knows the language: the copy explains the task too. If it turns out to be right, it can be added to the course so that it is accepted from then on.</p>
-  {#if fault}<p class="lcd gap" role="alert">{fault}</p>{/if}
+  {#if fault}<p class="slip alert gap" role="alert">{fault}</p>{/if}
   {#if reviews && !reviews.length}<p class="gap">Nothing is set aside.</p>{/if}
 </section>
 {#each reviews ?? [] as r, i}
@@ -58,7 +59,7 @@
       {#if r.from}<div><h3>What this module teaches</h3><p>{r.from.goal}</p></div>{/if}
       <div><h3>The task</h3>{#if r.task}<Markdown text={r.task} />{:else}<p>{lost}</p>{/if}{#if r.today}<p class="small note">{today}</p>{/if}</div>
       <div><h3>Your answer</h3>{#each r.files as f}<p class="mono file">{f.path}</p><CodeView code={f.content} language={course.language} label={f.path} />{/each}</div>
-      <div><h3>What the app said</h3><p>{r.shown}</p>{#if r.why}<pre class="screen out">{r.why}</pre>{/if}</div>
+      <div><h3>What the app said</h3><p>{r.shown}</p>{#if r.why}<div class="why"><Output title="In detail" bad>{r.why}</Output></div>{/if}</div>
       {#if r.note}<div><h3>Why you think it is right</h3><p class="own">{r.note}</p></div>{/if}
     </div>
     <p class="gap row"><button class="button" onclick={() => copy(r, i)}>{copied === i ? "Copied" : "Copy"}</button> {#if r.here}<a href="#/{course.id}/unit/{r.unit}">Open the unit</a>{:else}<span class="small flat">This unit is not in the course right now.</span>{/if} <button class="link remove" id="remove-{i}" aria-label="Remove {name(r)}" onclick={() => remove(r, i, true)}>Remove</button></p>
@@ -70,5 +71,5 @@
   .removed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-block: 14px; animation: rise .25s var(--out) }
   .remove { margin-left: auto; color: var(--err) } .flat { margin: 0 } .place { margin-bottom: 4px }
   .about { display: grid; gap: 22px; max-height: min(480px, 62vh); overflow-y: auto; padding: 18px 20px; scrollbar-width: thin }
-  h3 { margin-bottom: 6px } .file { margin: 10px 0 6px; color: var(--mut) } .note { margin: 10px 0 0 } .screen { margin-top: 10px; overflow-wrap: anywhere } .own { white-space: pre-wrap; overflow-wrap: anywhere }
+  h3 { margin-bottom: 6px } .file { margin: 10px 0 6px; color: var(--mut) } .note { margin: 10px 0 0 } .why { margin-top: 10px } .own { white-space: pre-wrap; overflow-wrap: anywhere }
 </style>

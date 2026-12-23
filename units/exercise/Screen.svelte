@@ -18,7 +18,7 @@
   import Versions from "../../engine/app/parts/Versions.svelte";
   import { toolNames, toolsBusy } from "../../engine/app/tools.ts";
   import type { Help as Answer, Tool } from "../../engine/assist.ts";
-  import { problemOf, type Verdict } from "../../engine/code-task.ts";
+  import { problemOf, unfit, type Verdict } from "../../engine/code-task.ts";
   import type { SourceFile } from "../../engine/types.ts";
   let { unit, language, act, saveDraft, reload }: ScreenProps = $props();
 
@@ -106,7 +106,7 @@
           {#if verdict.style?.untidy.length}<p>Not formatted yet: {verdict.style.untidy.join(", ")}. The button Format does it for you.</p>{/if}
           {#each verdict.style?.skipped ?? [] as s (s.path)}<p>{s.path} tells the formatter to leave some of it alone. Take out <code>{s.by}</code>, and then press Format.</p>{/each}
           {#if verdict.style?.unjudged}<p>The style was not judged, because the tools on this computer want something else than when the course was made.</p>{/if}
-          {#if !problem}<Report report={verdict.run ?? { ...(verdict.tests ?? verdict.own)!, state: "build-failed", stdout: "", stderr: "" }} notes={verdict.notes} advice={verdict.style?.advice} warn={verdict.own?.state === "no-tests"} />{/if}
+          {#if !problem}<Report report={verdict.run ?? { diagnostics: (verdict.tests ?? verdict.own)!.diagnostics }} ran={!!verdict.run} apart={unfit(verdict)} advice={verdict.style?.advice} warn={verdict.own?.state === "no-tests"} />{/if}
           {#if unstyled}{@render tests()}{/if}
           {#if !verdict.passed && !verdict.problem && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
         </div>

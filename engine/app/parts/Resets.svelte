@@ -33,7 +33,7 @@
   <section class="panel" data-resets>
     <h2>Work from before a reset</h2>
     <p class="gap md">When you reset something, what you had is kept here. If there is newer work when you put it back, the two change places.</p>
-    {#if said || fault}<p class="lcd gap" role={fault ? "alert" : "status"} tabindex="-1" bind:this={message}>{fault || said}</p>{/if}
+    {#if said || fault}<p class={["slip", "gap", fault ? "alert" : "good"]} role={fault ? "alert" : "status"} tabindex="-1" bind:this={message}>{fault || said}</p>{/if}
     {#if rows.length}
       <ul class="plain gap">
         {#each all ? rows : rows.slice(0, few) as r (r.at)}
@@ -58,5 +58,5 @@
 <style>
   li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px } section > ul > li { padding: 12px 0 } li > span { flex: 1 1 260px; overflow-wrap: anywhere } .small { margin: 0 }
   details { flex: 1 0 100%; font-size: 16px } summary { width: fit-content; padding: 4px 0; color: var(--mut); cursor: pointer } details ul { max-width: 640px; padding-left: 18px } details li { padding: 0; flex-wrap: nowrap } details li:last-child { border: 0 } details li > span { flex: 1 1 auto } .link { flex: none } details .small { padding: 8px 0 0 18px }
-  .lcd:focus { outline: none }
+  .slip:focus { outline: none }
 </style>

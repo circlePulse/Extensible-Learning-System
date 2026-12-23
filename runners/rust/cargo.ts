@@ -2,7 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { run as start, type Finished } from "../../engine/process.ts";
-import type { CodeFile, Diagnostic, Job, Libraries, Problem } from "../../engine/types.ts";
+import type { CodeFile, Diagnostic, Job, Libraries, Mark, Problem } from "../../engine/types.ts";
 import { buildSeconds, forBuilding, write, type Options } from "./environment.ts";
 import { dependencyLines, discard, makeReady, mend, noInternet, offline, seedTarget } from "./libraries.ts";
 
@@ -95,7 +95,27 @@ export type Built = { ok: boolean; diagnostics: Diagnostic[]; origins: string[];
 // Learners know their files as src/…, wherever the app keeps them.
 const kept = "(?:package|versions/\\d+|checks/\\d+)/";
 export const inPackage = (text: string) => text.replace(new RegExp(`^${kept}`), "");
-export const inPackageAll = (text: string) => text.replace(new RegExp(`^(\\s*(?:-->|:::) )${kept}`, "gm"), "$1");
+const paint = "(?:\\x1b\\[[\\d;]*m)*"; // what switches a colour in a terminal on or off
+export const inPackageAll = (text: string) => text.replace(new RegExp(`^(${paint}\\s*${paint}(?:-->|:::) ${paint})${kept}`, "gm"), "$1");
+
+// The compiler marks what matters with the colours of a terminal. Red is the mistake itself, blue is the frame around the
+// code and what belongs to the mistake, and the rest only stands out.
+export function readColours(text: string): { text: string; marks: Mark[] } {
+  const marks: Mark[] = [];
+  let plain = "", bold = false, colour = 0;
+  for (const [i, piece] of text.split(/\x1b\[([\d;]*)m/).entries()) {
+    if (i % 2) {
+      for (const n of piece.split(";").map(Number)) if (!n) { bold = false; colour = 0; } else if (n === 1) bold = true; else if (n >= 30) colour = n % 10;
+      continue;
+    }
+    const from = plain.length, last = marks.at(-1), frame = /^(\d+|\W*)$/.test(piece) && !/^-+$/.test(piece); // a line of only "-" points at something
+    const as = colour === 1 ? "bad" : colour === 4 && frame ? "dim" : bold || colour ? "strong" : undefined;
+    plain += piece;
+    if (!as || !piece.trim()) continue;
+    if (last?.as === as && last.to === from) last.to = plain.length; else marks.push({ from, to: plain.length, as });
+  }
+  return { text: plain, marks };
+}
 
 export function readBuild(done: Finished, root: string, o: { testWarnings?: boolean } = {}): Built {
   const diagnostics: Diagnostic[] = [], origins: string[] = [], programs: Built["programs"] = [], seen = new Set<string>();
@@ -112,12 +132,12 @@ export function readBuild(done: Finished, root: string, o: { testWarnings?: bool
     if (!["error", "warning"].includes(d.level) || /^aborting due to|^\d+ warnings? emitted/.test(d.message)) continue;
     const isTest = m.target.kind.includes("test");
     if (d.level !== "warning") isTest ? brokenTests = true : brokenCode = true;
-    const said = inPackageAll(d.rendered ?? d.message);
+    const { text: said, marks } = readColours(inPackageAll(d.rendered ?? d.message));
     if (seen.has(`${m.manifest_path} ${said}`) || (isTest && d.level === "warning" && !o.testWarnings)) continue;
     seen.add(`${m.manifest_path} ${said}`);
     origins.push(m.manifest_path ?? "");
     diagnostics.push({
-      level: d.level, code: d.code?.code, message: d.message, rendered: said,
+      level: d.level, code: d.code?.code, message: d.message, rendered: said, marks,
       spans: d.spans.map((s: any) => ({ path: inPackage(s.file_name), line: s.line_start, column: s.column_start, endLine: s.line_end, endColumn: s.column_end, label: s.label ?? undefined, primary: s.is_primary })),
     });
   }
@@ -136,7 +156,7 @@ const brokenSetup = new Set(["E0460", "E0461", "E0462", "E0463", "E0514", "E0786
 let lastGood = -Infinity; // when a build last succeeded
 
 export async function build(command: string[], at: string, slot: Slot, o: Options, workFolder: string, more: { signal?: AbortSignal; testWarnings?: boolean; after?: string[]; env?: NodeJS.ProcessEnv } = {}): Promise<Built> {
-  const l = slot.libraries, once = async (extra: NodeJS.ProcessEnv = {}) => readBuild(await start("cargo", [...command, "--message-format=json", "--quiet", ...more.after ?? []], { cwd: at, env: forBuilding(slot.target, { ...slot.env, ...more.env, ...extra }), seconds: buildSeconds, signal: more.signal }), slot.root, more);
+  const l = slot.libraries, once = async (extra: NodeJS.ProcessEnv = {}) => readBuild(await start("cargo", [...command, "--message-format=json-diagnostic-rendered-ansi", "--quiet", ...more.after ?? []], { cwd: at, env: forBuilding(slot.target, { ...slot.env, ...more.env, ...extra }), seconds: buildSeconds, signal: more.signal }), slot.root, more);
   const anew = async () => { const ready = await makeReady(l!); if (!ready.ok) return; rmSync(slot.target, { recursive: true, force: true }); seedTarget(ready, slot.target); return once(); };
   let built = await once();
   // The ready-made libraries, or this place's copy of them, may have been damaged. A new copy costs little. A mistake in
@@ -182,7 +202,8 @@ function cargoSays(text: string, slot: Slot): Diagnostic {
   // what cargo says about working offline and about the tests around the code would only lead away from the mistake
   const rendered = [...new Set(text.trim().split(/\n(?=error: )/))].join("\n").split("\n").filter(line => !/offline|which satisfies path dependency|els-checks/.test(line)).join("\n");
   const here = list && !by && !/feature/.test(message) ? `. The libraries here are: ${Object.keys(l.list).map(name => `${name} ${lockedVersion(name, l)}`).join(", ")}` : "";
-  return { level: "error", message: message + here, rendered: inPackageAll(rendered), spans };
+  const shown = inPackageAll(rendered).replace(new RegExp(`\`${kept}`, "g"), "`");
+  return { level: "error", message: message + here, rendered: shown, marks: [...shown.matchAll(/^error(?=:)/gm)].map(m => ({ from: m.index, to: m.index + 5, as: "bad" })), spans };
 }
 
 // the version that is really there. The course may only say "1.10", which allows newer ones

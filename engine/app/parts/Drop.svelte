@@ -60,7 +60,7 @@
   <input type="file" {accept} hidden bind:this={one} onchange={() => picked(one)} />
   {#if folder}<input type="file" webkitdirectory hidden bind:this={many} onchange={() => picked(many!)} />{/if}
 </div>
-{#if fault}<p class="lcd gap" role="alert">{fault}</p>{/if}
+{#if fault}<p class="slip alert gap" role="alert">{fault}</p>{/if}
 
 <style>
   .drop { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 18px; padding: 18px 22px; transition: box-shadow .15s } .over { box-shadow: inset 0 2px 5px #0b101333, 0 0 0 3px var(--own) }
