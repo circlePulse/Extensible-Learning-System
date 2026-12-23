@@ -16,6 +16,11 @@
   // a wide block scrolls sideways, so the keyboard has to reach it
   const fence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (...a) => fence(...a).replace("<pre>", `<pre tabindex="0">`);
+  // Code inside a sentence breaks at its spaces only, and short code not at all: "&[i32]" or "->" in two halves is hard to read.
+  md.renderer.rules.code_inline = (t, i) => {
+    const code = t[i].content, whole = (part: string) => part.length <= 24 ? `<span class="whole">${md.utils.escapeHtml(part)}</span>` : md.utils.escapeHtml(part);
+    return `<code>${code.length <= 24 ? whole(code) : code.split(/( +)/).map(part => part.trim() ? whole(part) : part).join("")}</code>`;
+  };
   // links leave the app, so they open in their own tab
   md.renderer.rules.link_open = (t, i, o, _, self) => { t[i].attrSet("target", "_blank"); t[i].attrSet("rel", "noreferrer"); return self.renderToken(t, i, o); };
   // the page has the only h1, and a text's own headings start right below it, whichever level the course writes them at
