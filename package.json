@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning scripts/start.ts",
+    "follow": "node --disable-warning=ExperimentalWarning scripts/follow.ts",
     "build": "vite build",
     "dev": "node --disable-warning=ExperimentalWarning scripts/dev.ts",
     "check": "node scripts/check.ts",

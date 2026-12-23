@@ -179,7 +179,7 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
     const loaded = course(c), u = unit(loaded, c), k = loaded.course.id, check = standing(loaded)(u.id);
     storage.setSetting(`last:${k}`, u.id);
     const missing = await runnerOf(loaded).missingFor(u);
-    const about = { id: u.id, type: u.type, label: unitType(u.type).label, title: u.title, optional: u.optional, missing, status: storage.progress(k)[u.id], check };
+    const about = { id: u.id, type: u.type, label: unitType(u.type).label, title: u.title, version: loaded.hashes[u.id], optional: u.optional, missing, status: storage.progress(k)[u.id], check };
     if (check.state !== "passed") return c.json(about);
     return c.json({ ...about, view: await unitType(u.type).view(u, contextFor(loaded, u)), draft: storage.draft(k, u.id) });
   });
@@ -198,6 +198,11 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
     running.set(place, (running.get(place) ?? 0) + 1);
     try { return await work(); } finally { running.set(place, running.get(place)! - 1); }
   };
+  // An update of the course can reach a unit while its page is open. An answer to the old version is not judged by the new one.
+  const current = (loaded: LoadedCourse, u: Unit, c: Context) => {
+    const shown = c.req.header("x-els-unit");
+    if (shown && shown !== loaded.hashes[u.id]) throw new Refused(409, "This unit was updated while it was open. Reload the page to go on with the new version.");
+  };
   const passedCheck = (loaded: LoadedCourse, u: Unit) => { if (standing(loaded)(u.id).state !== "passed") throw new Refused(409, "This unit has not passed the course check."); };
 
   // ---- programs that somebody uses while they run. The answer to the first request lasts as long as the program: a
@@ -206,6 +211,7 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
   app.post("/api/courses/:course/units/:unit/live/:name", async c => {
     const loaded = course(c), u = unit(loaded, c), start = unitType(u.type).live, name = c.req.param("name");
     if (!start || !Object.hasOwn(start, name)) throw new Refused(404, `A ${u.type} unit has nothing called "${name}" to run.`);
+    current(loaded, u, c);
     passedCheck(loaded, u);
     const context = contextFor(loaded, u), job = start[name].job(context, start[name].input.parse(await c.req.json()));
     // each one has a place of its own to build in, so that a program that waits for its user holds nothing else up
@@ -244,6 +250,7 @@ export function createApp(o: { folders: string[]; storage: Storage; port: number
     const loaded = course(c), u = unit(loaded, c), k = loaded.course.id, type = unitType(u.type), name = c.req.param("action");
     const action = Object.hasOwn(type.actions, name) ? type.actions[name] : undefined;
     if (!action) throw new Refused(404, `A ${u.type} unit has no action called "${name}".`);
+    current(loaded, u, c);
     passedCheck(loaded, u);
     const input = action.input.parse(await c.req.json());
     return during(loaded, u, async () => {

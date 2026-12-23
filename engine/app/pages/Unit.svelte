@@ -32,7 +32,7 @@
     sent.finally(() => waiting.delete(sent)).catch(() => {});
     return sent;
   }
-  const send = (path: string, body: unknown, method?: string) => track(api(`${base}/${path}`, body, method));
+  const send = (path: string, body: unknown, method?: string) => track(api(`${base}/${path}`, body, method, unit?.version));
   async function shut() {
     open = false;
     await tick();
@@ -56,10 +56,11 @@
   }
   const live: ScreenProps["live"] = async (name, input, each) => {
     fault = "";
-    try { await track(lines(`${base}/live/${name}`, input, each)); } catch (e) { fault = (e as Error).message; }
+    try { await track(lines(`${base}/live/${name}`, input, each, unit?.version)); } catch (e) { fault = (e as Error).message; }
   };
+  let saved: Promise<unknown> = Promise.resolve(); // one after the other, so that an older version never arrives last
   const saveDraft: ScreenProps["saveDraft"] = async files => {
-    try { await send("draft", { files }, "PUT"); if (files) touch(); if (fault.startsWith("Your code")) fault = ""; } catch (e) { fault = `Your code could not be saved. ${(e as Error).message}`; }
+    try { await (saved = track(saved.catch(() => {}).then(() => send("draft", { files }, "PUT")))); if (files) touch(); if (fault.startsWith("Your code")) fault = ""; } catch (e) { fault = `Your code could not be saved. ${(e as Error).message}`; }
   };
 </script>
 
@@ -89,7 +90,7 @@
       {:else if Screen}
         <div class="body">{#if open}<Screen {unit} language={course.language} {act} {live} {saveDraft} {reload} />{/if}</div>
       {/if}
-      {#if fault}<div class="slip alert fault" role="alert">{fault}<br>This is a problem with the app, not with your answer.</div>{/if}
+      {#if fault}<div class="slip alert fault" role="alert">{fault}{#if !fault.startsWith("This unit was updated")}<br>This is a problem with the app, not with your answer.{/if}</div>{/if}
     {/if}
   </article>
 </div>
