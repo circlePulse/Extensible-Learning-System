@@ -77,7 +77,7 @@
 <style>
   /* The note and the buttons are one panel. It stays in view beside or below the picture, however long the program is. */
   .stepper { display: flex; flex-direction: column; gap: 18px } .side { display: contents }
-  .drawing { order: 1 } .desk { order: 2 } .out { order: 3 }
+  .drawing { order: 1; container: drawing / inline-size } .desk { order: 2 } .out { order: 3 }
   .desk { display: grid; gap: 10px; padding: 10px; border-radius: 12px; background: var(--key); box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0b101326 } .desk:not(.still) { position: sticky; z-index: 3; bottom: 80px }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .play { min-width: 96px } .play svg { width: 12px; fill: currentColor }
   .say { display: grid; padding: 6px 8px 4px; font-size: 16px } .say > div { grid-area: 1 / 1; visibility: hidden } .say > .on { visibility: visible; animation: rise .28s var(--out) }

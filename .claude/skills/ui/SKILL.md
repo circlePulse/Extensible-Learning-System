@@ -67,6 +67,7 @@ A plug and its socket belong in the same svg. Browsers move ordinary elements to
 - What a picture will ever need is laid out from the first step: every row, every name, every place for an item. Stepping only uncovers it.
 - A lane or a pipe has a cord colour to tell it apart. Working, waiting, finished and stuck each have their own shape, and the list below a timeline says the same in words.
 - Words keep clear of cords, of other words and of what moves. `npm run play` refuses a picture where they meet.
+- In a memory diagram, a cable that begins in a heap block runs beside the heap, each in a lane of its own, and is plugged in from the right. So it never crosses the text of another block.
 - When a picture doesn't fit, time scrolls inside it and follows the present. The page itself never scrolls sideways.
 - The key explains only what is somewhere in this picture.
 - What a step is about can be read in that step: a name or a sign is never cut by the line of the present, and nothing is written down before it has happened.

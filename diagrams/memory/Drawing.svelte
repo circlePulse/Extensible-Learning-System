@@ -13,6 +13,7 @@
   const plan = $derived.by(() => {
     const frames = new Map<string, { title: string; slots: Map<string, Slot> }>(), heap = new Map<string, Block>(), fixed = new Map<string, Block>();
     const rooms = new Map<string, number>(), ported = new Set<string>(), toSlot = new Set<string>(), long = new Set<string>(), kinds = new Set<Link["kind"]>(), crowded = new Set<string>();
+    let lanes = 0, back = false; // how many cables run side by side from block to block, at most, and if any go from a block to a variable
     for (const s of scenes) {
       const count = new Map<string, number>();
       for (const f of s.stack) {
@@ -29,8 +30,9 @@
       const parts = links(s).filter(l => l.range).map(l => l.to);
       for (const to of parts) if (parts.indexOf(to) !== parts.lastIndexOf(to)) crowded.add(to);
       for (const l of links(s)) { ported.add(l.from); kinds.add(l.kind); if (l.toSlot) toSlot.add(l.from); if (l.kind === "exclusive" || l.kind === "raw") long.add(l.from); }
+      lanes = Math.max(lanes, links(s).filter(l => l.inBlock && !l.toSlot).length); back ||= links(s).some(l => l.inBlock && l.toSlot);
     }
-    return { frames, heap, fixed, rooms, ported, toSlot, long, kinds, crowded };
+    return { frames, heap, fixed, rooms, ported, toSlot, long, kinds, crowded, lanes: Math.min(lanes, 6), back };
   });
   function look(s: Scene) {
     const count = new Map<string, number>(), frames = new Set<string>(), slots = new Map<string, Slot>();
@@ -71,7 +73,7 @@
     return { x, y, w: e.offsetWidth, h: e.offsetHeight };
   }
   // A pointer to part of a block lands beside the row where its part begins, and a frame shows how far it reaches.
-  function part(l: Link, left: number) {
+  function part(l: Link, left: number, right?: number) {
     const [from, to] = l.range!, cells = Array.from({ length: to - from }, (_, i) => box(`[data-cells="${l.to}"] > :nth-child(${from + i + 1})`));
     const rows: { x: number; y: number; w: number; h: number }[] = [];
     for (const c of cells) {
@@ -85,19 +87,46 @@
     const frames = rows.map(r => ({ x: r.x + inset, y: r.y + inset, w: r.w - 2 * inset, h: r.h - 2 * inset }));
     const y = first.y + first.h / 2 + (others.indexOf(l) - (others.length - 1) / 2) * 17;
     // the lead runs under the cells before the part, so that it does not cross them out
-    const lead = first.x > left + 1 ? `M${left - 3} ${y}V${first.y + first.h + 3 + others.indexOf(l) * 3}H${first.x + 8}V${first.y + first.h - inset}` : undefined;
+    const under = first.y + first.h + 3 + others.indexOf(l) * 3;
+    if (right !== undefined) return { frames, lead: first.x + first.w < right - 1 ? `M${right + 3} ${y}V${under}H${first.x + first.w - 8}V${first.y + first.h - inset}` : undefined, row: first.y, b: [right + 9, y] as Point };
+    const lead = first.x > left + 1 ? `M${left - 3} ${y}V${under}H${first.x + 8}V${first.y + first.h - inset}` : undefined;
     return { frames, lead, row: first.y, b: [left - 9, y] as Point };
   }
+  // where the row ends that holds this cell of a block, which can have fewer cells than there is room for
+  function rowEnd(id: string, cell = 0) {
+    const cells = [...stage.querySelectorAll<HTMLElement>(`[data-cells="${id}"] > *`)], first = cells[cell];
+    return first && Math.max(...cells.filter(c => c.offsetTop === first.offsetTop).map(c => box(`[data-cells="${id}"] > :nth-child(${cells.indexOf(c) + 1})`)).map(b => b.x + b.w));
+  }
   // what the learner calls a pointer: a variable, or a field of one
-  const called = (id: string) => { for (const s of now.slots.values()) { if (s.id === id) return s.name; const f = s.fields?.find(f => f.id === id); if (f) return `${s.name}.${f.name ?? id}`; } return id; };
+  const called = (id: string): string => {
+    for (const s of now.slots.values()) { if (s.id === id) return s.name; const f = s.fields?.find(f => f.id === id); if (f) return `${s.name}.${f.name ?? id}`; }
+    for (const b of now.blocks.values()) { // a place in a list is known by its number
+      const i = b.cells.findIndex(c => c.id === id), holder = now.links.find(l => l.to === b.id && l.kind === "owns" && !l.inBlock);
+      if (i >= 0) return b.cells[i].name ?? (holder ? `${called(holder.from)}[${i}]` : id);
+    }
+    return id;
+  };
   function measure() {
     const all = now.links.map((l): Link & End & Partial<Cable> => {
       // cables that share a target land next to each other
-      const p = box(`[data-port="${l.from}"]`), t = box(`[data-slot="${l.to}"],[data-field="${l.to}"],[data-cell="${l.to}"],[data-cells="${l.to}"]`), same = now.links.filter(x => x.to === l.to);
-      if (l.range) return { ...l, side: false, a: [p.x + p.w / 2, p.y + p.h / 2] as Point, ...part(l, t.x) };
+      const p = box(`[data-port="${l.from}"]`), t = box(`[data-slot="${l.to}"],[data-field="${l.to}"],[data-cell="${l.to}"],[data-cells="${l.to}"]`), same = now.links.filter(x => x.to === l.to && x.inBlock === l.inBlock), a: Point = [p.x + p.w / 2, p.y + p.h / 2];
+      // what a block points to is plugged in from the right, so that the cable stays clear of everything in between
+      const right = l.inBlock ? rowEnd(l.to, l.range?.[0]) ?? t.x + t.w : undefined, side = l.toSlot || l.inBlock;
+      if (l.range) return { ...l, side: l.inBlock, flip: l.inBlock, a, ...part(l, t.x, right) };
       const spread = (same.indexOf(l) - (same.length - 1) / 2) * Math.min(17, (t.h - 14) / same.length);
-      return { ...l, side: l.toSlot, a: [p.x + p.w / 2, p.y + p.h / 2] as Point, b: [t.x - 9, t.y + (l.toSlot || t.h < 60 ? t.h / 2 : Math.min(t.h / 2, 20 + (same.length - 1) * 6)) + spread] as Point };
+      // the row it is plugged into can have a socket at that end. Then the plug sits above the cable that comes out there
+      const busy = stage.querySelector(`[data-cells="${l.to}"] > :first-child > .port${l.inBlock ? ":last-child" : ":first-child"}`) ? 5 : undefined;
+      return { ...l, side, flip: l.inBlock, a, b: [right === undefined ? t.x - 9 : right + 9, t.y + (busy ?? (l.toSlot || t.h < 60 ? t.h / 2 : Math.min(t.h / 2, 20 + (same.length - 1) * 6))) + spread] as Point };
     });
+    // Cables from block to block run down beside the heap, each in a lane of its own. The one that begins highest is the outermost.
+    const down = all.filter(l => l.flip && !l.toSlot).map(l => ({ l, top: Math.min(l.a[1], l.b[1]) - 8, end: Math.max(l.a[1], l.b[1]) + 8, n: 0 })).sort((p, q) => q.top - p.top || p.end - q.end), edge = Math.max(...down.map(({ l }) => Math.max(l.a[0] + 16, l.b[0]))), gap = parseFloat(getComputedStyle(stage).getPropertyValue("--lane"));
+    down.forEach((d, i) => { d.n = Math.max(0, ...down.slice(0, i).filter(o => o.top < d.end && d.top < o.end).map(o => o.n + 1)); d.l.lane = edge + gap + 3 + d.n * gap; });
+    // Those from a block back to a variable go up through the gap between the two columns.
+    const back = all.filter(l => l.flip && l.toSlot);
+    if (back.length) {
+      const left = Math.max(...back.map(l => l.b[0])) + 13, room = Math.max(0, box(".heap .cells").x - 22 - left), step = Math.min(9, room / Math.max(1, back.length - 1));
+      back.forEach((l, i) => { l.lane = left + (room - step * (back.length - 1)) / 2 + i * step; });
+    }
     // Views of the same block get name tags, side by side where two of them begin in the same row.
     const tags: { x: number; y: number; w: number }[] = [];
     for (const l of all.filter(l => l.frames && plan.crowded.has(l.to)).sort((p, q) => p.frames![0].x - q.frames![0].x || p.range![1] - q.range![1])) {
@@ -114,6 +143,7 @@
   function place(glide: boolean) {
     const before = ropes.all.filter(r => !r.leaving), wanted = match(before, measure());
     if (glide) sent = new Map(wanted.map(w => { const old = before.find(b => b.key === w.key), same = old && old.from === w.from && old.to === w.to; return [w.key, (sent.get(w.key) ?? 0) + (same ? 0 : 1)]; }));
+    if (!glide) ropes.all = []; // a new width: the cables are at rest in their new places, instead of swinging there from the old ones
     ropes.set(wanted, glide);
   }
   let ready = false;
@@ -148,13 +178,13 @@
       <small>{b?.state === "freed" ? "freed" : shown.label ?? ""}{#each Object.entries(b?.counts ?? {}) as [n, c]}{#key c}<b class="count">{n} {c}</b>{/key}{/each}</small>
       <div class={["cells", { crowded: plan.crowded.has(id) }]} data-cells={id}>
         {#if shown.value !== undefined}{#each shown.value as ch, i}<i style:--i={i}><u>{ch === " " ? "␣" : ch}</u></i>{/each}
-        {:else}{#each shown.cells as c, i}<i class="named" data-cell={c.id} style:--i={i}>{#if c.name}<em>{c.name}</em>{/if}<u>{c.value ?? ""}</u>{#if plan.ported.has(c.id)}<s class={["port", { taken: taken.has(c.id) }]} data-port={c.id}></s>{/if}</i>{/each}{/if}
+        {:else}{#each shown.cells as c, i}<i class="named" data-cell={c.id} style:--i={i}>{#if plan.toSlot.has(c.id)}<s class={["port", { taken: taken.has(c.id) }]} data-port={c.id}></s>{/if}{#if c.name}<em>{c.name}</em>{/if}<u>{c.value ?? ""}</u>{#if plan.ported.has(c.id) && !plan.toSlot.has(c.id)}<s class={["port", { taken: taken.has(c.id) }]} data-port={c.id}></s>{/if}</i>{/each}{/if}
       </div>
     </div>
   {/each}
 {/snippet}
 
-<div class="stage well" bind:this={stage} role="img" aria-label={words}>
+<div class={["stage well", { back: plan.back }]} bind:this={stage} role="img" aria-label={words}>
   <div class="stack">
     <div class="caption">Stack</div>
     {#each plan.frames as [key, f] (key)}
@@ -191,7 +221,7 @@
       </div>
     {/each}
   </div>
-  <div class="heap">
+  <div class={["heap", { woven: plan.lanes }]} style:--lanes={plan.lanes}>
     {#if plan.heap.size}<div class="caption">Heap</div>{@render blocks(plan.heap)}{/if}
     {#if plan.fixed.size}<div class="caption">Program data</div>{@render blocks(plan.fixed)}{/if}
   </div>
@@ -211,7 +241,7 @@
       <g data-cable={c.leaving ? undefined : `${c.from}>${c.to}`} data-range={c.leaving || !c.range ? undefined : c.range.join("-")} data-kind={c.kind} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
         {#if c.frames && !c.leaving}<g class="reach" style:--c={core}>{#if c.lead}<path d={c.lead} />{/if}{#each c.frames as f}<rect data-reach x={f.x} y={f.y} width={f.w} height={f.h} rx="6" />{/each}{#if c.tag}<g data-tag><rect class="tag" x={c.tag.x} y={c.tag.y} width={c.tag.w} height="15" rx="3" /><text x={c.tag.x + c.tag.w / 2} y={c.tag.y + 11.5}>{c.tag.name}</text></g>{/if}</g>{/if}
         <circle cx={a[0]} cy={a[1]} r={c.kind === "owns" ? 7.5 : 6.5} fill={core} stroke="#14181a" stroke-width="1.6" />
-        <rect x={b[0] + 5} y={b[1] - 3.5} width="8" height="7" rx="1" fill="#c9d1d3" stroke="#14181a" stroke-width="1" /><rect data-plug x={b[0] - 9} y={b[1] - 8} width="15" height="16" rx="4" fill={core} stroke="#14181a" stroke-width="1.6" /><path class="grip" d="M{b[0] - 4} {b[1] - 4}v8M{b[0]} {b[1] - 4}v8" />
+        <g transform="translate({b.join(" ")}){c.flip ? " scale(-1 1)" : ""}"><rect x="5" y="-3.5" width="8" height="7" rx="1" fill="#c9d1d3" stroke="#14181a" stroke-width="1" /><rect data-plug x="-9" y="-8" width="15" height="16" rx="4" fill={core} stroke="#14181a" stroke-width="1.6" /><path class="grip" d="M-4 -4v8M0 -4v8" /></g>
       </g>
     {/each}
   </svg>
@@ -221,7 +251,8 @@
 </div>
 
 <style>
-  .stage { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .88fr); gap: 0 clamp(30px, 9%, 64px); padding: 14px 16px 12px 44px }
+  .stage { --lane: 14px; position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .88fr); gap: 0 clamp(30px, 9%, 64px); padding: 14px 16px 12px 44px }
+  .stage.back { column-gap: clamp(52px, 11%, 72px) } /* room for the cables that go back */
   .caption { font: 600 14px/1.3 var(--f); font-stretch: 112%; margin-bottom: 9px } .heap .block + .caption { margin-top: 6px }
   .heap { margin: -14px -16px -12px -20px; padding: 14px 16px 12px 20px; border-radius: 0 9px 9px 0; background: radial-gradient(circle, light-dark(#0b10132b, #00000080) 0 1.4px, #0000 1.9px) 8px 8px / 16px 16px }
   .frame { transition: opacity .3s, translate .4s var(--out) } .frame + .frame { margin-top: 14px } .frame.none { opacity: 0; translate: -18px 0 }
@@ -231,9 +262,9 @@
   .slot { position: relative; min-height: 66px; margin-bottom: 9px; border-radius: 7px; background: light-dark(#0b101312, #0000003d); box-shadow: inset 0 1px 3px light-dark(#0b101333, #000a) }
   .plate { height: 100%; min-height: 66px; padding: 7px 11px 8px; border-radius: 7px; background: linear-gradient(var(--key), var(--key2)); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132e, #0008), 0 3px 0 light-dark(#a9b2b5, #0c0e0f), 0 6px 12px #0b10131f; transition: translate .4s var(--out), opacity .25s, background .3s, box-shadow .3s }
   .top { display: flex; gap: 4px 7px; align-items: baseline } .wired { padding-right: 28px } .long { min-height: 90px } .long .top { flex-wrap: wrap } /* room for a long word such as "borrows to change" */
-  .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88% } .top span { font: 13px/1.4 var(--f); font-stretch: 88%; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-  .top em { margin-left: auto; font: 560 13px/1 var(--f); display: flex; align-items: center; gap: 6px; white-space: nowrap }
-  .top em:not(:empty)::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
+  .top b { flex: none; font: 640 16px/1.45 var(--fm); font-stretch: 88% } .top span { font: 13px/1.4 var(--f); font-stretch: 88%; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .top em { flex: none; margin-left: auto; font: 560 13px/1 var(--f); display: flex; align-items: center; gap: 6px; white-space: nowrap }
+  .top em:not(:empty)::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
   .owns .top em::before { background: var(--own); box-shadow: 0 0 9px #ff5f1f99 } .shared .top em::before, .exclusive .top em::before { background: #4b8df5; box-shadow: 0 0 9px #4b8df599 }
   .value { display: flex; gap: 10px; align-items: center; font: 430 13px/1.5 var(--fm); font-stretch: 80%; min-height: 24px } .value .ptr { margin-left: auto; white-space: nowrap; color: var(--mut) }
   .port { display: inline-block; flex: none; width: 21px; height: 21px; margin-left: 7px; vertical-align: -6px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.6px, #24292b 5px 5.2px, #98a3a7 5.8px 7.8px, #69757a 8.4px 10px, #0000 10.5px) } .value > .port { margin-left: -2px }
@@ -247,10 +278,10 @@
   /* a heap block is a row of lit cells: they come on one by one, and go dark when the block is freed */
   .block { margin-bottom: 22px; transition: opacity .3s } .block small { display: flex; gap: 8px; align-items: center; font-size: 13px; min-height: 22px; color: var(--mut); margin-bottom: 4px }
   .count { font: 560 13px/1 var(--fm); font-stretch: 85%; background: var(--lcd); color: var(--lcdink); padding: 5px 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--lcdedge); animation: roll .3s .3s var(--out) both }
-  .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-width: 216px }
+  .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-width: min(216px, 100% - var(--beside)) } .heap { --beside: 0px } .woven { --beside: calc(20px + var(--lanes) * var(--lane)) } /* room for the cables from block to block */
   .cells i { position: relative; font: 560 17px/1 var(--fm); min-height: 42px; display: grid; place-items: center; border-radius: 5px; background: linear-gradient(#191e20, #0f1214); color: var(--glow); box-shadow: inset 0 0 0 1px var(--hair), inset 0 0 0 1px #000, inset 0 2px 4px #000, 0 1px light-dark(#fff, #ffffff14); transition: background .3s calc(var(--i) * 40ms), box-shadow .3s calc(var(--i) * 40ms) }
   .cells u { text-decoration: none; text-shadow: 0 0 10px #dff2b080; transition: opacity .22s calc(.12s + var(--i) * 45ms), scale .3s calc(.12s + var(--i) * 45ms) var(--snap) }
-  .cells .named { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; font-stretch: 82% } .named u { margin-left: auto } .cells em { font-style: normal; color: var(--com) } .named .port { margin: 0 -4px 0 0 }
+  .cells .named { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; font-stretch: 82% } .named u { margin-left: auto } .cells em { font-style: normal; color: var(--com) } .named .port { margin: 0 -4px 0 0 } .named .port:first-child:not(:last-child) { margin: 0 0 0 -4px }
   .crowded { row-gap: 22px; padding-top: 14px } /* room for name tags */
   .reach path, .reach rect { fill: none; stroke: var(--c); stroke-width: 2.6; stroke-linejoin: round; animation: found .3s .45s both } @keyframes found { from { opacity: 0 } }
   .reach .tag { fill: var(--c); stroke: none } .reach text { font: 640 12px/1 var(--fm); font-stretch: 80%; text-anchor: middle; fill: #0b1013 }
@@ -267,4 +298,13 @@
   .stripe, .grip, .key path { fill: none; stroke-linecap: round } .stripe { stroke: #fff; stroke-width: 2.2; opacity: .8 } .grip { stroke: #0b101399; stroke-width: 1.4 }
   .key { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; font-size: 13px; color: var(--mut) } .key li { display: flex; align-items: center; gap: 8px } .key svg { width: 30px }
   @media (max-width: 640px) { .stage { padding: 12px 10px 12px 34px; gap: 0 26px } .heap { margin: -12px -10px -12px -14px; padding: 12px 10px 12px 14px } .plate { padding-inline: 8px } .value { gap: 5px } .top span { display: none } .cells i { font-size: 15px; min-height: 36px } }
+  /* in a narrow column, a heap with cables beside it gets more of the width */
+  @container drawing (max-width: 540px) {
+    .stage:has(.woven) { --lane: 10px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) } .woven { --beside: calc(12px + var(--lanes) * var(--lane)) } .woven .named { padding: 0 9px; gap: 4px; font-stretch: 75% }
+    .stage:has(.woven) .wired { padding-right: 15px } .stage:has(.woven) .top em { gap: 4px; font-stretch: 84% } .value .reading { text-wrap: balance } .block small { flex-wrap: wrap; gap: 4px 6px } .count { white-space: nowrap }
+  }
+  @container drawing (max-width: 400px) {
+    .stage:has(.woven) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) }
+    .stage:has(.woven) .wired { padding-right: 0; gap: 4px 5px }
+  }
 </style>
