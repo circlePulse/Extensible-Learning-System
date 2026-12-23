@@ -128,7 +128,9 @@ function readRun(done: Finished, root: string, results: number): Run {
   const of = (kind: Said["kind"]) => said.filter(d => d.kind === kind).map(({ kind, ...d }) => d), quietly = (text: string) => text.split("\n").filter(l => !noise.test(l));
   const cargo = /^(error: (test|process|could)|Caused by:|  process didn't|note: test exited|To learn more)/;
   const output = [...quietly(done.stdout), ...lines.filter(l => l.text && !l.said && !noise.test(l.text) && !cargo.test(l.text)).map(l => l.text)].join("\n").trim();
-  if (of("found").length) return report("found", { findings: of("found"), output });
+  // threads that wait for each other are reported one by one. The one that waits in the learner's code says most
+  const depth = (d: Diagnostic) => { const at = d.spans.find(s => s.primary)?.path; return !at ? 2 : at.startsWith("tests/") ? 1 : 0; };
+  if (of("found").length) return report("found", { findings: of("found").sort((a, b) => depth(a) - depth(b)), output });
   if (of("cannot").length) return report("cannot", { findings: of("cannot"), output });
   if (of("waiting").length) return report("waiting", { output });
   if (done.code === 0) {

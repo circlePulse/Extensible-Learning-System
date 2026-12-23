@@ -113,6 +113,8 @@ test("a mistake that shows only in some orders of the threads is found, with the
   const locks = meet("static L: [Mutex<i32>; 2] = [Mutex::new(9), Mutex::new(9)];\npub fn turn(me: usize) {\n    let mut from = L[me].lock().unwrap();\n    let mut to = L[1 - me].lock().unwrap();\n    *from -= 1;\n    *to += 1;\n}\npub fn unused(n: &AtomicU32) -> u32 {\n    n.load(SeqCst)\n}\n", "");
   const r = await runner.watch({ ...locks, orders: 8 });
   assert.deepEqual([r.state, /deadlock/.test(r.findings[0]?.message)], ["found", true], JSON.stringify(r));
+  const waits = r.findings[0].spans.find(s => s.primary)!;
+  assert.deepEqual([waits.path, [4, 5].includes(waits.line)], ["src/lib.rs", true], "the first message leads to the learner's code");
 });
 test("right code with threads passes in every order", installed, async () => {
   const r = await runner.watch({ ...meet("pub static N: AtomicU32 = AtomicU32::new(0);\npub fn turn(_: usize) {\n    N.fetch_add(1, SeqCst);\n}\npub fn unused(_: Mutex<u8>) {}\n", "assert_eq!(N.load(std::sync::atomic::Ordering::SeqCst), 50);"), orders: 8 });

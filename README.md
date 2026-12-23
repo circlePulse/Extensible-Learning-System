@@ -145,7 +145,7 @@ An exercise can also ask for style: `"style": { "rules": ["clippy::needless_retu
 
 For hidden mistakes, add tests that run once more under the slow run: `"watched": { "tests": [{ "path": "tests/memory.rs", "from": "code/keep/memory.rs" }] }`. Keep them small, because the slow run takes many times as long and has only a minute. The check refuses an exercise whose right answers need more than 15 seconds.
 
-Threads take their turns in one order, unless `"orders": 8` stands beside `tests`. Then eight orders are tried, always the same ones. Short threads are often over before the next one starts, so let the test start them, make them wait for each other at a `Barrier`, and go round 25 times or more.
+Threads take their turns in one order, unless `"orders": 8` stands beside `tests`. Then eight orders are tried, always the same ones. Set it for every task with threads. Short threads are often over before the next one starts, so let the test start them, make them wait for each other at a `Barrier`, and go round 25 times or more.
 
 ### Units that can be skipped
 

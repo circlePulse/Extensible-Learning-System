@@ -9,6 +9,7 @@ export type Stage = {
   status(): Promise<string>; // "new", "started", "review" or "done"
   paste(text: string): Promise<void>; // replaces everything in the open editor, the way a person would
   put(files: { path: string; content: string }[], where?: Locator): Promise<void>; // opens each file and replaces what is in it. where: when the page has more than one set of files
+  written(where?: Locator): Promise<string>; // the whole text of the open file
   use(program: Locator, given: { args?: string[]; typed?: string }): Promise<string>; // starts a program, types into it and waits for its end. Returns everything on its screen
   answer(question: Question, right: boolean): Promise<void>;
   reveal(question: Question): Promise<void>; // gives wrong answers until the app offers to show the right one, and takes the offer
@@ -103,6 +104,18 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
           await page.keyboard.press("ControlOrMeta+v");
         }
       });
+    },
+    // the editor only draws the lines that are in sight, so the whole text is copied out of it
+    async written(where = page.locator("body")) {
+      let text = "";
+      await (clipboard = clipboard.catch(() => {}).then(async () => {
+        await page.evaluate(() => navigator.clipboard.writeText(""));
+        await where.locator(".cm-content").first().click();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.press("ControlOrMeta+c");
+        text = await page.evaluate(() => navigator.clipboard.readText());
+      }));
+      return text;
     },
     async use(program, { args, typed }) {
       const button = program.locator("[data-action=run]"), screen = program.locator(".console .output pre");
