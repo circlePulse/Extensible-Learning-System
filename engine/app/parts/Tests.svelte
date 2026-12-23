@@ -9,7 +9,7 @@
 </script>
 
 {#if report.state === "tests-do-not-fit"}
-  <p class="fit"><b>Your code compiles, but the tests cannot use it.</b> A function probably has a different name, or takes or returns a different type than the task describes. The compiler explains where:</p>
+  <p class="fit"><b>Your code compiles, but the tests cannot use it.</b> A function is probably missing, or has a different name, or takes or returns a different type than the task describes. The compiler explains where:</p>
 {/if}
 {#if report.tests.length}<p class="sum"><Meter value={good} bad={report.tests.length - good} total={report.tests.length} label="{good} of {report.tests.length} tests passed" /><span>{good} of {report.tests.length} {report.tests.length === 1 ? "test" : "tests"} passed</span></p>{/if}
 <ul class="tests">

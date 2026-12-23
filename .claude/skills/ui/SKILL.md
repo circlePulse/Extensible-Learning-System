@@ -27,6 +27,8 @@ Look in `engine/app/parts/` before you draw something new.
 | A cable, and anything that swings or gets plugged in | `Cord`, `Socket` and `Ropes` from `ropes.svelte.ts` |
 | What a program printed, what the compiler, the linter or a test said | `Output`, as a rule through `Report` or `Console` |
 | The verdict of a check | `Display` |
+| A program that printed something else than it should | `Compare`, and `Report` with `mark` below it. Both mark the first line that differs, and a sentence names it. Never print the two outputs inside a sentence |
+| The task, beside the editor | `Brief`. It scrolls by itself, and fades with a button "More" as long as there is more to read. A long task needs headings |
 | A note, a rule, a hint, an explanation, a message from the app | `.slip`. A `.tape` in it names the kind of note, `.alert` and `.good` put a sign in front |
 | A few numbers to read at a glance, such as the progress on the map | `.lcd` |
 | A program somebody uses while it runs | `RunButton`, `Arguments` and `Console`, with one `LiveRun` for all three. Run and Stop are one button, so the focus stays |

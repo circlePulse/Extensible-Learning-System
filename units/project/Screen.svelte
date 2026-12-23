@@ -7,6 +7,7 @@
   import { join, split } from "../../engine/app/arguments.ts";
   import { LiveRun } from "../../engine/app/live.svelte.ts";
   import Arguments from "../../engine/app/parts/Arguments.svelte";
+  import Brief from "../../engine/app/parts/Brief.svelte";
   import Broken from "../../engine/app/parts/Broken.svelte";
   import Console from "../../engine/app/parts/Console.svelte";
   import Dispute from "../../engine/app/parts/Dispute.svelte";
@@ -117,11 +118,11 @@
   <div class="slip start"><p>A project lives in an ordinary folder, so you can also open it in your own editor or terminal. It will be created here:<br><code>{unit.view.folder}</code></p><button class="button main" onclick={begin}>Start project</button></div>
 {:else}
   <div class="two">
-    <div class="brief">
-      {#key milestone.id}<Markdown text={milestone.prompt} />
-      <Hints total={milestone.hints.total} opened={milestone.hints.opened} onopen={async hint => (await act("hint", { milestone: milestone.id, hint }))?.text} />{/key}
+    {#key milestone.id}<Brief>
+      <Markdown text={milestone.prompt} />
+      <Hints total={milestone.hints.total} opened={milestone.hints.opened} onopen={async hint => (await act("hint", { milestone: milestone.id, hint }))?.text} />
       <p class="small folder">Your files: <code>{unit.view.folder}</code></p>
-    </div>
+    </Brief>{/key}
     <div>
       {#if clash}<div class="slip alert clash" role="alert"><p>{clash.path} was changed outside the app while you were editing it here.</p><p class="row"><button class="button" onclick={() => settle(clash, false)}>Use the other version</button><button class="button" onclick={() => settle(clash, true)}>Keep this version</button></p></div>{/if}
       <Files {tabs} {language} diagnostics={stale ? [] : diagnostics} onchange={change} onrun={check} onadd={unit.view.learnerMayAddFiles ? add : undefined} />
@@ -160,7 +161,7 @@
   .milestones [aria-pressed=true] { background: light-dark(#1c2022, #edf0ef); color: light-dark(#fff, #14181a); transform: translateY(3px); box-shadow: none }
   .milestones i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: light-dark(#dbe0e1, #14181a); color: light-dark(#14181a, #edf0ef); font: 560 13px/1 var(--fm) } .milestones .done i { background: #27b566; color: #04200f }
   .start { display: flex; justify-content: space-between; align-items: center; gap: 16px 28px; flex-wrap: wrap } .clash { margin-bottom: 12px } .clash .row { margin: 10px 0 0 }
-  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 24px 36px; align-items: start } .brief { position: sticky; top: calc(var(--top) + 22px); display: grid; gap: 20px; max-height: calc(100vh - var(--top) - 130px); overflow: auto; scrollbar-width: thin; padding: 2px 4px 6px 2px } .row { margin: 14px 0 18px } .launch { flex: 1 1 380px; margin: 0; flex-wrap: nowrap } .detail h2 { margin-bottom: 10px } .folder { margin: 0 }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 24px 36px; align-items: start } .row { margin: 14px 0 18px } .launch { flex: 1 1 380px; margin: 0; flex-wrap: nowrap } .detail h2 { margin-bottom: 10px } .folder { margin: 0 }
   .detail { display: grid; gap: 16px; margin-top: 16px } .detail :global(ul:empty) { display: none } .stale .detail { opacity: .5 }
-  @container (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr) } .brief { position: static; max-height: none } }
+  @container (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr) } }
 </style>
