@@ -36,8 +36,8 @@
     const { state, loans } = standing(chart, lane, line), to = (kind: "shared" | "exclusive") => names(loans.filter(b => b.kind === kind).map(b => b.by.id));
     const text = {
       "none": "not there yet", "free": borrower(lane) ? `borrows ${names(lane.borrows.filter(b => b.from <= line && line < b.to).map(b => b.of))}` : "free to use",
-      "read-only": `lent to ${to("shared")}: can be read, not changed`, "locked": `lent to ${to("exclusive")} for changes${loans.some(b => b.kind === "shared") ? ` and to ${to("shared")} for reading` : ""}: can't be used`,
-      "spent": "not used again, so its loan is over", "moved": "given away", "ended": "ended",
+      "read-only": `borrowed by ${to("shared")}: can be read, not changed`, "locked": `mutably borrowed by ${to("exclusive")}${loans.some(b => b.kind === "shared") ? ` and borrowed by ${to("shared")}` : ""}: can't be used`,
+      "spent": "not used again, so the borrow is over", "moved": "moved", "ended": "ended",
     }[state];
     return { lane, state, text };
   };
@@ -84,10 +84,10 @@
   <div class="side">
   <ul class="now" aria-hidden="true">
     {#each readings as r, i (r.lane.id)}<li class={[r.state, { borrower: borrower(r.lane) }]} data-reading={r.lane.id}><i></i><b>{r.lane.name}</b><span class="stack">{#each sayings[i] as text}<span class={{ on: text === r.text }}>{text}</span>{/each}</span></li>{/each}
-    {#each chart.clashes as k}{#if k === (clash ?? chart.clashes[0])}<li class={["bad", { on: clash }]}><i></i><b>line {k.line}</b><span>the loan forbids this{k.code ? `, error ${k.code}` : ""}</span></li>{/if}{/each}
+    {#each chart.clashes as k}{#if k === (clash ?? chart.clashes[0])}<li class={["bad", { on: clash }]}><i></i><b>line {k.line}</b><span>not allowed during this borrow{k.code ? `, error ${k.code}` : ""}</span></li>{/if}{/each}
   </ul>
   <ul class="key">
-    {#each ["read", "change", "move"] as const as how}{#if uses.has(how)}<li><svg viewBox="-9 -9 18 18" aria-hidden="true">{@render mark(how)}</svg>{{ read: "read here", change: "changed here", move: "given away here" }[how]}</li>{/if}{/each}
+    {#each ["read", "change", "move"] as const as how}{#if uses.has(how)}<li><svg viewBox="-9 -9 18 18" aria-hidden="true">{@render mark(how)}</svg>{{ read: "read here", change: "changed here", move: "moved here" }[how]}</li>{/if}{/each}
     {#if chart.clashes.length}<li><svg viewBox="-11 -11 22 22" aria-hidden="true">{@render cross()}</svg>clash here</li>{/if}
   </ul>
   </div>
@@ -103,7 +103,7 @@
   .bar { position: absolute; inset: 12px 0 auto; height: 28px; background: var(--hl); transition: translate .32s var(--out), background .2s } .bar.bad { background: #6b2217 }
   .shown { position: absolute; inset: 12px 0; transition: clip-path .4s var(--out) } svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
   .part { position: absolute; width: 16px; margin-left: -8px; background: var(--own); box-shadow: inset 2px 0 #fff5, inset -2px 0 #0003 } .part.borrower { background: #4b8df5 }
-  /* a value that is lent keeps only its outline: thin while it can still be read, crossed out while it can't be used at all */
+  /* a value that is borrowed keeps only its outline: thin while it can still be read, crossed out while it can't be used at all */
   .part.read-only { background: color-mix(in srgb, var(--own) 34%, var(--code)); box-shadow: inset 0 0 0 2px var(--own) } .part.locked { background: repeating-linear-gradient(-45deg, #0000 0 4px, #7d8689 4px 6px); box-shadow: inset 0 0 0 2px #7d8689 }
   .part.borrower.read-only { background: color-mix(in srgb, #4b8df5 34%, var(--code)); box-shadow: inset 0 0 0 2px #4b8df5 }
   .part.spent { width: 0; margin-left: -1px; border-left: 2.5px dotted #7d8689; background: none; box-shadow: none }
@@ -111,7 +111,7 @@
   .back { stroke: #8fb8fb; stroke-width: 2; stroke-dasharray: 3 4 } .end { stroke: var(--cink); stroke-width: 3; stroke-linecap: round }
   .read { fill: #14181a; stroke: #fff; stroke-width: 2.4 } .change { fill: #fff; stroke: #14181a; stroke-width: 1.6 } .move { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round }
   .mark { filter: drop-shadow(0 0 2px #000) } .clash { fill: #c42b17; stroke: #14181a; stroke-width: 1.6 } .cross { stroke: #fff; stroke-width: 2.8; stroke-linecap: round }
-  .now { display: grid; gap: 4px; margin-top: 14px } .now li { display: flex; gap: 9px; align-items: baseline; font-size: 15px } .now b { font: 600 14px/1.4 var(--fm); font-stretch: 82%; white-space: nowrap }
+  .now { display: grid; gap: 4px; margin-top: 14px } .now li { display: flex; gap: 9px; align-items: baseline; font-size: 15px } .now b { font: 600 14px/1.4 var(--fm); font-stretch: 82%; white-space: nowrap; flex: none }
   .now i { flex: none; align-self: start; margin-top: 6px; width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--mut) } .now .free i, .now .read-only i { background: var(--own); box-shadow: none } .now .borrower.free i, .now .borrower.read-only i { background: #4b8df5 } .now .none, .now .ended, .now .moved, .now .spent { color: var(--mut) }
   .stack { display: grid } .stack > span { grid-area: 1 / 1 } .stack > :not(.on), .now .bad:not(.on) { visibility: hidden }
   .now .bad { color: var(--err); font-weight: 560 } .now .bad i { background: var(--err); box-shadow: none }
