@@ -39,13 +39,15 @@ Look in `engine/app/parts/` before you draw something new.
 | A tool that is not installed | A `.slip` with `.alert`, with the command to install it in a block of its own. If only optional units need the tool, its lamp on the page Setup is grey and not red |
 | How the learner's own tests did | `Versions`, and `Broken` once the unit is finished. What is wrong with a version is never sent before that |
 | Code | `CodeView`, `Editor` |
-| Text from a course | `Markdown`. It gives code blocks their colours. Code inside a sentence stays plain |
+| Text from a course | `Markdown`. It gives code blocks their colours. Code inside a sentence stays plain, and breaks only at its spaces |
 | Something recessed, something raised | `.well`, `.panel` |
 | Progress | `Meter`, `Strip`, `Status` |
 | A question of any kind | `Question` |
 | Steps to go through | `Stepper` |
 
 A plug and its socket belong in the same svg. Browsers move ordinary elements to whole pixels but not the parts of an svg, so a circle made of both ends up off centre. Give round things equal, whole sizes, and look at them enlarged.
+
+A course can have any number of modules, units, variables or steps. Whatever repeats gets less room when there are more of it, and then another row. It never takes the room from the words beside it.
 
 ## Output and notes
 

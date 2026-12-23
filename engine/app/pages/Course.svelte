@@ -1,6 +1,7 @@
 <script lang="ts">
   // The course map: the whole course as one rack. Each module is a faceplate that opens to show its units.
   import { tick, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import type { CourseSummary } from "../api.ts";
   import { complete, doneIn, homeOf, nextUnit, partOf, partsOf, skippedIn, unitsOf } from "../course.ts";
   import Glyph from "../parts/Glyph.svelte";
@@ -12,6 +13,9 @@
   let { course, module, refresh }: { course: CourseSummary; module?: string; refresh: () => Promise<void> } = $props();
 
   const units = $derived(unitsOf(course)), done = $derived(doneIn(units)), next = $derived(nextUnit(course)), home = $derived(next && homeOf(course, next.id));
+  // The title of a module keeps at least 320 pixels beside its row of jacks. In a narrow window the row stands below it.
+  let wide = $state(0);
+  const below = new MediaQuery("max-width: 1120px"), room = $derived(wide - (below.current ? 54 : 472));
   let open = $state<Record<string, boolean>>(untrack(() => { const first = module ?? (nextUnit(course) && homeOf(course, nextUnit(course)!.id)?.id) ?? course.modules[0].id; return { [first]: true }; }));
   // an address that names a module opens it and goes there
   $effect(() => { const id = module; if (id) { untrack(() => { open[id] = true; }); tick().then(() => { const e = document.getElementById(`module-${id}`); e?.scrollIntoView({ block: "start" }); e?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }); }); } });
@@ -40,12 +44,12 @@
       {/if}
       {#each p.modules as m (m.id)}
         <section class={["plate", "module", { full: complete(m.units), open: open[m.id] }]} id="module-{m.id}">
-          <div class="face">
+          <div class="face" bind:clientWidth={wide}>
             <h3><button aria-expanded={!!open[m.id]} aria-controls="units-{m.id}" onclick={() => { open[m.id] = !open[m.id]; }}>
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.500 2.500 8 6 4.500 9.500" /></svg>
               <span>{m.title}<small>{m.goal}</small></span>
             </button></h3>
-            <Strip units={m.units} course={course.id} next={next?.id} />
+            <Strip units={m.units} course={course.id} next={next?.id} {room} />
             <p class="tally">{#if complete(m.units)}<b>Finished</b>{:else}{doneIn(m.units)}/{m.units.length}<span class="hidden"> units finished</span>{/if}{#if skippedIn(m.units)}<br>{skippedIn(m.units)} skipped{/if}</p>
           </div>
           <div class="drawer" id="units-{m.id}" inert={!open[m.id]}><div>
