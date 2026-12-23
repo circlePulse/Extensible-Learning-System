@@ -5,7 +5,9 @@
   import Glyph from "../parts/Glyph.svelte";
   import Notice from "../parts/Notice.svelte";
   import Patch from "../parts/Patch.svelte";
+  import Markdown from "../parts/Markdown.svelte";
   import Reset from "../parts/Reset.svelte";
+  import Skip from "../parts/Skip.svelte";
 
   // Each unit type brings its own screen. One that needs more than a column of text says so with "export const wide = true".
   const screens = import.meta.glob<{ default: Component<ScreenProps>; wide?: boolean }>("../../../units/*/Screen.svelte", { eager: true });
@@ -48,6 +50,10 @@
       return result;
     } catch (e) { fault = (e as Error).message; }
   };
+  async function skip(on: boolean) {
+    fault = "";
+    try { const { status } = await send("skip", { skip: on }); if (unit) unit = { ...unit, status }; await refresh(); } catch (e) { fault = (e as Error).message; }
+  }
   const live: ScreenProps["live"] = async (name, input, each) => {
     fault = "";
     try { await track(lines(`${base}/live/${name}`, input, each)); } catch (e) { fault = (e as Error).message; }
@@ -65,11 +71,13 @@
       <header>
         <div class="top"><p class="path">
           {#if home}<a href="#/{course.id}/module/{home.id}">{home.title}</a><svg viewBox="0 0 8 12" aria-hidden="true"><path d="m2 2 4 4-4 4" /></svg>{/if}
-          <span><Glyph type={unit.type} size={16} />{unit.label}</span>
+          <span><Glyph type={unit.type} size={16} />{unit.label}{unit.status === "skipped" ? ", skipped" : unit.optional ? ", optional" : ""}</span>
         </p>
-        {#if summary}<Reset {course} kind="unit" name={unit.title} units={[summary]} used={touched || summary.used} before={shut} after={anew} />{/if}</div>
+        <div class="also">{#if unit.optional && unit.status !== "done" && unit.status !== "review"}<Skip skipped={unit.status === "skipped"} onskip={skip} />{/if}
+        {#if summary && unit.status !== "skipped"}<Reset {course} kind="unit" name={unit.title} units={[summary]} used={touched || summary.used} before={shut} after={anew} />{/if}</div></div>
         <h1>{unit.title}</h1>
       </header>
+      {#if unit.missing}<div class="slip alert lacks"><h2>{unit.missing.title}</h2><Markdown text={unit.missing.detail} /><p>This unit needs it{#if unit.optional}, and can be skipped{/if}. <a href="#/{course.id}/checks">Open Setup and checks</a></p></div>{/if}
       {#if unit.check.state !== "passed"}
         <div class="gap md">
           {#if unit.check.state === "failed"}
@@ -88,7 +96,7 @@
 <nav class={["turn", { over }]} aria-label="Previous and next unit">
   {#if before}<a class="back" href="#/{course.id}/unit/{before.id}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M12 7H3M6.500 3 2.500 7l4 4" /></svg><span><small>Previous</small>{before.title}</span></a>{:else}<span></span>{/if}
   <p role="status">{#if over}<i class={unit?.status}></i>{{ done: "Finished", review: "Set aside for review", skipped: "Skipped" }[unit?.status as string]}{/if}</p>
-  {#if after}<Patch done={over} cord={part?.cord ?? "var(--own)"} />{/if}
+  {#if after}<Patch done={over} skipped={unit?.status === "skipped"} cord={part?.cord ?? "var(--own)"} />{/if}
   {#if after}<a class={["button", { main: over }]} href="#/{course.id}/unit/{after.id}"><span class="long">Next: {after.title}</span></a>
   {:else}<a class={["button", { main: over }]} href="#/{course.id}">Course map</a>{/if}
 </nav>
@@ -97,6 +105,7 @@
   .sheet { min-height: calc(100vh - var(--top) - 72px); background: var(--pn); padding: 30px clamp(18px, 3vw, 48px) 48px; view-transition-name: work }
   article.panel { background: none; box-shadow: none; padding: 0; border-radius: 0; max-width: 800px; margin-inline: auto; container-type: inline-size } article.broad { max-width: 1480px }
   .top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; min-height: 36px } .path { display: flex; align-items: center; gap: 9px; font-size: 15px; color: var(--mut) } .path a { color: inherit; padding-block: 1px; text-underline-offset: 3px } .path svg { width: 7px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round } .path span { display: inline-flex; align-items: center; gap: 7px }
+  .also { display: flex; flex-wrap: wrap; align-items: center; margin-left: auto } .lacks { display: grid; gap: 8px; margin-top: 20px } .lacks h2 { font-size: 18px }
   .body { margin-top: 20px } .fault { margin-top: 20px; position: sticky; bottom: 88px; z-index: 4 }
   .turn { position: sticky; z-index: 5; bottom: 0; display: flex; align-items: center; gap: 18px; min-height: 72px; padding: 8px clamp(14px, 3vw, 48px); background: linear-gradient(var(--key), var(--pn2)); box-shadow: 0 -1px var(--line), 0 -8px 22px #0b10131a; view-transition-name: turn }
   .back { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px 0 4px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.3; font-weight: 540 } .back:hover { background: light-dark(#0b10130f, #ffffff12) } .back svg { flex: none; width: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round } .back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } small { display: block; font-size: 13px; font-weight: 400; color: var(--mut) }

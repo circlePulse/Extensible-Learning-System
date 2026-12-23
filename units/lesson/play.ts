@@ -30,6 +30,16 @@ const play: Player = async (page, unit, t) => {
       const text = await said("style");
       t.expect(b.advice ? b.advice.every((a: string) => text.includes(a)) : text.includes("no advice"), `block ${i + 1}: the linter says what was promised`, text);
     }
+    if (b.actions.includes("watch")) {
+      await block.locator("[data-action=watch]").click();
+      const text = await said("watch");
+      t.expect(text.includes(b.finds ?? "found no hidden mistake"), `block ${i + 1}: the slow run says what was promised`, text);
+    }
+    if (b.actions.includes("expand")) {
+      await block.locator("[data-action=expand]").click();
+      const text = (await said("expand")).replace(/\s+/g, " ");
+      t.expect(b.expands.every((e: string) => text.includes(e)), `block ${i + 1}: the expanded code is shown`, text);
+    }
     if (b.actions.includes("format")) {
       await block.locator("[data-action=format]").click();
       const text = await said("format");

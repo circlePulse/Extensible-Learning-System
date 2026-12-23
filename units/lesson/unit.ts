@@ -12,7 +12,7 @@ import { z } from "zod";
 type Block =
   | { type: "prose"; text: string }
   | { type: "code"; path: string; code: string; actions: "run"[]; outcome: Outcome }
-  | { type: "program"; files: SourceFile[]; actions: ("run" | Tool)[]; args?: string[]; typed?: string; outcome: Outcome; failing?: string[]; messy?: true; advice?: string[] }
+  | { type: "program"; files: SourceFile[]; actions: ("run" | Tool)[]; args?: string[]; typed?: string; outcome: Outcome; failing?: string[]; messy?: true; advice?: string[]; finds?: string; expands?: string[] }
   | { type: "diagram"; diagram: Diagram } & Partial<Traced> // with "code" it is shown beside its program
   | { type: "callout"; tone: "note" | "warning" | "contrast" | "rule"; text: string }
   | { type: "check"; question: Question };
@@ -44,8 +44,11 @@ const lesson: UnitType<Lesson> = {
         failing: k.z.array(k.z.string()).min(1).optional(), // its own tests that fail, by name
         messy: k.z.literal(true).optional(), // the formatter has something to do
         advice: k.z.array(k.z.string()).min(1).optional(), // what the linter has to notice, by the name of the rule
+        finds: k.z.string().min(1).optional(), // words from the hidden mistake that "watch" has to find
+        expands: k.z.array(k.z.string()).min(1).optional(), // pieces of code that "expand" has to show
       }).refine(b => b.actions.includes("run") || (b.args === undefined && b.typed === undefined), "args and typed need the action run")
-        .refine(b => b.actions.includes("test") || !b.failing, "failing needs the action test").refine(b => b.actions.includes("format") || !b.messy, "messy needs the action format").refine(b => b.actions.includes("style") || !b.advice, "advice needs the action style"),
+        .refine(b => b.actions.includes("test") || !b.failing, "failing needs the action test").refine(b => b.actions.includes("format") || !b.messy, "messy needs the action format").refine(b => b.actions.includes("style") || !b.advice, "advice needs the action style")
+        .refine(b => b.actions.includes("watch") || !b.finds, "finds needs the action watch").refine(b => b.actions.includes("expand") === !!b.expands, "expand and expands go together"),
       k.z.strictObject({ type: k.z.literal("diagram"), path: k.z.string().optional(), code: k.z.string().optional(), ...k.traced, diagram: k.diagram })
         .refine(k.oneFate, "give outcome or notRun, not both").refine(b => b.code !== undefined || !(b.outcome || b.notRun || b.path), "path, outcome and notRun need code")
         .refine(b => b.code === undefined || !(b.diagram as Diagram).program, "the diagram already has the code beside it, so it needs no program of its own"),
@@ -122,6 +125,14 @@ const lesson: UnitType<Lesson> = {
           const r = await c.runner.style({ files: b.files }), found = [...new Set(r.advice.map(d => d.code))], missing = (b.advice ?? []).filter(a => !found.includes(a));
           c.expect(r.state === "ok" && !missing.length && !!found.length === !!b.advice, `${label}: the linter ${b.advice ? "notices what the lesson says" : "has nothing to say"}`, r.problem?.detail ?? r.diagnostics[0]?.message ?? `it names: ${found.join(", ") || "nothing"}`);
         }
+      }
+      if (b.type === "program" && b.actions.includes("watch")) {
+        const r = await c.runner.watch({ files: b.files, args: b.args, stdin: b.typed }), said = r.findings.map(d => d.rendered).join("\n");
+        c.expect(b.finds ? r.state === "found" && said.includes(b.finds) : r.state === "ok", `${label}: ${b.finds ? "the slow run finds what the lesson says" : "the slow run finds nothing"}`, r.problem?.detail ?? `${r.state} ${said || r.output}`);
+      }
+      if (b.type === "program" && b.expands) {
+        const r = await c.runner.expand({ files: b.files }), flat = (s: string) => s.replace(/\s+/g, " "), missing = b.expands.filter(e => !flat(r.code).includes(flat(e)));
+        c.expect(r.state === "ok" && !missing.length, `${label}: the expanded code shows what the lesson says`, r.problem?.detail ?? r.diagnostics[0]?.message ?? `it lacks: ${missing.join(" and ")}\n${r.code}`);
       }
       if (b.type === "diagram") await checkDiagram(c, b.diagram, `${label} diagram`, program(b));
     }

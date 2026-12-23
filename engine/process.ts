@@ -24,19 +24,21 @@ type Look = { memory: number; worked: number; ready: boolean };
 
 // Asks the system about a running program: megabytes in use, seconds of processor time, and whether it is ready to go
 // on (true) or waiting for something (false). Gives nothing if the system does not say.
-const look = (pid: number) => new Promise<Look | undefined>(resolve => execFile("ps", ["-o", "rss=,time=,stat=", "-p", String(pid)], (_, out) => {
-  const [memory, time, state] = (out ?? "").trim().split(/\s+/);
-  if (!state || !/^[\d:.-]+$/.test(time)) return resolve(undefined);
-  const [clock, days = "0"] = time.split("-").reverse(); // [[days-]hours:]minutes:seconds
-  resolve({ memory: Number(memory) / 1024, worked: clock.split(":").reduce((sum, part) => sum * 60 + Number(part), 0) + Number(days) * 86400, ready: /^[RTU]/.test(state) });
+// With "family", it asks about everything that the program started as well, and gives the memory of the largest.
+const look = (pid: number, family = false) => new Promise<Look | undefined>(resolve => execFile("ps", ["-o", "pgid=,rss=,time=,stat=", ...family ? ["-A"] : ["-p", String(pid)]], { maxBuffer: 8 * 1024 * 1024 }, (_, out) => {
+  const all = (out ?? "").trim().split("\n").map(l => l.trim().split(/\s+/)).filter(([group, , time, state]) => state && /^[\d:.-]+$/.test(time) && (!family || Number(group) === pid));
+  if (!all.length) return resolve(undefined);
+  const seconds = (time: string) => { const [clock, days = "0"] = time.split("-").reverse(); return clock.split(":").reduce((sum, part) => sum * 60 + Number(part), 0) + Number(days) * 86400; }; // [[days-]hours:]minutes:seconds
+  resolve({ memory: Math.max(...all.map(([, memory]) => Number(memory) / 1024)), worked: all.reduce((sum, [, , time]) => sum + seconds(time), 0), ready: all.some(([, , , state]) => /^[RTU]/.test(state)) });
 }));
 
 // "seconds" is how long the program may work. On a busy computer it may not have had its turn by then, so a program
 // that has hardly worked gets more time before it counts as stuck.
 // "onStart" makes it a program that somebody uses: its input stays open, and it may wait for them as long as it likes.
 // Only the time it really works counts then.
+// "family" is for a program that lets others do the work: what those use counts too.
 export function run(command: string, args: string[], o: {
-  cwd: string; env?: NodeJS.ProcessEnv; seconds: number; megabytes?: number; stdin?: string; signal?: AbortSignal; limit?: number;
+  cwd: string; env?: NodeJS.ProcessEnv; seconds: number; megabytes?: number; family?: boolean; stdin?: string; signal?: AbortSignal; limit?: number;
   onOutput?: (text: string, from: "out" | "err") => void; onStart?: (keys: Keys) => void;
 }): Promise<Finished> {
   return new Promise(resolve => {
@@ -54,7 +56,7 @@ export function run(command: string, args: string[], o: {
     };
     const passed = () => (performance.now() - started) / 1000;
     const watch = async () => {
-      const late = passed() >= o.seconds, now = late || o.megabytes ? await look(child.pid!) : undefined;
+      const late = passed() >= o.seconds, now = late || o.megabytes ? await look(child.pid!, o.family) : undefined;
       if (settled || end !== "exited" || child.exitCode !== null) return;
       if (now && o.megabytes && now.memory > o.megabytes) return kill("too-much-memory");
       if (late && (o.onStart ? now && now.worked >= o.seconds : !now || now.worked >= o.seconds * .6)) return kill("timed-out");

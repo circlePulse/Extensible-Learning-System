@@ -59,7 +59,13 @@ export type TrialReport = {
 export type FormatReport = { state: "ok" | "broken" | "problem"; files: CodeFile[]; at?: string; skipped?: { path: string; by: string }[]; problem?: Problem };
 export type StyleReport = { state: "ok" | "build-failed" | "problem"; diagnostics: Diagnostic[]; advice: Diagnostic[]; unknown: string[]; problem?: Problem }; // unknown: rules that the linter does not have
 
-export type Tool = { name: string; ok: boolean; found?: string; needed: string; fix?: string; some?: boolean; busy?: boolean }; // some: only some units need it. busy: it is being fetched
+// A slow run that notices mistakes which an ordinary run lets pass. by: the tool that does it. "failed" = the tests
+// or the program went wrong in the ordinary way. "cannot" = the program does something that the tool can't follow.
+export type WatchReport = { state: "ok" | "found" | "failed" | "cannot" | "too-slow" | "too-much" | "build-failed" | "problem"; by: string; findings: Diagnostic[]; diagnostics: Diagnostic[]; output: string; seconds?: number; problem?: Problem };
+// the code that the compiler works with once everything that writes code has done so
+export type ExpandReport = { state: "ok" | "build-failed" | "problem"; diagnostics: Diagnostic[]; code: string; problem?: Problem };
+
+export type Tool = { name: string; ok: boolean; found?: string; needed: string; fix?: string; some?: boolean; optional?: boolean; busy?: boolean }; // some: only some units need it. optional: and those can be skipped. busy: it is being fetched
 export type Setup = { ok: boolean; version: string; tools: Tool[] };
 
 export type Job = {
@@ -101,6 +107,10 @@ export interface Runner {
   format?(files: CodeFile[], options: unknown, workFolder: string, trusted?: string[]): Promise<FormatReport>; // trusted = the only files whose settings count. All of them, if not given
   // rules: look for nothing but these, whatever the code or this computer says about them
   style?(job: Job & { rules?: string[] }, options: unknown, workFolder: string): Promise<StyleReport>;
+  // Without tests, it is the program itself that runs. This needs a tool that not everybody has
+  watch?(job: Job & { tests?: CodeFile[]; orders?: number }, options: unknown, workFolder: string): Promise<WatchReport>;
+  watchMissing?(): Promise<Problem | undefined>; // how to get that tool, if it is not there
+  expand?(job: Job, options: unknown, workFolder: string): Promise<ExpandReport>;
   libraries?: {
     entry: z.ZodType; // how a course names one library
     lockFile: string;
@@ -132,7 +142,7 @@ export interface DiagramKind {
 }
 
 // what the units of a course need besides the language itself
-export type Needs = { format?: boolean; style?: boolean; libraries?: Libraries };
+export type Needs = { format?: boolean; style?: boolean; watch?: boolean; libraries?: Libraries };
 
 export type Attempt = { action: string; data: any; at: string };
 
@@ -145,7 +155,10 @@ export type BoundRunner = {
   format(files: CodeFile[], trusted?: string[]): Promise<FormatReport>;
   offers?(files: CodeFile[]): string[];
   style(job: Job & { rules?: string[] }): Promise<StyleReport>;
+  watch(job: Job & { tests?: CodeFile[]; orders?: number }): Promise<WatchReport>;
+  expand(job: Job): Promise<ExpandReport>;
   for(unit: Unit): BoundRunner; // the same, with the libraries that this unit uses
+  missingFor(unit: Unit): Promise<Problem | undefined>; // an optional tool that this unit needs and this computer does not have
   librariesMissing(): Promise<Problem | undefined>; // waits until they are ready, or says why they can't be
   projectFiles(name: string): CodeFile[];
   diagramProblems(diagram: Diagram, code?: string): string[];
@@ -184,7 +197,7 @@ export interface UnitType<U = any> {
   actions: Record<string, Action<U>>;
   live?: Record<string, Live<U>>;
   mayAddLibraries?: true; // learners may bring in others than the course's own
-  needs?(unit: U): ("format" | "style")[]; // tools besides the language itself
+  needs?(unit: U): ("format" | "style" | "watch" | "expand")[]; // tools besides the language itself
   finished(unit: U, attempts: Attempt[]): boolean;
   task?(unit: U, record: any): string | undefined; // what the learner was asked to do, as Markdown, for an answer they set aside. Nothing when that part of the unit is gone
   check(unit: U, context: CheckContext): Promise<void>;

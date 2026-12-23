@@ -16,7 +16,8 @@
   import Solutions from "../../engine/app/parts/Solutions.svelte";
   import Tests from "../../engine/app/parts/Tests.svelte";
   import Versions from "../../engine/app/parts/Versions.svelte";
-  import { toolNames, toolsBusy } from "../../engine/app/tools.ts";
+  import Watched from "../../engine/app/parts/Watched.svelte";
+  import { toolNames, toolsBusy, toolsSay } from "../../engine/app/tools.ts";
   import type { Help as Answer, Tool } from "../../engine/assist.ts";
   import { problemOf, unfit, type Verdict } from "../../engine/code-task.ts";
   import type { SourceFile } from "../../engine/types.ts";
@@ -38,7 +39,7 @@
     ...(unit.view.tests as SourceFile[]).map(f => ({ path: f.path, content: f.content, readonly: true, note: "tests" })),
   ]);
   const problem = $derived(verdict && problemOf(verdict));
-  const diagnostics = $derived(verdict ? [...(verdict.tests ?? verdict.run)?.diagnostics ?? [], ...verdict.own?.diagnostics ?? [], ...verdict.style?.advice ?? []] : help?.tool === "test" ? help.tests.diagnostics : help?.tool === "style" ? [...help.style.diagnostics, ...help.style.advice] : []);
+  const diagnostics = $derived(verdict ? [...(verdict.tests ?? verdict.run)?.diagnostics ?? [], ...verdict.own?.diagnostics ?? [], ...verdict.watched?.diagnostics ?? [], ...verdict.watched?.findings ?? [], ...verdict.style?.advice ?? []] : help?.tool === "test" ? help.tests.diagnostics : help?.tool === "style" ? [...help.style.diagnostics, ...help.style.advice] : help?.tool === "watch" ? [...help.watch.diagnostics, ...help.watch.findings] : help?.tool === "expand" ? help.expand.diagnostics : []);
   const unstyled = $derived(!!verdict?.style && !verdict.passed && !verdict.problem); // it works, and only the style is missing
   const now = $derived(JSON.stringify(files)), stale = $derived(!!(verdict || help) && judged !== now); // a result belongs to the code that was sent
   const changed = $derived(JSON.stringify(files) !== JSON.stringify(editable));
@@ -91,7 +92,7 @@
     <div class={["results", { stale }]} data-verdict={busy ? "busy" : help ? "helped" : !verdict ? "none" : verdict.problem ? "problem" : verdict.passed ? "passed" : "failed"}>
       {#if busy || (!verdict?.problem && (!help || stale))}
         <Display verdict={busy ? "busy" : help ? "old" : !verdict ? "none" : verdict.passed ? "passed" : "failed"} stale={stale && !busy} title={busy || !verdict ? "" : verdict.passed ? "Correct" : "Not yet"}>
-          {#if busy}<p>{busy === "format" ? "Tidying up your code" : busy === "style" ? "Asking the linter about your code" : "Compiling and testing your code"}</p>
+          {#if busy}<p>{busy === "check" ? unit.view.watched ? "Testing your code, and then watching every step of it" : "Compiling and testing your code" : toolsSay[busy as Tool]}</p>
           {:else if !verdict && !help}<p>Your code is compiled and tested on this computer. The results appear here. Command and Enter also checks it.</p>
           {:else if stale}<p>You changed the code since this result.</p>
           {:else if unstyled}<p>It works. Only the style is not there yet.</p>{/if}
@@ -102,6 +103,7 @@
           {#if problem}<Report {problem} />{/if}
           {#each verdict.differences as d}<p><Markdown inline text={d} /></p>{/each}
           {#if verdict.own && !problem}<Versions own={verdict.own} path={unit.view.ownTests.path} />{/if}
+          {#if verdict.watched && !problem}<div><Watched report={verdict.watched} judged /></div>{/if}
           {#if !unstyled}{@render tests()}{/if}
           {#if verdict.style?.untidy.length}<p>Not formatted yet: {verdict.style.untidy.join(", ")}. The button Format does it for you.</p>{/if}
           {#each verdict.style?.skipped ?? [] as s (s.path)}<p>{s.path} tells the formatter to leave some of it alone. Take out <code>{s.by}</code>, and then press Format.</p>{/each}
@@ -110,7 +112,7 @@
           {#if unstyled}{@render tests()}{/if}
           {#if !verdict.passed && !verdict.problem && !stale && unit.status !== "done"}<div><Dispute onsend={dispute} /></div>{/if}
         </div>
-      {:else if help}<section class="detail" aria-label="Result"><h2 class="result-name">{toolNames[help.tool]}</h2><Help {help} /></section>{/if}
+      {:else if help}<section class="detail" aria-label="Result"><h2 class="result-name">{toolNames[help.tool]}</h2><Help {help} {language} /></section>{/if}
     </div>
   </div>
 </div>

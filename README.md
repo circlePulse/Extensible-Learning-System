@@ -16,6 +16,8 @@ You need three things:
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
    ```
 
+A few optional units look for hidden mistakes with Miri, a tool of about 700 MB. The app says so when you get there, and how to install it. You can skip these units, and everything else works without it.
+
 Then download the player and the course next to each other, and start:
 
 ```sh
@@ -52,6 +54,7 @@ A wrong verdict is worse than none, so nothing is graded by comparing your code 
 - **Nothing that can vary counts.** Whether a value is the same one or a copy is followed from the moment it is made, not guessed from its address in memory. Tests that look at addresses, spare room or the clock are refused.
 - **Luck does not pass.** Every test runs 12 times, each time in a fresh folder.
 - **Your own tests are tried on real code.** In a task that asks you to write tests, they have to accept every right version of the code and catch every broken one. A test counts as catching a version when it fails on it in all 12 runs. Running out of time or ending the whole program does not count, and a test that refuses a right version catches nothing.
+- **A hidden mistake counts where the task says so.** Some code passes every test and still uses memory that it gave back, or never gives it back. An exercise can run tests of its own once more, slowly, with a tool that sees this. It happens after the ordinary tests, and the tool's own message says what it found. If the tool is not installed, the answer is not judged.
 - **Style comes last.** Where a task asks for it, the formatter and the named rules of the linter are only looked at once the code works, and the result says so. If a newer version of these tools no longer accepts the course's own answers, nobody's style is judged.
 - **Your computer is not your mistake.** A full disk, a broken installation, a crash of the compiler or a computer that is too busy is reported as a problem with the setup, and never counted as a wrong answer.
 
@@ -63,6 +66,7 @@ Each course is also checked against itself before you see it:
 - At least 10 more right answers and 10 more wrong ones are tried on every coding task. They are best written by someone who knows the task and has not seen the tests.
 - Where the learner writes the tests, every broken version needs a listed wrong answer that misses only that one. So each of them is known to matter. All versions have to offer the same functions, types and traits, because a good test may use any of them. The check points out where they seem not to.
 - Where a task asks for style, every rule needs a listed wrong answer that breaks only that one. A rule with an old or misspelled name can't have one.
+- Where an exercise looks for hidden mistakes, one listed wrong answer has to pass every ordinary test and be caught only by the slow run.
 - The code in lessons has to do what the text says, and predictions have to match the real compiler.
 - Every step of a memory diagram has to follow the rules of the language. Two loans of the same part, a length that does not fit or a value that changes while it is only lent to look at is a mistake.
 - **A memory diagram is compared with its program while it runs.** The check runs a copy of the program that writes down, after every statement, which variables there are, what is in them, where every pointer leads and which blocks were freed. Each step of the picture has to be a moment of that run, in the right order. So a mistyped number, an arrow to the wrong place or a block that is freed one line too early is found, and so is a variable that the picture leaves out.
@@ -76,6 +80,7 @@ A unit that has not passed, or that was changed since, is held back.
 
 - Code that goes wrong once in many thousands of runs, such as threads that rarely get in each other's way, can pass all 12.
 - A test can only try some inputs. An answer that is wrong for one rare input gets through if no test uses an input like it.
+- The slow run sees only what its tests go through, and only as many orders of the threads as the exercise asks for. It does not notice a leak that is kept in a `static`, or two overlapping parts of a list that nobody uses at the same time. It can't follow code that starts other programs, or that calls most functions of C.
 - Code that replaces the memory allocator of the whole program cannot be used in a task that asks for the same value back. The app says so when it does not compile.
 
 **I think my answer is right** is there for a mistake nobody has found yet. It saves your code and lets you move on, and the answer then belongs in the course as one more to try.
@@ -109,7 +114,7 @@ Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A R
 
 ### Programs to use
 
-A lesson can hold a `program` of several files. `actions` lists its buttons: `run`, `test` for the tests that come with it, `format` and `style`.
+A lesson can hold a `program` of several files. `actions` lists its buttons: `run`, `test` for the tests that come with it, `format`, `style`, `watch` and `expand`.
 
 ```json
 { "type": "program", "actions": ["run", "test"], "args": ["Ann"], "typed": "hello\n",
@@ -118,6 +123,8 @@ A lesson can hold a `program` of several files. `actions` lists its buttons: `ru
 ```
 
 With `args` the learner can change the arguments, and with `typed` they can type into the program while it runs. The course check uses both as they stand here. A program may wait for its user as long as it likes, and only a minute of real work ends it. An `outcome` can name an `exitCode`. If something is meant to be wrong, say so: `failing` names the tests that fail, `"messy": true` says that the formatter has something to do, and `advice` lists the rules that the linter has to name.
+
+`watch` is the button **Deep check**, which runs the program slowly and looks for hidden mistakes. If there is one, `finds` holds words from its message, such as `"finds": "Data race"`. Without `finds` there must not be any. `expand` is the button **Expand code**, which shows what the macros of the program become. It always comes with `expands`, a list of pieces of code that have to be in there.
 
 Exercises and projects can have the buttons too, as `"tools": ["test", "format", "style"]`. They help and never judge. A project with `run` has a **Run** button with arguments and typed input.
 
@@ -135,6 +142,16 @@ In an exercise or a milestone with `ownTests`, the learner writes the tests, in 
 The learner sees "Broken version 1", and the title and the reason only once the unit is finished.
 
 An exercise can also ask for style: `"style": { "rules": ["clippy::needless_return"], "formatted": true }`. Only the rules that you name count.
+
+For hidden mistakes, add tests that run once more under the slow run: `"watched": { "tests": [{ "path": "tests/memory.rs", "from": "code/keep/memory.rs" }] }`. Keep them small, because the slow run takes many times as long and has only a minute. The check refuses an exercise whose right answers need more than 15 seconds.
+
+Threads take their turns in one order, unless `"orders": 8` stands beside `tests`. Then eight orders are tried, always the same ones. Short threads are often over before the next one starts, so let the test start them, make them wait for each other at a `Barrier`, and go round 25 times or more.
+
+### Units that can be skipped
+
+A unit with `"optional": true` has a button **Skip this unit**. A module counts as finished when every unit is finished or skipped, and a skipped unit can be taken up again at any time. Every unit that uses `watch` or `watched` should be optional, because not everybody has the tool for it. `expand` needs nothing that has to be installed.
+
+`npm run check` can't check such a unit on a computer without the tool. It says so, and keeps the record of a unit that passed before and has not changed. A unit without a record stays held back.
 
 ### Outside libraries
 
@@ -185,7 +202,7 @@ New kinds are folders, and they are picked up without changing the engine.
 
 - **A unit type** is `units/<name>/`: `unit.ts` describes its JSON, grades it and checks it, and `Screen.svelte` shows it. An `icon.svg` beside them becomes its sign in the unit list and on the map. A screen that needs the whole width says `export const wide = true`.
 - **A diagram** is `diagrams/<name>/`: `diagram.ts` describes one step, and `Drawing.svelte` draws it. It can also describe a `chart` that stays the same in every step, and list `problems` that make a picture meaningless. What a language guarantees belongs in its runner, as `diagramRules`, or as `evidence` that comes from its compiler or from running the program. A drawing that shows the program itself says `export const showsCode = true`. For cables that move, use `engine/app/ropes.svelte.ts`.
-- **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it. A formatter, a linter, trying out a learner's tests and outside libraries are optional parts of it.
+- **A language** is `runners/<name>/`: `runner.ts` builds, runs and tests code, and `editor.ts` colours it. A formatter, a linter, trying out a learner's tests, a slow run that finds hidden mistakes, expanding code and outside libraries are optional parts of it.
 - **A program that is used while it runs** is a `live` entry of a unit type. The engine starts it, passes on what is typed, and ends it when the page is left.
 - **The colours of dark mode** are a file in `engine/app/palettes/`, and `engine/app/main.ts` imports the one in use. `grey.css` is the first version, kept as an archive.
 

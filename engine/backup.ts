@@ -112,7 +112,8 @@ export function merge(before: Progress, brought: Progress): { progress: Progress
   const lately = (p: Progress) => p.attempts.reduce((t, a) => a.at > t ? a.at : t, "");
   const progress: Progress = {
     attempts: more.length ? [...mine.attempts, ...more].sort((a, b) => order(a.at, b.at)) : mine.attempts,
-    progress: both(mine.progress, theirs.progress, (m, t) => statuses.indexOf(t.status) > statuses.indexOf(m.status) ? t : m),
+    // the more settled one counts. Only whether a unit is skipped is up to what was decided last
+    progress: both(mine.progress, theirs.progress, (m, t) => m.status !== t.status && [m, t].every(x => ["started", "skipped"].includes(x.status)) ? (t.at > m.at ? t : m) : statuses.indexOf(t.status) > statuses.indexOf(m.status) ? t : m),
     drafts: both(mine.drafts, theirs.drafts, newer<Progress["drafts"][number]>("code", (m, t) => JSON.stringify(m.files) === JSON.stringify(t.files))),
     last: here.last === undefined || (file.last !== undefined && lately(file) > lately(here)) ? file.last : here.last,
     projects: both(mine.projects, theirs.projects, newer<Project>("project", sameFiles)),
