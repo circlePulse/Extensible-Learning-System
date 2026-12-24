@@ -72,6 +72,7 @@ A course can have any number of modules, units, variables or steps. Whatever rep
 - A lane or a pipe has a cord colour to tell it apart. Working, waiting, finished and stuck each have their own shape, and the list below a timeline says the same in words.
 - Words keep clear of cords, of other words and of what moves. `npm run play` refuses a picture where they meet.
 - In a memory diagram, every call is one plate with its name on top, and its variables are rows in it. The newest call of a thread is "running" and has the strong edge. Every other one is "waiting for" the call after it. Once all variables of the newest call have ended, nothing is said, because the picture can't tell whether it has returned. A call that returns leaves in one piece, with its rows and its words.
+- In a plate, lamps and jacks share one column at the right edge, the lamp centred over the jack. Every word beside them ends at the same line before that column, whether the row has a jack or not. A value that leaves no room for its jack sends it to the next line, never out of the column.
 - In a memory diagram, a cable that begins in a heap block runs beside the heap, each in a lane of its own, and is plugged in from the right. So it never crosses the text of another block.
 - When a picture doesn't fit, time scrolls inside it and follows the present. The page itself never scrolls sideways.
 - The key explains only what is somewhere in this picture.

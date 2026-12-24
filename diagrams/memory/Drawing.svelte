@@ -229,14 +229,13 @@
           {const { v: shown, kind, word } = $derived(slotFace(id, first))}
           <div class={["slot", shown.state, kind, { none: !now.slots.has(id) }]} data-slot={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
             <div class="plate">
-              <div class={["top", { wired: plan.ported.has(id) && !plan.toSlot.has(id) }]}><b>{shown.name}</b> <em data-widest={plan.widest.get(id)}>{word}</em>{#if shown.type}<span>{shown.type}</span>{/if}</div>
+              <div class="top"><b>{shown.name}</b> <em data-widest={plan.widest.get(id)}>{word}</em>{#if shown.type}<span>{shown.type}</span>{/if}</div>
               {#if !plan.rooms.has(id) || shown.value !== undefined}<div class="value">
                 {#if plan.toSlot.has(id)}<s class={["port", { taken: taken.has(id) }]} data-port={id}></s>{/if}
                 {#key shown.value}<span class="reading" in:change>{shown.value ?? ""}</span>{/key}
                 {#if plan.ported.has(id) && !plan.toSlot.has(id)}<span class="ptr">ptr<s class={["port", { taken: taken.has(id) }]} data-port={id}></s></span>{/if}
               </div>{/if}
               {#if plan.rooms.has(id)}
-                {const wired = $derived((shown.fields ?? []).some(f => plan.ported.has(f.id) && !plan.toSlot.has(f.id)))}
                 <div class="fields" style:--rooms={plan.rooms.get(id)}>
                   {#each shown.fields ?? [] as f (f.id)}
                     {const side = $derived(plan.toSlot.has(f.id))}
@@ -244,7 +243,7 @@
                       {#if side}<s class={["port", { taken: taken.has(f.id) }]} data-port={f.id}></s>{/if}
                       {#if f.name}<em>{f.name}</em>{/if}
                       {#if f.state}<small>{f.state === "moved" ? "moved" : "not used"}</small>{:else}{#key f.value}<span class="reading" in:change>{f.value ?? ""}</span>{/key}{/if}
-                      {#if plan.ported.has(f.id) && !side}<s class={["port", { taken: taken.has(f.id) }]} data-port={f.id}></s>{:else if wired}<s class="gap"></s>{/if}
+                      {#if plan.ported.has(f.id) && !side}<s class={["port", { taken: taken.has(f.id) }]} data-port={f.id}></s>{:else}<s class="gap"></s>{/if}
                     </div>
                   {/each}
                 </div>
@@ -292,9 +291,11 @@
   /* Every call is one plate, and its variables are rows in it. A row is there from the start, and dark until its variable exists. */
   .frame { position: relative; border-radius: 9px; background: linear-gradient(var(--key), var(--key2)); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132e, #ffffff1c), 0 4px 0 light-dark(#a9b2b5, #0c0e0f), 0 8px 14px #0b10131f; transition: opacity .3s, translate .4s var(--out), box-shadow .3s }
   .frame + .frame { margin-top: 15px } .frame:last-child { margin-bottom: 12px } .running { box-shadow: inset 0 1px var(--shine), 0 0 0 2px light-dark(#1c2022, #d7dddb), 0 5px 0 light-dark(#a9b2b5, #0c0e0f), 0 8px 14px #0b10131f } .frame.none { opacity: 0; translate: -18px 0 }
+  /* Lamps and jacks share a column at the right edge, 21px wide, and every word beside them ends 7px before it. */
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; padding: 8px 11px 7px } .head b { font: 640 15px/21px var(--fm); font-stretch: 88%; overflow-wrap: anywhere } .call { font: 500 13px/21px var(--fm); font-stretch: 82%; white-space: nowrap }
-  .does { display: grid; margin-left: auto; font: 430 13px/21px var(--f); color: var(--mut); text-align: right } .does > * { grid-area: 1 / 1; padding-left: 16px; overflow-wrap: anywhere } .does code { font-size: 13px } .room { visibility: hidden } /* so that nothing moves when the word changes */
-  .now { transition: color .3s } .now:not(:empty)::before { content: ""; display: inline-block; width: 9px; height: 9px; margin: 0 7px 0 -16px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: 0 0 9px #27b56600; transition: background .3s, box-shadow .3s }
+  .does { display: grid; margin-left: auto; font: 430 13px/21px var(--f); color: var(--mut); text-align: right } .does > * { position: relative; grid-area: 1 / 1; padding-right: 28px; overflow-wrap: anywhere } .does code { font-size: 11.3px } .room { visibility: hidden } /* so that nothing moves when the word changes */
+  /* The letters of the code font are taller, so at 11.3px they look as big as the 13px words beside them. */
+  .now { transition: color .3s } .now:not(:empty)::before { content: ""; position: absolute; right: 5.5px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: 0 0 9px #27b56600; transition: background .3s, box-shadow .3s }
   .running .now { color: var(--ink) } .running .now::before { background: #27b566; box-shadow: 0 0 9px #27b56699 }
 
   .slot { --lit: var(--own); position: relative; min-height: 58px; box-shadow: inset 0 1px var(--line) }
@@ -304,13 +305,13 @@
   .plate::before { content: ""; position: absolute; z-index: -1; inset: 1px 0 0; border-radius: inherit; background: repeating-linear-gradient(-45deg, #0000 0 7px, light-dark(#0b10130d, #ffffff0a) 7px 8.5px); opacity: 0; transition: opacity .3s } /* the stripes of a variable that was moved */
   .moved .plate::before { opacity: 1 } .plate > *, .top b, .reading { transition: opacity .3s, text-decoration-color .3s }
   /* The word for the state stands at the right. What doesn't fit beside it, such as a long type, goes on a line of its own. */
-  .top { display: flow-root; font: 430 13px/1.45 var(--fm); font-stretch: 80% } .wired { padding-right: 28px }
+  .top { display: flow-root; font: 430 13px/1.45 var(--fm); font-stretch: 80% }
   .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88%; text-decoration: line-through 1.5px #0000 } .top span { display: inline-block; color: var(--mut); overflow-wrap: anywhere }
-  .top em { float: right; margin-left: 7px; font: 560 13px/23px var(--f); text-align: right; white-space: nowrap }
-  .top em[data-widest]::after { content: attr(data-widest); display: block; height: 0; padding-left: 16px; visibility: hidden } /* so that nothing moves when the word changes */
-  .top em:not(:empty)::before { content: ""; display: inline-block; margin-right: 6px; vertical-align: -1px; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
+  .top em { position: relative; float: right; margin-left: 7px; font: 560 13px/23px var(--f); text-align: right; white-space: nowrap }
+  .top em[data-widest] { padding-right: 28px } .top em[data-widest]::after { content: attr(data-widest); display: block; height: 0; visibility: hidden } /* so that nothing moves when the word changes */
+  .top em:not(:empty)::before { content: ""; position: absolute; right: 5.5px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
   .owns .top em::before { background: var(--own); box-shadow: 0 0 9px #ff5f1f99 } .shared .top em::before, .exclusive .top em::before { background: #4b8df5; box-shadow: 0 0 9px #4b8df599 }
-  .value { display: flex; gap: 10px; align-items: center; font: 430 13px/1.5 var(--fm); font-stretch: 80%; min-height: 24px } .value .ptr { margin-left: auto; white-space: nowrap; color: var(--mut) }
+  .value { display: flex; gap: 10px; align-items: center; font: 430 13px/1.5 var(--fm); font-stretch: 80%; min-height: 24px } .value:has(.ptr) { flex-wrap: wrap; row-gap: 0 } .value .ptr { margin-left: auto; white-space: nowrap; color: var(--mut) }
   .port { display: inline-block; flex: none; width: 21px; height: 21px; margin-left: 7px; vertical-align: -6px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.6px, #24292b 5px 5.2px, #98a3a7 5.8px 7.8px, #69757a 8.4px 10px, #0000 10.5px) } .value > .port { margin-left: -2px }
   .moved, .dropped { --lit: var(--mut) } .shared, .exclusive { --lit: #4b8df5 } .moved .top b, .moved .reading { opacity: .62 } .moved .top b { text-decoration-color: currentColor }
   .dropped .plate > * { opacity: .6 }
@@ -334,7 +335,7 @@
   /* the parts of one variable sit side by side in its plate */
   .fields { min-height: calc(var(--rooms) * 34px); margin: 3px -11px -8px; border-top: 1px solid var(--line); border-radius: inherit; background: light-dark(#0b101308, #0000001f) }
   .field { display: flex; gap: 10px; align-items: center; height: 34px; padding: 0 11px; font: 430 13px/1.3 var(--fm); font-stretch: 80% } .field + .field { border-top: 1px solid var(--line) }
-  .field em { font-style: normal; color: var(--mut); text-decoration: line-through #0000; transition: opacity .3s, text-decoration-color .3s } .field .reading, .field small { margin-left: auto; white-space: nowrap } .field small { font: 13px/1 var(--f); color: var(--mut) } .field .port, .gap { margin-left: 0 } .gap { flex: none; width: 21px } .field .port:first-child { margin-left: -2px }
+  .field em { font-style: normal; color: var(--mut); text-decoration: line-through #0000; transition: opacity .3s, text-decoration-color .3s } .field .reading, .field small { margin-left: auto; white-space: nowrap } .field small { font: 13px/1 var(--f); color: var(--mut) } .field .port, .gap { margin-left: -3px } .gap { flex: none; width: 21px } .field .port:first-child { margin-left: -2px }
   .field.unused { background: repeating-linear-gradient(-45deg, #0000 0 5px, light-dark(#0b101310, #ffffff0d) 5px 6.5px); box-shadow: inset 0 1px 3px light-dark(#0b101326, #0008) } .field.moved em { text-decoration-color: currentColor; opacity: .62 }
   .block.none { opacity: 0 } .none u, .freed u { opacity: 0; scale: .3 }
   .cells em, .cells .port { transition: opacity .3s } .freed em { opacity: 0 } .freed .port { opacity: .3 } .taken { background: none }
@@ -345,7 +346,7 @@
   @media (max-width: 640px) { .stage { padding: 12px 10px 12px 34px; gap: 0 26px } .heap { margin: -12px -10px -12px -14px; padding: 12px 10px 12px 14px } .plate { padding-inline: 8px } .head { padding-inline: 8px } .value { gap: 5px } .top span { display: none } .cells i { font-size: 15px; min-height: 36px } }
   /* in a narrow column, a heap with cables beside it gets more of the width */
   @container drawing (max-width: 540px) {
-    .wired { padding-right: 15px } .top, .top em { font-stretch: 76% } .top em { margin-left: 5px } .top em:not(:empty)::before { margin-right: 4px } .top em[data-widest]::after { padding-left: 14px }
+    .top, .top em { font-stretch: 76% } .top em { margin-left: 5px }
     .stage:has(.woven) { --lane: 10px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) } .woven { --beside: calc(12px + var(--lanes) * var(--lane)) } .woven .named { padding: 0 9px; gap: 4px; font-stretch: 75% }
     .value .reading { text-wrap: balance } .block small { flex-wrap: wrap; gap: 4px 6px } .count { white-space: nowrap }
   }
