@@ -2,17 +2,18 @@
 // spring, so it lags behind, swings and settles. Every diagram and the navigation draw their cables with this.
 export type Point = [number, number];
 export type End = { a: Point; b: Point };
-export type Wanted = End & { key: string; side?: boolean; slack?: number; lane?: number; flip?: boolean; was?: End }; // side: runs down the left edge instead of hanging. flip: a side cable that is plugged in from the right, and so runs down the right edge. slack: how low it hangs, 1 as a rule. lane: where a long cable runs up or down, when it must keep clear of something
+export type Wanted = End & { key: string; side?: boolean; slack?: number; lane?: number; flip?: boolean; out?: number; was?: End }; // side: runs down the left edge instead of hanging. flip: a side cable that is plugged in from the right, and so runs down the right edge. slack: how low it hangs, 1 as a rule. lane: where a long cable runs up or down, when it must keep clear of something. out: how far it first goes to the right, clear of what is below its beginning
 export type Rope<T extends Wanted> = T & { m: Point; v: Point; start: End; since: number; leaving: boolean; fade: number };
 
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const TRAVEL = 560, LEAVE = 420, STIFF = 190, DAMP = 9.5;
 const ease = (q: number) => q < .5 ? 4 * q ** 3 : 1 - (2 - 2 * q) ** 3 / 2;
 
-function rest({ a, b, side, lane, flip, slack = 1 }: Wanted): Point {
+function rest({ a, b, side, lane, flip, out, slack = 1 }: Wanted): Point {
   const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
   if (flip) return [lane ?? Math.max(a[0], b[0]) + 18 + Math.min(16, dy * .07), (a[1] + b[1]) / 2];
-  if (side) return [Math.min(a[0], b[0]) - 18 - Math.min(16, dy * .07), (a[1] + b[1]) / 2];
+  if (side) return [lane ?? Math.min(a[0], b[0]) - 18 - Math.min(16, dy * .07), (a[1] + b[1]) / 2];
+  if (out !== undefined) return [(a[0] + out + b[0]) / 2, (a[1] + b[1]) / 2 + 6];
   if (lane !== undefined) return [lane, (a[1] + b[1]) / 2];
   return [(a[0] + b[0]) / 2 + (b[1] < a[1] ? 1 : -1) * Math.min(16, dy * .1), (a[1] + b[1]) / 2 + slack * (20 + dx * .13 + Math.min(18, dy * .1))];
 }
@@ -22,10 +23,18 @@ function travel(from: Point, to: Point, q: number): Point {
   return [from[0] + (to[0] - from[0]) * e + lift, from[1] + (to[1] - from[1]) * e + lift * .35];
 }
 
-export function path({ a, b, m, side, lane, flip }: { a: Point; b: Point; m: Point; side?: boolean; lane?: number; flip?: boolean }): string {
+export function path({ a, b, m, side, lane, flip, out }: { a: Point; b: Point; m: Point; side?: boolean; lane?: number; flip?: boolean; out?: number }): string {
   // one that is plugged in from the right bends in two tight corners, and is straight in between
   if (flip) { const d = Math.sign(b[1] - a[1]) || 1, r = Math.min(22, Math.abs(b[1] - a[1]) / 2.2); return `M${a}C${m[0]},${a[1]} ${m[0]},${a[1]} ${m[0]},${a[1] + d * r}Q${m[0]},${m[1]} ${m[0]},${b[1] - d * r}C${m[0]},${b[1]} ${m[0]},${b[1]} ${b}`; }
+  if (side && lane !== undefined) { // out to its lane, along it, and back in, with round corners. While an end travels, it can be on either side of the lane
+    const d = Math.sign(b[1] - a[1]) || 1, r = (w: number) => Math.min(13, Math.abs(b[1] - a[1]) / 2, Math.abs(w)), p = r(m[0] - a[0]), q = r(b[0] - m[0]), s = Math.sign(m[0] - a[0]), e = Math.sign(b[0] - m[0]);
+    return `M${a}H${m[0] - s * p}Q${m[0]},${a[1]} ${m[0]},${a[1] + d * p}V${b[1] - d * q}Q${m[0]},${b[1]} ${m[0] + e * q},${b[1]}H${b[0]}`;
+  }
   if (side) { const h = (b[1] - a[1]) * .28; return `M${a}C${m[0]},${a[1]} ${m[0]},${m[1] - h} ${m}C${m[0]},${m[1] + h} ${b[0] - 18},${b[1]} ${b}`; }
+  if (out !== undefined) {
+    const x = a[0] + out - 2, e = b[0] - 6, w = Math.max(10, (e - x) * .5), sag = m[1] - (a[1] + b[1]) / 2;
+    return `M${a}H${x}C${x + w + m[0] - (a[0] + out + b[0]) / 2},${a[1] + sag * .4} ${e - w},${b[1] + sag} ${b}`;
+  }
   const tx = lane === undefined ? (b[0] - a[0]) * .24 : 0, ty = (b[1] - a[1]) * .24;
   return `M${a}C${a[0] + tx * .12},${a[1] + Math.max(14, (m[1] - a[1]) * .7)} ${m[0] - tx},${m[1] - ty} ${m}C${m[0] + tx},${m[1] + ty} ${b[0] - Math.max(12, tx * .9)},${b[1] + 2} ${b}`;
 }
