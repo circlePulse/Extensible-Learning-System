@@ -67,7 +67,7 @@
     {/each}
   </ul>
   <svg aria-hidden="true">
-    {#each ropes.all as r (`${r.key}${r.leaving ? "-out" : ""}`)}
+    {#each ropes.all as r (r.key)}
       <g style:opacity={r.leaving ? r.fade : undefined}>{#if !r.leaving}<Socket cx={r.a[0]} cy={r.a[1]} r={11.6} />{#if !r.held}<Socket cx={r.b[0]} cy={r.b[1]} r={11.6} />{/if}{/if}<Cord d={path(r)} core={colour(r)} width={6.5} />{#each [r.a, r.b] as [x, y]}<circle cx={x} cy={y} r="7" fill={colour(r)} />{/each}</g>
     {/each}
   </svg>

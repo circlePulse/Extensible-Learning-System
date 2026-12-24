@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from "svelte";
   import Cord from "../../engine/app/parts/Cord.svelte";
   import Socket from "../../engine/app/parts/Socket.svelte";
-  import { path, Ropes, type End, type Point } from "../../engine/app/ropes.svelte.ts";
+  import { path, Ropes, still, type End, type Point } from "../../engine/app/ropes.svelte.ts";
   import { links, match, type Cable, type Link } from "./cables.ts";
   import type { Scene } from "./diagram.ts";
   let { scenes, at }: { scenes: Scene[]; at: number } = $props();
@@ -52,6 +52,21 @@
   const states = ["", "ended", "owner", "moved", "borrows", "watches", "raw pointer", "borrows mutably"]; // from narrow to wide
   const tag = (v: Slot, at = now) => v.state === "moved" ? "moved" : v.state === "dropped" ? "ended" : said[kindOf(v.id, at) ?? "none"];
 
+  // What leaves keeps the look it had while it fades out. Without this, a freed block would light up again before it is gone.
+  const last = $derived.by(() => { void plan; return { slots: new Map<string, { v: Slot; kind: string; word: string }>(), blocks: new Map<string, Block>() }; });
+  function slotFace(id: string, first: Slot) {
+    const v = now.slots.get(id);
+    if (v) last.slots.set(id, { v, kind: kindOf(id) ?? "", word: tag(v) });
+    return last.slots.get(id) ?? { v: first, kind: "", word: "" };
+  }
+  function blockFace(id: string, first: Block) {
+    const b = now.blocks.get(id);
+    if (b) last.blocks.set(id, b);
+    return last.blocks.get(id) ?? first;
+  }
+  // a new value has the colour of the ring at first
+  const change = (_: Element) => ({ duration: still() ? 0 : 500, css: (_: number, left: number) => `translate: 0 ${4 * left ** 3}px; color: color-mix(in srgb, var(--lit) ${100 * left}%, currentColor)` });
+
   // What this step changed. It is lit up for a moment, because the change is what the step is about.
   let fresh = $state.raw(new Set<string>()), seen: ReturnType<typeof look> | undefined;
   $effect(() => {
@@ -60,7 +75,7 @@
     if (!was) return;
     const all = (l: typeof next) => new Map<string, unknown>([...l.slots, ...l.blocks]), a = all(was), b = all(next);
     fresh = new Set([...b].filter(([id, v]) => JSON.stringify(v) !== JSON.stringify(a.get(id))).map(([id]) => id));
-    const timer = setTimeout(() => { fresh = new Set(); }, 1100);
+    const timer = setTimeout(() => { fresh = new Set(); }, 650);
     return () => clearTimeout(timer);
   });
 
@@ -175,10 +190,9 @@
 
 {#snippet blocks(all: Map<string, Block>)}
   {#each all as [id, first] (id)}
-    {const b = $derived(now.blocks.get(id))}
-    {const shown = $derived(b ?? first)}
-    <div class="block {b ? b.state : 'none'}" data-block={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
-      <small>{b?.state === "freed" ? "freed" : shown.label ?? ""}{#each Object.entries(b?.counts ?? {}) as [n, c]}{#key c}<b class="count">{n} {c}</b>{/key}{/each}</small>
+    {const shown = $derived(blockFace(id, first))}
+    <div class={["block", shown.state, { none: !now.blocks.has(id) }]} data-block={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
+      <small>{shown.state === "freed" ? "freed" : shown.label ?? ""}{#each Object.entries(shown.counts ?? {}) as [n, c]}{#key c}<b class="count">{n} {c}</b>{/key}{/each}</small>
       <div class={["cells", { crowded: plan.crowded.has(id) }]} data-cells={id}>
         {#if shown.value !== undefined}{#each shown.value as ch, i}<i style:--i={i}><u>{ch === " " ? "␣" : ch}</u></i>{/each}
         {:else}{#each shown.cells as c, i}<i class="named" data-cell={c.id} style:--i={i}>{#if plan.toSlot.has(c.id)}<s class={["port", { taken: taken.has(c.id) }]} data-port={c.id}></s>{/if}{#if c.name}<em>{c.name}</em>{/if}<u>{c.value ?? ""}</u>{#if plan.ported.has(c.id) && !plan.toSlot.has(c.id)}<s class={["port", { taken: taken.has(c.id) }]} data-port={c.id}></s>{/if}</i>{/each}{/if}
@@ -194,14 +208,13 @@
       <div class={["frame", { none: !now.frames.has(key) }]} data-frame={f.title}>
         {#if plan.frames.size > 1}<div class="title">{f.title}</div>{/if}
         {#each f.slots as [id, first] (id)}
-          {const v = $derived(now.slots.get(id))}
-          {const shown = $derived(v ?? first)}
-          <div class="slot {v ? v.state : 'none'} {v ? kindOf(id) ?? '' : ''}" data-slot={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
+          {const { v: shown, kind, word } = $derived(slotFace(id, first))}
+          <div class={["slot", shown.state, kind, { none: !now.slots.has(id) }]} data-slot={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
             <div class="plate">
-              <div class={["top", { wired: plan.ported.has(id) && !plan.toSlot.has(id) }]}><b>{shown.name}</b> <em data-widest={plan.widest.get(id)}>{v ? tag(v) : ""}</em>{#if shown.type}<span>{shown.type}</span>{/if}</div>
+              <div class={["top", { wired: plan.ported.has(id) && !plan.toSlot.has(id) }]}><b>{shown.name}</b> <em data-widest={plan.widest.get(id)}>{word}</em>{#if shown.type}<span>{shown.type}</span>{/if}</div>
               {#if !plan.rooms.has(id) || shown.value !== undefined}<div class="value">
                 {#if plan.toSlot.has(id)}<s class={["port", { taken: taken.has(id) }]} data-port={id}></s>{/if}
-                {#key shown.value}<span class="reading">{shown.value ?? ""}</span>{/key}
+                {#key shown.value}<span class="reading" in:change>{shown.value ?? ""}</span>{/key}
                 {#if plan.ported.has(id) && !plan.toSlot.has(id)}<span class="ptr">ptr<s class={["port", { taken: taken.has(id) }]} data-port={id}></s></span>{/if}
               </div>{/if}
               {#if plan.rooms.has(id)}
@@ -212,7 +225,7 @@
                     <div class={["field", f.state]} data-field={f.id}>
                       {#if side}<s class={["port", { taken: taken.has(f.id) }]} data-port={f.id}></s>{/if}
                       {#if f.name}<em>{f.name}</em>{/if}
-                      {#if f.state}<small>{f.state === "moved" ? "moved" : "not used"}</small>{:else}{#key f.value}<span class="reading">{f.value ?? ""}</span>{/key}{/if}
+                      {#if f.state}<small>{f.state === "moved" ? "moved" : "not used"}</small>{:else}{#key f.value}<span class="reading" in:change>{f.value ?? ""}</span>{/key}{/if}
                       {#if plan.ported.has(f.id) && !side}<s class={["port", { taken: taken.has(f.id) }]} data-port={f.id}></s>{:else if wired}<s class="gap"></s>{/if}
                     </div>
                   {/each}
@@ -229,7 +242,7 @@
     {#if plan.fixed.size}<div class="caption">Program data</div>{@render blocks(plan.fixed)}{/if}
   </div>
   <svg aria-hidden="true">
-    {#each ropes.all as c (`${c.key}${c.leaving ? "-out" : ""}`)}
+    {#each ropes.all as c (c.key)}
       {const [core, width] = $derived(cable[c.kind])}
       <g data-cord={c.leaving ? undefined : `${c.from}>${c.to}`} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
         {#if !c.leaving}<Socket cx={c.a[0]} cy={c.a[1]} r={10.3} />{/if}
@@ -238,7 +251,7 @@
       </g>
     {/each}
     <!-- the ends lie on top of every cable, so that a cable that passes by never hides where another one is plugged in -->
-    {#each ropes.all as c (`${c.key}${c.leaving ? "-out" : ""}`)}
+    {#each ropes.all as c (c.key)}
       {const [core] = $derived(cable[c.kind])}
       {const { a, b } = $derived(c)}
       <g data-cable={c.leaving ? undefined : `${c.from}>${c.to}`} data-range={c.leaving || !c.range ? undefined : c.range.join("-")} data-kind={c.kind} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
@@ -262,29 +275,32 @@
   .title { font: 500 13px/1.3 var(--fm); font-stretch: 85%; color: var(--mut); margin-bottom: 5px }
 
   /* a variable is a plate that slides into its bay */
-  .slot { position: relative; min-height: 66px; margin-bottom: 9px; border-radius: 7px; background: light-dark(#0b101312, #0000003d); box-shadow: inset 0 1px 3px light-dark(#0b101333, #000a) }
-  .plate { height: 100%; min-height: 66px; padding: 7px 11px 8px; border-radius: 7px; background: linear-gradient(var(--key), var(--key2)); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132e, #0008), 0 3px 0 light-dark(#a9b2b5, #0c0e0f), 0 6px 12px #0b10131f; transition: translate .4s var(--out), opacity .25s, background .3s, box-shadow .3s }
+  .slot { --lit: var(--own); position: relative; min-height: 66px; margin-bottom: 9px; border-radius: 7px; background: light-dark(#0b101312, #0000003d); box-shadow: inset 0 1px 3px light-dark(#0b101333, #000a) }
+  .plate { position: relative; isolation: isolate; height: 100%; min-height: 66px; padding: 7px 11px 8px; border-radius: 7px; background: repeating-linear-gradient(-45deg, #0000 0 7px, light-dark(#0b10130d, #ffffff0a) 7px 8.5px) var(--pn2); box-shadow: inset 0 0 0 1px var(--line); transition: translate .4s var(--out), opacity .25s, background-color .3s, box-shadow .3s }
+  /* Its face lies over the stripes that it has once it is moved. Browsers can't fade from one gradient to another, so the face itself fades. */
+  .plate::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(var(--key), var(--key2)); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132e, #0008), 0 3px 0 light-dark(#a9b2b5, #0c0e0f), 0 6px 12px #0b10131f; transition: opacity .3s }
+  .moved .plate::before, .dropped .plate::before { opacity: 0 } .plate > *, .top b, .reading { transition: opacity .3s, text-decoration-color .3s }
   /* The word for the state stands at the right. What doesn't fit beside it, such as a long type, goes on a line of its own. */
   .top { display: flow-root; font: 430 13px/1.45 var(--fm); font-stretch: 80% } .wired { padding-right: 28px }
-  .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88% } .top span { display: inline-block; color: var(--mut); overflow-wrap: anywhere }
+  .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88%; text-decoration: line-through 1.5px #0000 } .top span { display: inline-block; color: var(--mut); overflow-wrap: anywhere }
   .top em { float: right; margin-left: 7px; font: 560 13px/23px var(--f); text-align: right; white-space: nowrap }
   .top em[data-widest]::after { content: attr(data-widest); display: block; height: 0; padding-left: 16px; visibility: hidden } /* so that nothing moves when the word changes */
   .top em:not(:empty)::before { content: ""; display: inline-block; margin-right: 6px; vertical-align: -1px; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: inset 0 1px 2px #0006; transition: background .2s .4s, box-shadow .2s .4s }
   .owns .top em::before { background: var(--own); box-shadow: 0 0 9px #ff5f1f99 } .shared .top em::before, .exclusive .top em::before { background: #4b8df5; box-shadow: 0 0 9px #4b8df599 }
   .value { display: flex; gap: 10px; align-items: center; font: 430 13px/1.5 var(--fm); font-stretch: 80%; min-height: 24px } .value .ptr { margin-left: auto; white-space: nowrap; color: var(--mut) }
   .port { display: inline-block; flex: none; width: 21px; height: 21px; margin-left: 7px; vertical-align: -6px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.6px, #24292b 5px 5.2px, #98a3a7 5.8px 7.8px, #69757a 8.4px 10px, #0000 10.5px) } .value > .port { margin-left: -2px }
-  .moved .plate { background: repeating-linear-gradient(-45deg, #0000 0 7px, light-dark(#0b10130d, #ffffff0a) 7px 8.5px), var(--pn2); box-shadow: inset 0 0 0 1px var(--line) } .moved .top b, .moved .reading { opacity: .62 } .moved .top b { text-decoration: line-through; text-decoration-thickness: 1.5px }
-  .dropped .plate { background: none; box-shadow: inset 0 0 0 1.5px var(--line) } .dropped .plate > * { opacity: .6 }
+  .moved, .dropped { --lit: var(--mut) } .shared, .exclusive { --lit: #4b8df5 } .moved .top b, .moved .reading { opacity: .62 } .moved .top b { text-decoration-color: currentColor }
+  .dropped .plate { background: #0000; box-shadow: inset 0 0 0 1.5px var(--line) } .dropped .plate > * { opacity: .6 }
   .slot.none .plate { opacity: 0; translate: -26px 0; visibility: hidden; transition: translate .25s ease-in, opacity .2s, visibility 0s .25s }
-  .slot[data-fresh=true]::after { content: ""; position: absolute; inset: -3px; border-radius: 10px; border: 2.5px solid var(--own); opacity: 0; pointer-events: none; animation: notice 1s ease-out } .shared[data-fresh=true]::after, .exclusive[data-fresh=true]::after { border-color: #4b8df5 } .moved[data-fresh=true]::after, .dropped[data-fresh=true]::after { border-color: var(--mut) }
-  @keyframes notice { 0% { opacity: 0; inset: 1px } 25% { opacity: 1; inset: -3px } 60% { opacity: .9 } }
-  .reading { animation: roll .3s var(--out) } @keyframes roll { from { opacity: 0; translate: 0 7px } }
+  /* the ring around what changed. It fades in and out from wherever it is, so the next step can come at any moment */
+  .slot::after { content: ""; position: absolute; inset: 0; border-radius: 10px; border: 2.5px solid var(--lit); opacity: 0; pointer-events: none; transition: opacity .35s, inset 0s .35s } .slot[data-fresh=true]::after { inset: -3px; opacity: 1; transition: opacity .2s, inset .25s var(--out) }
 
   /* a heap block is a row of lit cells: they come on one by one, and go dark when the block is freed */
   .block { margin-bottom: 22px; transition: opacity .3s } .block small { display: flex; gap: 8px; align-items: center; font-size: 13px; min-height: 22px; color: var(--mut); margin-bottom: 4px }
-  .count { font: 560 13px/1 var(--fm); font-stretch: 85%; background: var(--lcd); color: var(--lcdink); padding: 5px 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--lcdedge); animation: roll .3s .3s var(--out) both }
+  .count { font: 560 13px/1 var(--fm); font-stretch: 85%; background: var(--lcd); color: var(--lcdink); padding: 5px 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--lcdedge); animation: count .4s var(--out) } @keyframes count { from { scale: 1.2 } }
   .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-width: min(216px, 100% - var(--beside)) } .heap { --beside: 0px } .woven { --beside: calc(20px + var(--lanes) * var(--lane)) } /* room for the cables from block to block */
-  .cells i { position: relative; font: 560 17px/1 var(--fm); min-height: 42px; display: grid; place-items: center; border-radius: 5px; background: linear-gradient(#191e20, #0f1214); color: var(--glow); box-shadow: inset 0 0 0 1px var(--hair), inset 0 0 0 1px #000, inset 0 2px 4px #000, 0 1px light-dark(#fff, #ffffff14); transition: background .3s calc(var(--i) * 40ms), box-shadow .3s calc(var(--i) * 40ms) }
+  .cells i { position: relative; isolation: isolate; font: 560 17px/1 var(--fm); min-height: 42px; display: grid; place-items: center; border-radius: 5px; background: light-dark(#0b10131a, #0000004d); color: var(--glow); box-shadow: inset 0 1px 3px light-dark(#0b101340, #000a) }
+  .cells i::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(#191e20, #0f1214); box-shadow: inset 0 0 0 1px var(--hair), inset 0 0 0 1px #000, inset 0 2px 4px #000, 0 1px light-dark(#fff, #ffffff14); transition: opacity .3s calc(var(--i) * 40ms) } .freed i::before { opacity: 0 } /* the lit cell, over the dark one */
   .cells u { text-decoration: none; text-shadow: 0 0 10px #dff2b080; transition: opacity .22s calc(.12s + var(--i) * 45ms), scale .3s calc(.12s + var(--i) * 45ms) var(--snap) }
   .cells .named { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; font-stretch: 82% } .named u { margin-left: auto } .cells em { font-style: normal; color: var(--com) } .named .port { margin: 0 -4px 0 0 } .named .port:first-child:not(:last-child) { margin: 0 0 0 -4px }
   .crowded { row-gap: 22px; padding-top: 14px } /* room for name tags */
@@ -294,10 +310,10 @@
   /* the parts of one variable sit side by side in its plate */
   .fields { min-height: calc(var(--rooms) * 34px); margin: 3px -11px -8px; border-top: 1px solid var(--line); border-radius: 0 0 7px 7px; background: light-dark(#0b101308, #0000001f) }
   .field { display: flex; gap: 10px; align-items: center; height: 34px; padding: 0 11px; font: 430 13px/1.3 var(--fm); font-stretch: 80% } .field + .field { border-top: 1px solid var(--line) }
-  .field em { font-style: normal; color: var(--mut) } .field .reading, .field small { margin-left: auto; white-space: nowrap } .field small { font: 13px/1 var(--f); color: var(--mut) } .field .port, .gap { margin-left: 0 } .gap { flex: none; width: 21px } .field .port:first-child { margin-left: -2px }
-  .field.unused { background: repeating-linear-gradient(-45deg, #0000 0 5px, light-dark(#0b101310, #ffffff0d) 5px 6.5px); box-shadow: inset 0 1px 3px light-dark(#0b101326, #0008) } .field.moved em { text-decoration: line-through; opacity: .62 }
+  .field em { font-style: normal; color: var(--mut); text-decoration: line-through #0000; transition: opacity .3s, text-decoration-color .3s } .field .reading, .field small { margin-left: auto; white-space: nowrap } .field small { font: 13px/1 var(--f); color: var(--mut) } .field .port, .gap { margin-left: 0 } .gap { flex: none; width: 21px } .field .port:first-child { margin-left: -2px }
+  .field.unused { background: repeating-linear-gradient(-45deg, #0000 0 5px, light-dark(#0b101310, #ffffff0d) 5px 6.5px); box-shadow: inset 0 1px 3px light-dark(#0b101326, #0008) } .field.moved em { text-decoration-color: currentColor; opacity: .62 }
   .block.none { opacity: 0 } .none u, .freed u { opacity: 0; scale: .3 }
-  .freed i { background: light-dark(#0b10131a, #0000004d); box-shadow: inset 0 1px 3px light-dark(#0b101340, #000a) } .freed em { opacity: 0 } .freed .port { opacity: .3 } .taken { background: none }
+  .cells em, .cells .port { transition: opacity .3s } .freed em { opacity: 0 } .freed .port { opacity: .3 } .taken { background: none }
 
   .stage > svg { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } g { transition: opacity .15s } .dim { opacity: .16 }
   .stripe, .grip, .key path { fill: none; stroke-linecap: round } .stripe { stroke: #fff; stroke-width: 2.2; opacity: .8 } .grip { stroke: #0b101399; stroke-width: 1.4 }
