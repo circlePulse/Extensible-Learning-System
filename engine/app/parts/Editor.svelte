@@ -62,12 +62,17 @@
 <div class={["editor", { readonly }]} bind:this={box}></div>
 
 <style>
-  .editor { background: var(--code); border-radius: 8px; box-shadow: inset 0 3px 7px #000a, 0 1px var(--shine); overflow: hidden }
+  .editor { position: relative; background: var(--code); border-radius: 8px; box-shadow: 0 1px var(--shine); overflow: hidden }
+  /* the shadow and the focus ring lie on top, so that neither the line numbers nor selected text cover them */
+  .editor::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 3px 7px #000a; pointer-events: none }
+  .editor:has(:global(.cm-focused))::after { outline: 2px solid light-dark(#5d9bff, #62a0ff); outline-offset: -2px }
   .editor :global(.cm-editor) { color: var(--code-name); font: 400 14px/28px var(--fm); font-stretch: 80%; min-height: 200px; max-height: 62vh; outline: none }
-  .editor :global(.cm-editor.cm-focused) { outline: 2px solid light-dark(#5d9bff, #62a0ff); outline-offset: -2px; border-radius: 8px }
+  .editor :global(.cm-editor.cm-focused) { outline: none }
   .editor :global(.cm-scroller) { font: inherit; line-height: 28px; padding: 10px 0; overflow: auto; scrollbar-color: #566064 transparent }
   .editor :global(.cm-content) { padding: 0; caret-color: var(--own) }
-  .editor :global(.cm-gutters) { background: none; color: var(--com); border: 0; font-size: 12.5px } .editor :global(.cm-lineNumbers .cm-gutterElement) { padding: 0 12px 0 14px }
+  /* long lines scroll by under the line numbers, and fade out just before them */
+  .editor :global(.cm-gutters) { background: var(--code); color: var(--com); border: 0; font-size: 12.5px } .editor :global(.cm-lineNumbers .cm-gutterElement) { padding: 0 12px 0 14px }
+  .editor :global(.cm-gutters)::after { content: ""; position: absolute; inset: 0 auto 0 100%; width: 6px; background: linear-gradient(90deg, var(--code), #0000); pointer-events: none }
   .editor :global(.cm-activeLineGutter) { background: none; color: #fff }
   .editor :global(.cm-cursor) { border-left: 2px solid var(--own) }
   .editor :global(.cm-selectionBackground), .editor :global(.cm-focused .cm-selectionBackground) { background: #35444a !important }
