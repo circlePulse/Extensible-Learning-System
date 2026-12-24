@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { run as start } from "../../engine/process.ts";
 import type { CodeFile, Job, Needs, Problem, Runner, RunReport, Setup, TestCase, TestReport, Tool } from "../../engine/types.ts";
-import { build, inTurn, manifest, outside, packageName, prepare, tryOut, writeChecks, type Slot } from "./cargo.ts";
+import { build, inTurn, manifest, outside, packageName, prepare, tryOut, writeChecks, type Built, type Slot } from "./cargo.ts";
 import { byChance, listTests, pool, runCase, testRuns, type Case } from "./cases.ts";
 import { environment, forRunning, megabytes, options, type Options } from "./environment.ts";
 import { entry, lock, makeReady, stateOf } from "./libraries.ts";
@@ -17,6 +17,7 @@ import { expand } from "./expand.ts";
 import * as miri from "./miri.ts";
 import { offers } from "./offers.ts";
 import { flowLines, timelineLines } from "./step-lines.ts";
+import { inGroups, notThere, saysMissing, without } from "./test-groups.ts";
 import { tryTests } from "./trial-tests.ts";
 
 const oldest: Record<Options["edition"], [number, number]> = { "2021": [1, 80], "2024": [1, 85] }; // track.rs needs 1.80
@@ -46,10 +47,13 @@ async function testJob(job: Job & { tests: CodeFile[] }, o: Options, workFolder:
   const slot = await prepare(job, o, workFolder);
   if ("problem" in slot) return { diagnostics: [], tests: [], state: "problem", problem: slot.problem };
   writeChecks(slot, job.tests, o);
-  const names = job.tests.flatMap(t => /^tests\/([^/]+)\.rs$/.exec(t.path)?.[1] ?? []);
-  const built = await build(["test", "--no-run", ...names.flatMap(n => ["--test", n])], slot.root, slot, o, workFolder, job);
-  const report = { diagnostics: built.diagnostics, tests: [] as TestCase[] };
+  const namesIn = (tests: CodeFile[]) => tests.flatMap(t => /^tests\/([^/]+)\.rs$/.exec(t.path)?.[1] ?? []);
+  const buildAll = (tests: CodeFile[]) => build(["test", "--no-run", ...namesIn(tests).flatMap(n => ["--test", n])], slot.root, slot, o, workFolder, job);
+  let built = await buildAll(job.tests), names = namesIn(job.tests);
+  const report: TestReport = { diagnostics: built.diagnostics, tests: [], state: "tests-do-not-fit" };
   if (built.problem) return { ...report, state: "problem", problem: built.problem };
+  const rest = built.brokenTests ? await withoutMissing(built, job.tests, slot, o, buildAll) : undefined;
+  if (rest) { built = rest.built; names = namesIn(rest.files); report.diagnostics = rest.diagnostics; }
   if (!built.ok) return { ...report, state: built.brokenTests ? "tests-do-not-fit" : "build-failed" };
 
   const cases: Case[] = [];
@@ -60,7 +64,26 @@ async function testJob(job: Job & { tests: CodeFile[] }, o: Options, workFolder:
     if (!found.cases.length) return { ...report, state: "problem", problem: outside(found.listed) ?? { title: "The tests could not be listed", detail: `tests/${n}.rs contains no tests, or could not be started.` } };
     cases.push(...found.cases);
   }
-  return { ...report, ...await runAll(cases, testRuns, slot, job) };
+  const done = await runAll(cases, testRuns, slot, job);
+  if (done.problem) return { ...report, ...done };
+  return { ...report, ...inGroups(job.tests, slot.name, done.tests, rest?.missing), state: rest ? "tests-do-not-fit" : done.state };
+}
+
+// A function that is not there yet stops the tests of all the others from building. So its tests are left out and the
+// rest is built again. The answer still counts as wrong, and the message about the missing function stays. A build
+// stops at the first file that goes wrong, so another one can turn up every time. Nothing, if that doesn't help.
+async function withoutMissing(first: Built, tests: CodeFile[], slot: Slot, o: Options, buildAll: (tests: CodeFile[]) => Promise<Built>) {
+  const names = new Set<string>(), diagnostics = first.diagnostics.filter(d => d.level === "warning" || saysMissing(d)); // the missing function may have led to other messages
+  for (let built = first; ;) {
+    const more = built.brokenTests ? notThere(built.diagnostics, slot.name).filter(n => !names.has(n)) : [];
+    for (const n of more) names.add(n);
+    const left = more.length ? without(tests, slot.name, [...names]) : undefined;
+    if (!left) return;
+    writeChecks(slot, left.files, o);
+    built = await buildAll(left.files);
+    if (built.ok) return { built, diagnostics, ...left };
+    diagnostics.push(...built.diagnostics.filter(saysMissing));
+  }
 }
 
 async function runAll(cases: Case[], times: number, slot: Slot, job: Job): Promise<Pick<TestReport, "state" | "tests" | "problem">> {

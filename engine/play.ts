@@ -14,6 +14,7 @@ export type Stage = {
   answer(question: Question, right: boolean): Promise<void>;
   reveal(question: Question): Promise<void>; // gives wrong answers until the app offers to show the right one, and takes the offer
   stepThrough(steps: number, diagram?: number): Promise<void>; // diagram: which one on the page, counted from 0
+  drawers(passed: boolean): Promise<void>; // looks at the tests of a check, if they are grouped by function
   whileFailing(address: string, then: () => Promise<void>): Promise<void>; // the app answers these requests with an error, as it does when the disk is full
   failing: boolean;
 };
@@ -100,6 +101,19 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       t.failing = true;
       await page.route(address, r => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "no space left on device" }) }));
       try { await then(); } finally { await page.unroute(address); t.failing = false; }
+    },
+    async drawers(passed) {
+      const all = await page.locator("[data-group]").evaluateAll(e => (e as HTMLDetailsElement[]).map(d => ({ name: d.dataset.group!, open: d.open, count: d.querySelector("summary em")!.textContent, whole: /^(\d+) of \1 /.test(d.querySelector("summary em")!.textContent!) })));
+      const shown = await page.locator("[data-score]").evaluateAll(e => (e as HTMLElement[]).map(l => ({ name: l.dataset.score!, count: l.querySelector("em")!.textContent })));
+      expect(JSON.stringify(shown) === JSON.stringify(all.map(({ name, count }) => ({ name, count }))), "the display and the drawers say the same", JSON.stringify([shown, all]));
+      if (!all.length) return;
+      expect(all.length > 1 && all.every(d => d.open !== d.whole), "a drawer is open as long as its function is not finished", JSON.stringify(all));
+      if (passed) expect(all.every(d => d.whole), "every function is finished", JSON.stringify(all));
+      const closed = all.find(d => !d.open), drawer = page.locator(`[data-group="${closed?.name}"]`);
+      if (!closed) return;
+      await drawer.locator("summary").press("Enter");
+      expect(await drawer.locator("[data-test]:visible").count() === parseInt(closed.count!), "a closed drawer can be opened, and holds its tests", closed.name);
+      await drawer.locator("summary").press("Enter");
     },
     status: async () => await article.getAttribute("data-status") ?? "",
     paste: text => t.put([{ path: "", content: text }]),

@@ -7,7 +7,9 @@ const play: Player = async (page, unit, t) => {
   const check = async () => {
     await page.locator("[data-action=check]").click();
     await page.locator("[data-verdict=passed],[data-verdict=failed],[data-verdict=problem]").waitFor({ timeout: 60_000 });
-    return page.locator("[data-verdict]").getAttribute("data-verdict");
+    const verdict = await page.locator("[data-verdict]").getAttribute("data-verdict");
+    if (verdict !== "problem") await t.drawers(verdict === "passed");
+    return verdict;
   };
   t.expect(await check() === "failed", "the starting code is not accepted");
   for (const r of unit.mustReject) {
