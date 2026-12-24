@@ -59,7 +59,8 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
     const written = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
     const print = [...s.querySelectorAll<HTMLElement>("[data-frame] .head b,[data-frame] .now,[data-slot] b,[data-slot] em,[data-slot] .reading,[data-field] small,[data-block] small,[data-cells] u,[data-cells] em")].filter(e => e.innerText.trim() && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(e => ({ text: e.innerText, r: written(e) }));
     const overprinted = [...s.querySelectorAll("[data-cord]")].flatMap(g => {
-      const line = g.querySelector("path")!, o = line.ownerSVGElement!.getBoundingClientRect(), long = line.getTotalLength(), over = Array.from({ length: 90 }, (_, i) => line.getPointAtLength(long * i / 89));
+      const line = g.querySelector("path")!, o = line.ownerSVGElement!.getBoundingClientRect(), long = line.getTotalLength(), [from, to] = (g.getAttribute("data-behind") ?? "0 0").split(" ").map(Number);
+      const over = Array.from({ length: 90 }, (_, i) => line.getPointAtLength(long * i / 89)).filter(q => q.x <= from || q.x >= to); // without the part that runs behind a plate
       return print.filter(w => over.some(q => q.x + o.x > w.r.left - 3 && q.x + o.x < w.r.right + 3 && q.y + o.y > w.r.top + 2 && q.y + o.y < w.r.bottom - 2)).map(w => `the cable ${g.getAttribute("data-cord")} covers "${w.text}"`);
     });
     const tags = [...s.querySelectorAll("[data-tag]")].map(e => e.getBoundingClientRect()), hidden = tags.flatMap((a, i) => [

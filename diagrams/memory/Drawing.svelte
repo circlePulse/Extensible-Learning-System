@@ -105,6 +105,7 @@
     return () => clearTimeout(timer);
   });
 
+  const uid = $props.id();
   let stage: HTMLDivElement;
   const taken = $derived(new Set(now.links.map(l => l.from))); // sockets with a cable in them
   const ropes = new Ropes<Cable>();
@@ -170,6 +171,7 @@
       const top = Math.min(l.a[1], l.b[1]) - 8, end = Math.max(l.a[1], l.b[1]) + 8, n = Math.max(-1, ...beside.filter(o => o.top < end && top < o.end).map(o => o.n)) + 1;
       beside.push({ top, end, n });
       l.lane = stack.x - 28 - n * 12;
+      l.exit = stack.x;
     }
     // Those to a block leave the plate sideways, clear of the cells below their jack. Plugs that would lie on each other are put one below the other, in the order of the jacks.
     const across = all.filter(l => !l.toSlot && !l.inBlock).sort((p, q) => p.b[1] - q.b[1]), groups: typeof all[] = [];
@@ -263,7 +265,7 @@
                 {#each partsOf(shown) as p (p.key)}
                   {const side = $derived(p.port !== undefined && plan.toSlot.has(p.port))}
                   <div class={["part", p.state, { tally: p.name && !p.port && !p.field }]} data-field={p.field ? p.key : undefined}>
-                    {#if side}<s class={["port", { taken: taken.has(p.port!) }]} data-port={p.port}></s>{/if}
+                    {#if side}<i class={["glow", kind, { on: taken.has(p.port!), dim: now.links.some(l => l.from === p.port && dim(l)) }]}></i><s class={["port", { taken: taken.has(p.port!) }]} data-port={p.port}></s>{/if}
                     {#if p.name}<em>{p.name}</em>{/if}
                     {#if p.state}<small>{p.state === "moved" ? "moved" : "not used"}</small>{:else if p.value !== undefined}{#key p.value}<span class="reading" in:change>{p.value}</span>{/key}{/if}
                     {#if p.port && !side}<s class={["port", { taken: taken.has(p.port) }]} data-port={p.port}></s>{/if}
@@ -283,10 +285,14 @@
   <svg aria-hidden="true">
     {#each ropes.all as c (c.key)}
       {const [core, width] = $derived(cable[c.kind])}
-      <g data-cord={c.leaving ? undefined : `${c.from}>${c.to}`} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
-        {#if !c.leaving}<Socket cx={c.a[0]} cy={c.a[1]} r={10.3} />{/if}
+      <g data-cord={c.leaving ? undefined : `${c.from}>${c.to}`} data-behind={c.exit === undefined ? undefined : `${c.exit} ${c.a[0] - 16}`} class={{ dim: !c.leaving && dim(c) }} style:opacity={c.leaving ? c.fade : undefined}>
+        {#if !c.leaving}<Socket cx={c.a[0]} cy={c.a[1]} r={10.3} />{#if c.exit !== undefined}<rect class="slit" x={c.exit - 3} y={c.a[1] - 9} width="6" height="18" rx="3" />{/if}{/if}
+        <!-- between its jack and the edge of the plate, a cable to another variable runs behind the plate -->
+        {#if c.exit !== undefined}<clipPath id="{uid}-{c.key}"><rect x="-50" y="-50" width={c.exit + 50} height="9999" /><rect x={c.a[0] - 16} y={c.a[1] - 20} width="40" height="40" /></clipPath>{/if}
+        <g clip-path={c.exit === undefined ? undefined : `url(#${uid}-${c.key})`}>
         <Cord d={path(c)} {core} {width} dash={c.kind === "weak" || c.kind === "raw" ? "1 9" : undefined} pulse={c.leaving ? 0 : sent.get(c.key)} />
         {#if c.kind === "exclusive"}<path class="stripe" d={path(c)} />{/if}
+        </g>
       </g>
     {/each}
     <!-- the ends lie on top of every cable, so that a cable that passes by never hides where another one is plugged in -->
@@ -340,8 +346,9 @@
   .part em { font: 430 13px/1.3 var(--fm); font-stretch: 80%; color: var(--com); text-decoration: line-through #0000; overflow-wrap: anywhere; transition: color .3s, text-decoration-color .3s } .part small { margin-left: auto; font: 13px/1 var(--f) } .reading { overflow-wrap: anywhere; text-shadow: 0 0 10px #dff2b080; transition: text-shadow .3s } .part em + .reading { margin-left: auto }
   .part.moved em { text-decoration-color: currentColor }
   :is(.moved, .dropped) .part, .part.moved, .part.unused, :is(.moved, .dropped) .part em, .part.moved em { color: var(--mut) } :is(.moved, .dropped) .part::before, .part.moved::before, .part.unused::before { opacity: 0 } :is(.moved, .dropped) .reading { text-shadow: none }
-  /* A cable to another variable runs out to the left, below everything that is written there. */
-  .leads .about { padding-bottom: 34px } .leads .holds { align-content: end }
+  /* A cable to another variable runs out to the left behind the plate, and glows through it. Its cell is placed so that the glow passes between the name and the state. */
+  .leads:not(.below) { overflow: clip; overflow-clip-margin: 2px } .leads .about { position: relative; z-index: 1 } .leads .about span { color: color-mix(in srgb, var(--ink) 65%, var(--mut)) } .leads .holds { align-content: start } .leads:not(.below) .holds { padding-top: 14px }
+  .glow { position: absolute; z-index: -1; right: calc(100% - 12px); top: calc(50% - 2.5px); width: 600px; height: 5px; background: #4b8df5; box-shadow: 0 0 7px 2px #4b8df5, 0 0 18px 5px #4b8df599; opacity: 0; transition: opacity .3s } .glow.exclusive { top: calc(50% - 4px); height: 8px } .glow.on { opacity: .42; transition: opacity .4s .5s } .glow.dim { opacity: .1; transition: opacity .15s }
   .below { grid-template-columns: minmax(0, 1fr) } .below .about { padding-bottom: 5px } .below .holds { padding: 0 8px 8px }
   .port { display: inline-block; flex: none; width: 21px; height: 21px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.6px, #24292b 5px 5.2px, #98a3a7 5.8px 7.8px, #69757a 8.4px 10px, #0000 10.5px) } .part .port:first-child { margin: 0 2px 0 -5px } .part .port:last-child { margin: 0 -4px 0 auto } .part .reading + .port:last-child { margin-left: 0 }
   .moved, .dropped { --lit: var(--mut) } .shared, .exclusive { --lit: #4b8df5 } .moved .about b { opacity: .62; text-decoration-color: currentColor }
@@ -367,6 +374,7 @@
   .cells em, .cells .port { transition: opacity .3s } .freed em { opacity: 0 } .freed .port { opacity: .3 } .taken { background: none }
 
   .stage > svg { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } g { transition: opacity .15s } .dim { opacity: .16 }
+  .slit { fill: #07090a; stroke: #98a3a7; stroke-width: 1.4 }
   .stripe, .grip, .key path { fill: none; stroke-linecap: round } .stripe { stroke: #fff; stroke-width: 2.2; opacity: .8 } .grip { stroke: #0b101399; stroke-width: 1.4 }
   .key { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; font-size: 13px; color: var(--mut) } .key li { display: flex; align-items: center; gap: 8px } .key svg { width: 30px }
   @media (max-width: 640px) { .stage { --beside-stack: max(38px, 28px + var(--left) * 12px); padding: 12px 10px 12px var(--beside-stack); gap: 0 26px } .heap { margin: -12px -10px -12px -14px; padding: 12px 10px 12px 14px } .head { padding-inline: 8px } .cells i { font-size: 15px; min-height: 36px } }
@@ -379,6 +387,6 @@
   @container drawing (max-width: 400px) {
     .stage:has(.woven) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) }
     /* no room for two columns: the value stands below the name */
-    .plate { grid-template-columns: minmax(0, 1fr) } .plate .about { padding-bottom: 5px } .plate .holds { padding: 0 7px 8px }
+    .plate { grid-template-columns: minmax(0, 1fr) } .plate .about { padding-bottom: 5px } .plate .holds, .leads:not(.below) .holds { padding: 0 7px 8px }
   }
 </style>

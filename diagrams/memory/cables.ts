@@ -2,7 +2,7 @@ import type { End } from "../../engine/app/ropes.svelte.ts";
 import type { Scene } from "./diagram.ts";
 
 export type Link = { from: string; to: string; kind: "owns" | "shared" | "exclusive" | "weak" | "raw"; range?: [number, number]; toSlot: boolean; inBlock: boolean }; // toSlot: it ends on the stack. inBlock: it begins in a block
-export type Cable = Link & End & { key: string; side?: boolean; flip?: boolean; was?: End; frames?: { x: number; y: number; w: number; h: number }[]; lead?: string; lane?: number; out?: number; row?: number; tag?: { name: string; x: number; y: number; w: number } }; // frames: what it reaches, when that is only part of its target
+export type Cable = Link & End & { key: string; side?: boolean; flip?: boolean; was?: End; frames?: { x: number; y: number; w: number; h: number }[]; lead?: string; lane?: number; out?: number; exit?: number; row?: number; tag?: { name: string; x: number; y: number; w: number } }; // frames: what it reaches, when that is only part of its target. exit: the edge of the plate it runs behind
 
 // every pointer in a scene, in one flat list
 export function links(scene: Scene): Link[] {
