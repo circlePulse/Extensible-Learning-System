@@ -9,9 +9,10 @@
 
   type Slot = Scene["stack"][number]["slots"][number];
   type Block = Scene["heap"][number];
+  type Doing = { word?: "running" | "waiting for"; for?: string };
   // Everything that ever appears gets its place from the start, so nothing jumps while stepping.
   const plan = $derived.by(() => {
-    const frames = new Map<string, { title: string; slots: Map<string, Slot> }>(), heap = new Map<string, Block>(), fixed = new Map<string, Block>();
+    const frames = new Map<string, { title: string; calls: number; slots: Map<string, Slot>; widest: Doing }>(), heap = new Map<string, Block>(), fixed = new Map<string, Block>();
     const rooms = new Map<string, number>(), ported = new Set<string>(), toSlot = new Set<string>(), widest = new Map<string, string>(), kinds = new Set<Link["kind"]>(), crowded = new Set<string>();
     let lanes = 0, back = false; // how many cables run side by side from block to block, at most, and if any go from a block to a variable
     for (const s of scenes) {
@@ -19,7 +20,7 @@
       for (const f of s.stack) {
         const name = `${f.thread ?? ""}/${f.frame}`, n = (count.get(name) ?? 0) + 1, key = `${name}/${n}`;
         count.set(name, n);
-        if (!frames.has(key)) frames.set(key, { title: f.thread ? `${f.frame} (${f.thread})` : f.frame, slots: new Map() });
+        if (!frames.has(key)) frames.set(key, { title: f.thread ? `${f.frame} (${f.thread})` : f.frame, calls: 0, slots: new Map(), widest: {} });
         for (const v of f.slots) {
           if (!frames.get(key)!.slots.has(v.id)) frames.get(key)!.slots.set(v.id, v);
           if (v.fields) rooms.set(v.id, Math.max(rooms.get(v.id) ?? 0, v.fields.length));
@@ -31,16 +32,22 @@
       for (const to of parts) if (parts.indexOf(to) !== parts.lastIndexOf(to)) crowded.add(to);
       for (const l of links(s)) { ported.add(l.from); kinds.add(l.kind); if (l.toSlot) toSlot.add(l.from); }
       const shown = look(s);
+      for (const [key, now] of shown.frames) { const f = frames.get(key)!, long = (d: Doing) => (d.word?.length ?? 0) + (d.for?.length ?? 0); if (long(now) > long(f.widest)) f.widest = now; }
       for (const v of shown.slots.values()) { const word = tag(v, shown); if (states.indexOf(word) > states.indexOf(widest.get(v.id) ?? "")) widest.set(v.id, word); }
       lanes = Math.max(lanes, links(s).filter(l => l.inBlock && !l.toSlot).length); back ||= links(s).some(l => l.inBlock && l.toSlot);
     }
+    // calls of one function in one thread are numbered, when there can be several at a time
+    for (const [key, f] of frames) f.calls = [...frames.keys()].filter(k => k.startsWith(key.slice(0, key.lastIndexOf("/") + 1))).length;
     return { frames, heap, fixed, rooms, ported, toSlot, widest, kinds, crowded, lanes: Math.min(lanes, 6), back };
   });
   function look(s: Scene) {
-    const count = new Map<string, number>(), frames = new Set<string>(), slots = new Map<string, Slot>();
-    for (const f of s.stack) {
+    const count = new Map<string, number>(), frames = new Map<string, Doing>(), slots = new Map<string, Slot>();
+    for (const [i, f] of s.stack.entries()) {
       const name = `${f.thread ?? ""}/${f.frame}`, n = (count.get(name) ?? 0) + 1;
-      count.set(name, n); frames.add(`${name}/${n}`);
+      count.set(name, n);
+      // The newest call of a thread is the one that runs. When all its variables have ended, it is over or about to be, so nothing is said.
+      const next = s.stack.slice(i + 1).find(o => o.thread === f.thread), over = f.slots.length > 0 && f.slots.every(v => v.state === "dropped");
+      frames.set(`${name}/${n}`, next ? { word: "waiting for", for: next.frame } : over ? {} : { word: "running" });
       for (const v of f.slots) slots.set(v.id, v);
     }
     return { frames, slots, blocks: new Map([...s.heap, ...s.static].map(b => [b.id, b])), links: links(s) };
@@ -53,7 +60,12 @@
   const tag = (v: Slot, at = now) => v.state === "moved" ? "moved" : v.state === "dropped" ? "ended" : said[kindOf(v.id, at) ?? "none"];
 
   // What leaves keeps the look it had while it fades out. Without this, a freed block would light up again before it is gone.
-  const last = $derived.by(() => { void plan; return { slots: new Map<string, { v: Slot; kind: string; word: string }>(), blocks: new Map<string, Block>() }; });
+  const last = $derived.by(() => { void plan; return { frames: new Map<string, Doing>(), slots: new Map<string, { v: Slot; kind: string; word: string }>(), blocks: new Map<string, Block>() }; });
+  function frameFace(key: string) {
+    const does = now.frames.get(key);
+    if (does) last.frames.set(key, does);
+    return last.frames.get(key) ?? {};
+  }
   function slotFace(id: string, first: Slot) {
     const v = now.slots.get(id);
     if (v) last.slots.set(id, { v, kind: kindOf(id) ?? "", word: tag(v) });
@@ -179,9 +191,11 @@
   const owner = (id: string) => [...now.blocks.values()].find(b => b.cells.some(c => c.id === id))?.id ?? [...now.slots.values()].find(s => s.fields?.some(f => f.id === id))?.id ?? id;
   const dim = (l: Link) => over !== undefined && over !== owner(l.from) && over !== owner(l.to) && now.links.some(x => owner(x.from) === over || owner(x.to) === over);
 
+  const title = (key: string) => { const f = plan.frames.get(key)!; return f.calls > 1 ? `${f.title} call ${key.slice(key.lastIndexOf("/") + 1)}` : f.title; };
   // the same picture in words, for screen readers
   const words = $derived([
-    ...[...now.slots.values()].map(v => `${v.name}: ${[v.value, ...(v.fields ?? []).map(f => `${f.name ?? "field"} ${f.state ?? f.value ?? ""}`.trim()), tag(v)].filter(Boolean).join(", ")}`),
+    ...[...now.frames].flatMap(([key, does]) => [`${title(key)}${does.word ? `, ${does.word} ${does.for ?? ""}`.trimEnd() : ""}, has ${[...plan.frames.get(key)!.slots.keys()].flatMap(id => now.slots.get(id)?.name ?? []).join(" and ") || "no variables yet"}`]),
+    ...[...now.slots.values()].map(v => `${v.name}${now.frames.size > 1 ? ` in ${title([...plan.frames].find(([key, f]) => now.frames.has(key) && f.slots.has(v.id))![0])}` : ""}: ${[v.value, ...(v.fields ?? []).map(f => `${f.name ?? "field"} ${f.state ?? f.value ?? ""}`.trim()), tag(v)].filter(Boolean).join(", ")}`),
     ...[...now.blocks.values()].map(b => `${b.id} ${plan.fixed.has(b.id) ? "in the program data" : "on the heap"}: ${b.state === "freed" ? "freed" : b.value ?? b.cells.map(c => c.value).join(", ")}`),
     ...now.links.map(l => `${called(l.from)} ${l.kind === "owns" ? "owns" : "points to"} ${l.range ? `cells ${l.range[0] + 1} to ${l.range[1]} of ` : ""}${called(l.to)}`),
   ].join(". ") || "Nothing is in memory yet.");
@@ -205,8 +219,12 @@
   <div class="stack">
     <div class="caption">Stack</div>
     {#each plan.frames as [key, f] (key)}
-      <div class={["frame", { none: !now.frames.has(key) }]} data-frame={f.title}>
-        {#if plan.frames.size > 1}<div class="title">{f.title}</div>{/if}
+      {const does = $derived(frameFace(key))}
+      <div class={["frame", { running: does.word === "running", none: !now.frames.has(key) }]} data-frame={f.title}>
+        <div class="head">
+          <b>{f.title}</b>{#if f.calls > 1}<span class="call">call {key.slice(key.lastIndexOf("/") + 1)}</span>{/if}
+          <span class="does"><span class="now">{#if does.word}{does.word}{#if does.for}{" "}<code>{does.for}</code>{/if}{/if}</span><span class="room" aria-hidden="true">{f.widest.word}{#if f.widest.for}{" "}<code>{f.widest.for}</code>{/if}</span></span>
+        </div>
         {#each f.slots as [id, first] (id)}
           {const { v: shown, kind, word } = $derived(slotFace(id, first))}
           <div class={["slot", shown.state, kind, { none: !now.slots.has(id) }]} data-slot={id} data-fresh={fresh.has(id)} onpointerenter={() => { over = id; }} onpointerleave={() => { over = undefined; }} role="presentation">
@@ -271,15 +289,20 @@
   .stage.back { column-gap: clamp(52px, 11%, 72px) } /* room for the cables that go back */
   .caption { font: 600 14px/1.3 var(--f); font-stretch: 112%; margin-bottom: 9px } .heap .block + .caption { margin-top: 6px }
   .heap { margin: -14px -16px -12px -20px; padding: 14px 16px 12px 20px; border-radius: 0 9px 9px 0; background: radial-gradient(circle, light-dark(#0b10132b, #00000080) 0 1.4px, #0000 1.9px) 8px 8px / 16px 16px }
-  .frame { transition: opacity .3s, translate .4s var(--out) } .frame + .frame { margin-top: 14px } .frame.none { opacity: 0; translate: -18px 0 }
-  .title { font: 500 13px/1.3 var(--fm); font-stretch: 85%; color: var(--mut); margin-bottom: 5px }
+  /* Every call is one plate, and its variables are rows in it. A row is there from the start, and dark until its variable exists. */
+  .frame { position: relative; border-radius: 9px; background: linear-gradient(var(--key), var(--key2)); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132e, #ffffff1c), 0 4px 0 light-dark(#a9b2b5, #0c0e0f), 0 8px 14px #0b10131f; transition: opacity .3s, translate .4s var(--out), box-shadow .3s }
+  .frame + .frame { margin-top: 15px } .frame:last-child { margin-bottom: 12px } .running { box-shadow: inset 0 1px var(--shine), 0 0 0 2px light-dark(#1c2022, #d7dddb), 0 5px 0 light-dark(#a9b2b5, #0c0e0f), 0 8px 14px #0b10131f } .frame.none { opacity: 0; translate: -18px 0 }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; padding: 8px 11px 7px } .head b { font: 640 15px/21px var(--fm); font-stretch: 88%; overflow-wrap: anywhere } .call { font: 500 13px/21px var(--fm); font-stretch: 82%; white-space: nowrap }
+  .does { display: grid; margin-left: auto; font: 430 13px/21px var(--f); color: var(--mut); text-align: right } .does > * { grid-area: 1 / 1; padding-left: 16px; overflow-wrap: anywhere } .does code { font-size: 13px } .room { visibility: hidden } /* so that nothing moves when the word changes */
+  .now { transition: color .3s } .now:not(:empty)::before { content: ""; display: inline-block; width: 9px; height: 9px; margin: 0 7px 0 -16px; border-radius: 50%; background: light-dark(#0b101340, #ffffff33); box-shadow: 0 0 9px #27b56600; transition: background .3s, box-shadow .3s }
+  .running .now { color: var(--ink) } .running .now::before { background: #27b566; box-shadow: 0 0 9px #27b56699 }
 
-  /* a variable is a plate that slides into its bay */
-  .slot { --lit: var(--own); position: relative; min-height: 66px; margin-bottom: 9px; border-radius: 7px; background: light-dark(#0b101312, #0000003d); box-shadow: inset 0 1px 3px light-dark(#0b101333, #000a) }
-  .plate { position: relative; isolation: isolate; height: 100%; min-height: 66px; padding: 7px 11px 8px; border-radius: 7px; background: repeating-linear-gradient(-45deg, #0000 0 7px, light-dark(#0b10130d, #ffffff0a) 7px 8.5px) var(--pn2); box-shadow: inset 0 0 0 1px var(--line); transition: translate .4s var(--out), opacity .25s, background-color .3s, box-shadow .3s }
-  /* Its face lies over the stripes that it has once it is moved. Browsers can't fade from one gradient to another, so the face itself fades. */
-  .plate::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(var(--key), var(--key2)); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132e, #0008), 0 3px 0 light-dark(#a9b2b5, #0c0e0f), 0 6px 12px #0b10131f; transition: opacity .3s }
-  .moved .plate::before, .dropped .plate::before { opacity: 0 } .plate > *, .top b, .reading { transition: opacity .3s, text-decoration-color .3s }
+  .slot { --lit: var(--own); position: relative; min-height: 58px; box-shadow: inset 0 1px var(--line) }
+  .slot::before { content: ""; position: absolute; inset: 1px 0 0; border-radius: inherit; background: light-dark(#0b10130f, #00000047); box-shadow: inset 0 2px 4px light-dark(#0b10131f, #0008); opacity: 0; transition: opacity .25s } .slot.none::before { opacity: 1 }
+  .slot:last-child, .slot:last-child .plate { border-radius: 0 0 9px 9px }
+  .plate { position: relative; isolation: isolate; height: 100%; min-height: 58px; padding: 7px 11px 8px; transition: translate .4s var(--out), opacity .25s }
+  .plate::before { content: ""; position: absolute; z-index: -1; inset: 1px 0 0; border-radius: inherit; background: repeating-linear-gradient(-45deg, #0000 0 7px, light-dark(#0b10130d, #ffffff0a) 7px 8.5px); opacity: 0; transition: opacity .3s } /* the stripes of a variable that was moved */
+  .moved .plate::before { opacity: 1 } .plate > *, .top b, .reading { transition: opacity .3s, text-decoration-color .3s }
   /* The word for the state stands at the right. What doesn't fit beside it, such as a long type, goes on a line of its own. */
   .top { display: flow-root; font: 430 13px/1.45 var(--fm); font-stretch: 80% } .wired { padding-right: 28px }
   .top b { font: 640 16px/1.45 var(--fm); font-stretch: 88%; text-decoration: line-through 1.5px #0000 } .top span { display: inline-block; color: var(--mut); overflow-wrap: anywhere }
@@ -290,10 +313,11 @@
   .value { display: flex; gap: 10px; align-items: center; font: 430 13px/1.5 var(--fm); font-stretch: 80%; min-height: 24px } .value .ptr { margin-left: auto; white-space: nowrap; color: var(--mut) }
   .port { display: inline-block; flex: none; width: 21px; height: 21px; margin-left: 7px; vertical-align: -6px; border-radius: 50%; background: radial-gradient(circle, #050607 0 4.6px, #24292b 5px 5.2px, #98a3a7 5.8px 7.8px, #69757a 8.4px 10px, #0000 10.5px) } .value > .port { margin-left: -2px }
   .moved, .dropped { --lit: var(--mut) } .shared, .exclusive { --lit: #4b8df5 } .moved .top b, .moved .reading { opacity: .62 } .moved .top b { text-decoration-color: currentColor }
-  .dropped .plate { background: #0000; box-shadow: inset 0 0 0 1.5px var(--line) } .dropped .plate > * { opacity: .6 }
+  .dropped .plate > * { opacity: .6 }
   .slot.none .plate { opacity: 0; translate: -26px 0; visibility: hidden; transition: translate .25s ease-in, opacity .2s, visibility 0s .25s }
+  .frame.none .slot.none .plate { translate: 0; transition: opacity 0s .4s, visibility 0s .4s } .frame.none .slot::before { transition: opacity 0s .4s } /* a call that returns leaves in one piece */
   /* the ring around what changed. It fades in and out from wherever it is, so the next step can come at any moment */
-  .slot::after { content: ""; position: absolute; inset: 0; border-radius: 10px; border: 2.5px solid var(--lit); opacity: 0; pointer-events: none; transition: opacity .35s, inset 0s .35s } .slot[data-fresh=true]::after { inset: -3px; opacity: 1; transition: opacity .2s, inset .25s var(--out) }
+  .slot::after { content: ""; position: absolute; z-index: 1; inset: 5px; border-radius: 7px; border: 2.5px solid var(--lit); opacity: 0; pointer-events: none; transition: opacity .35s, inset 0s .35s } .slot[data-fresh=true]::after { inset: 1px; opacity: 1; transition: opacity .2s, inset .25s var(--out) }
 
   /* a heap block is a row of lit cells: they come on one by one, and go dark when the block is freed */
   .block { margin-bottom: 22px; transition: opacity .3s } .block small { display: flex; gap: 8px; align-items: center; font-size: 13px; min-height: 22px; color: var(--mut); margin-bottom: 4px }
@@ -308,7 +332,7 @@
   .reach .tag { fill: var(--c); stroke: none } .reach text { font: 640 12px/1 var(--fm); font-stretch: 80%; text-anchor: middle; fill: #0b1013 }
 
   /* the parts of one variable sit side by side in its plate */
-  .fields { min-height: calc(var(--rooms) * 34px); margin: 3px -11px -8px; border-top: 1px solid var(--line); border-radius: 0 0 7px 7px; background: light-dark(#0b101308, #0000001f) }
+  .fields { min-height: calc(var(--rooms) * 34px); margin: 3px -11px -8px; border-top: 1px solid var(--line); border-radius: inherit; background: light-dark(#0b101308, #0000001f) }
   .field { display: flex; gap: 10px; align-items: center; height: 34px; padding: 0 11px; font: 430 13px/1.3 var(--fm); font-stretch: 80% } .field + .field { border-top: 1px solid var(--line) }
   .field em { font-style: normal; color: var(--mut); text-decoration: line-through #0000; transition: opacity .3s, text-decoration-color .3s } .field .reading, .field small { margin-left: auto; white-space: nowrap } .field small { font: 13px/1 var(--f); color: var(--mut) } .field .port, .gap { margin-left: 0 } .gap { flex: none; width: 21px } .field .port:first-child { margin-left: -2px }
   .field.unused { background: repeating-linear-gradient(-45deg, #0000 0 5px, light-dark(#0b101310, #ffffff0d) 5px 6.5px); box-shadow: inset 0 1px 3px light-dark(#0b101326, #0008) } .field.moved em { text-decoration-color: currentColor; opacity: .62 }
@@ -318,7 +342,7 @@
   .stage > svg { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible } g { transition: opacity .15s } .dim { opacity: .16 }
   .stripe, .grip, .key path { fill: none; stroke-linecap: round } .stripe { stroke: #fff; stroke-width: 2.2; opacity: .8 } .grip { stroke: #0b101399; stroke-width: 1.4 }
   .key { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; font-size: 13px; color: var(--mut) } .key li { display: flex; align-items: center; gap: 8px } .key svg { width: 30px }
-  @media (max-width: 640px) { .stage { padding: 12px 10px 12px 34px; gap: 0 26px } .heap { margin: -12px -10px -12px -14px; padding: 12px 10px 12px 14px } .plate { padding-inline: 8px } .value { gap: 5px } .top span { display: none } .cells i { font-size: 15px; min-height: 36px } }
+  @media (max-width: 640px) { .stage { padding: 12px 10px 12px 34px; gap: 0 26px } .heap { margin: -12px -10px -12px -14px; padding: 12px 10px 12px 14px } .plate { padding-inline: 8px } .head { padding-inline: 8px } .value { gap: 5px } .top span { display: none } .cells i { font-size: 15px; min-height: 36px } }
   /* in a narrow column, a heap with cables beside it gets more of the width */
   @container drawing (max-width: 540px) {
     .wired { padding-right: 15px } .top, .top em { font-stretch: 76% } .top em { margin-left: 5px } .top em:not(:empty)::before { margin-right: 4px } .top em[data-widest]::after { padding-left: 14px }
