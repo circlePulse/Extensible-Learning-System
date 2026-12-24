@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import kind from "../diagrams/memory/diagram.ts";
 import { allUnits, isBroken, loadCourse } from "../engine/load.ts";
+import { bindRunner } from "../engine/bind.ts";
 import type { Diagnostic, RunReport } from "../engine/types.ts";
 import { unitType } from "../engine/registry.ts";
 import { judge, memoryEvidence } from "../runners/rust/memory-evidence.ts";
@@ -188,6 +189,13 @@ test("a wrong picture is described in words an author can use", async () => {
   assert.deepEqual(await said(s => { s[3].line = 4; }), ["step 4 (line 4): the program does not come to line 4 after that"]);
 });
 
+test("the line that would be marked as the one that called has to be the one that did", async () => {
+  const code = "fn f(n: u8) {\n    let m = n;\n}\nfn main() {\n    let a = 1;\n    f(a);\n    f(2);\n}\n", main = ["main", v("a", "1")] as [string, object], inside = (n: string) => scene([main, ["f", v("n", n), v("m", n)]]);
+  const said = async (...steps: object[]) => (await memoryEvidence(parsed(steps) as any, code, tools)).doubts;
+  assert.deepEqual(await said(step(5, scene([main])), step(2, inside("1")), step(6, scene([main])), step(2, inside("2")), step(7, scene([main]))), []);
+  assert.deepEqual(await said(step(5, scene([main])), step(2, inside("1")), step(7, scene([main]))), ['step 2 (line 2): "main" waits on line 6, but line 7 would be marked. A step on line 6 right after the call makes it clear']);
+});
+
 test("nothing that is still there may be left out, unless the course says so", async () => {
   const code = 'fn main() {\n    let a = 1;\n    let b = String::from("x");\n    let c = &b;\n    println!("{a}{b}{c}");\n}\n', picture = (...slots: object[]) => ({ steps: [step(4, scene([["main", ...slots]], [{ id: "t", value: "x" }]))] }) as any;
   const all = [v("a", "1"), own("b", "t"), see("c", "b")];
@@ -201,7 +209,7 @@ test("learners do not see the program that a diagram is compared with", async ()
   const loaded = loadCourse(join(import.meta.dirname, "features"));
   assert.ok(!isBroken(loaded));
   const u = allUnits(loaded.course).find(x => x.id === "lesson-loan")!, hidden = u.blocks.find((b: any) => b.diagram?.program).diagram.program.content;
-  const seen = JSON.stringify(await unitType(u.type).view(u, { unit: u, attempts: [] } as any));
+  const seen = JSON.stringify(await unitType(u.type).view(u, { unit: u, attempts: [], runner: bindRunner(loaded.course, work) } as any));
   assert.ok(!seen.includes(JSON.stringify(hidden).slice(1, 40)));
 });
 

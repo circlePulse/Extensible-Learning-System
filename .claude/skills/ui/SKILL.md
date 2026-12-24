@@ -78,6 +78,7 @@ A course can have any number of modules, units, variables or steps. Whatever rep
 - In a memory diagram, a cable that begins in a heap block runs beside the heap, each in a lane of its own, and is plugged in from the right. So it never crosses the text of another block.
 - When a picture doesn't fit, time scrolls inside it and follows the present. The page itself never scrolls sideways.
 - The key explains only what is somewhere in this picture.
+- In the code beside a memory diagram, the line that runs is orange. A line where a call waits has the same mark in grey, with the name, "waiting" and the grey lamp from the plates at its end. The runner finds that line. When it can't tell, nothing is marked. On a line without room for the words, only the lamp stays.
 - What a step is about can be read in that step: a name or a sign is never cut by the line of the present, and nothing is written down before it has happened.
 - `engine/app/style.css` reaches into every drawing, so don't use its class names (`.tape`, `.slip`, `.lcd` and so on) for something else.
 

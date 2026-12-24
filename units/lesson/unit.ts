@@ -56,11 +56,11 @@ const lesson: UnitType<Lesson> = {
       k.z.strictObject({ type: k.z.literal("check"), question: k.question }),
     ])).min(1),
   }),
-  view: (u, { attempts }) => ({
+  view: (u, { attempts, runner }) => ({
     blocks: u.blocks.map(b => b.type === "check" ? { type: "check", question: viewQuestion(b.question) }
       : b.type === "code" ? { type: "code", path: b.path, code: b.code.trimEnd(), actions: b.actions }
       : b.type === "program" ? { type: "program", files: b.files, actions: b.actions, args: b.args, typing: b.typed !== undefined }
-      : b.type === "diagram" ? { type: "diagram", ...(program(b) ? viewProgram(program(b)!) : {}), diagram: viewDiagram(b.diagram) } : b),
+      : b.type === "diagram" ? { type: "diagram", ...(program(b) ? viewProgram(program(b)!) : {}), diagram: viewDiagram(b.diagram, runner, program(b)?.code) } : b),
     answered: standings(questions(u), attempts),
   }),
   actions: {

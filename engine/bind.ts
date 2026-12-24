@@ -49,6 +49,7 @@ export function bindRunner(course: Pick<Course, "runner"> & Partial<Course>, sha
       librariesMissing: async () => use && runner.libraries!.ready(use),
       projectFiles: name => runner.projectFiles?.(name, options, use) ?? [],
       diagramProblems: (d, code) => [...runner.sceneRules?.[d.kind]?.(d.steps.map(s => s.scene)) ?? [], ...runner.diagramRules?.[d.kind]?.(d, code) ?? []],
+      waiting: (d, code) => runner.waiting?.[d.kind]?.(d, code),
       evidence: async (d, program) => {
         const ask = runner.evidence?.[d.kind];
         if (!ask) return undefined;

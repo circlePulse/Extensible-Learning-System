@@ -9,7 +9,7 @@
   // Each diagram folder brings its own drawing. One that shows the program itself says so with "export const showsCode = true".
   type Drawing = { default: Component<{ chart?: any; scenes: any[]; at: number; code?: string; language: string; line?: number }>; showsCode?: boolean };
   const drawings = import.meta.glob<Drawing>("../../../diagrams/*/Drawing.svelte", { eager: true });
-  let { diagram, code, language, onstep }: { diagram: Pick<Diagram, "kind" | "chart" | "steps">; code?: string; language: string; onstep?: (step: number) => void } = $props();
+  let { diagram, code, language, onstep }: { diagram: Pick<Diagram, "kind" | "chart" | "steps"> & { waiting?: { line: number; name: string }[][] }; code?: string; language: string; onstep?: (step: number) => void } = $props();
 
   const { default: Picture, showsCode } = $derived(drawings[`../../../diagrams/${diagram.kind}/Drawing.svelte`]);
   const scenes = $derived(diagram.steps.map(s => s.scene));
@@ -50,7 +50,7 @@
 <svelte:window onkeydown={keys} />
 <section bind:this={box} class={["stepper", { alone: !code || showsCode }]} aria-label={["Step through the diagram", diagram.steps[0].title?.replaceAll("`", "")].filter(Boolean).join(": ")}>
   <div class="side">
-    {#if code && !showsCode}<div class="code"><CodeView {code} {language} line={step.line} label="Program" /></div>{/if}
+    {#if code && !showsCode}<div class="code"><CodeView {code} {language} line={step.line} waiting={diagram.waiting?.[at]} label="Program" /></div>{/if}
     <div class={["desk", { still: last === 0 }]}>
       <div class="say">
         <!-- every note is laid out, so the panel is as tall as the longest and nothing moves between steps -->

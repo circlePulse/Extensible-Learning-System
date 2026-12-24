@@ -14,6 +14,7 @@ import { format, style } from "./tools.ts";
 import { flowEvidence } from "./flow-evidence.ts";
 import { timelineEvidence } from "./watch.ts";
 import { expand } from "./expand.ts";
+import { waiting } from "./waiting.ts";
 import * as miri from "./miri.ts";
 import { offers } from "./offers.ts";
 import { flowLines, timelineLines } from "./step-lines.ts";
@@ -184,6 +185,7 @@ const runner: Runner = {
   offers,
   sceneRules: { memory: memoryRules },
   diagramRules: { loans: loanRules, timeline: timelineLines, flow: flowLines },
+  waiting: { memory: waiting },
   evidence: {
     loans: { ask: async (d, code, tools) => ({ doubts: await loanEvidence(d, code, tools.compile) }) },
     memory: { ask: memoryEvidence, optional: true, runs: true },

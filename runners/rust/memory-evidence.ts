@@ -1,8 +1,9 @@
 // Compares a memory diagram with what really happened in memory while its program ran. Every step has to be a moment
 // of that run, in the right order: the same variables with the same values, pointers that lead to the same places, blocks
 // that are really there, or really freed, and the same output.
-import type { Evidence } from "../../engine/types.ts";
+import type { Evidence, Waiting } from "../../engine/types.ts";
 import { sameText } from "../../engine/outcome.ts";
+import { waiting } from "./waiting.ts";
 import { CannotWatch, record, type Entry, type Holds, type LiveFrame, type Moment, type Part, type Recording, type Tools } from "./memory-probe.ts";
 
 type Pointer = string | { to: string; kind?: "owns" | "shared" | "exclusive" | "weak" | "raw"; range?: [number, number] };
@@ -10,7 +11,7 @@ type Cell = { id: string; name?: string; value?: string; pointsTo?: Pointer; sta
 type Slot = Cell & { name: string; type?: string; state?: "live" | "moved" | "dropped"; fields?: Cell[] };
 type Block = { id: string; label?: string; value?: string; cells?: Cell[]; counts?: Record<string, number>; state?: "live" | "freed" };
 type Scene = { stack: { frame: string; slots: Slot[] }[]; heap?: Block[]; static?: Block[] };
-type Step = { line?: number; output?: string; scene: Scene };
+type Step = { line?: number; output?: string; scene: Scene; waits?: Waiting[] };
 
 type Real = { base: number; size: number; live: boolean; next?: number }; // a block of the heap. next = where its content went when it outgrew this place
 type Content = { at: number; text?: string; items?: Holds[]; unit: number; len: number; cap?: number; counts?: { strong: number; weak: number }; owner: boolean };
@@ -131,6 +132,12 @@ function compare(scene: Scene, step: Step, v: View, was: Bound, r: Recording, af
   }
   left.forEach(omit);
   function visible(f: LiveFrame) { return f.slots.filter(s => s.state === "live" || s.state === "part"); }
+
+  // the lines that the app will mark as the ones where a call waits
+  for (const w of step.waits ?? []) {
+    const gap = r.places.get(pairs.find(p => p.frame === scene.stack[w.at])?.live?.gap ?? -1), next = gap?.next;
+    if (next && (w.line < next[0] || w.line > next[1])) say(`"${w.name}" waits on line ${next[0]}, but line ${w.line} would be marked. A step on line ${next[0]} right after the call makes it clear`);
+  }
 
   // 2. which variable is which. With two of the same name, the newest comes last
   const matched: { slot: Slot; entry: Entry; live?: LiveFrame; label: string }[] = [];
@@ -332,7 +339,7 @@ export async function memoryEvidence(diagram: { steps: Step[]; leavesOut?: strin
 
 export function judge(diagram: { steps: Step[]; leavesOut?: string[] }, r: Recording, code: string): Evidence {
   const all = views(r), silent = diagram.steps.every(s => s.output === undefined), lines = code.split("\n"), skip = new Set(diagram.leavesOut ?? []);
-  const steps = diagram.steps.map(s => silent && s.line === undefined ? s : { ...s, output: s.output ?? "" });
+  const waits = waiting(diagram, code), steps = diagram.steps.map((s, i): Step => ({ ...s, waits: waits[i], ...(silent && s.line === undefined ? {} : { output: s.output ?? "" }) }));
   // the names that a function still uses after each place
   const after = new Map([...r.places].map(([i, p]) => {
     const c = p.block.callable, loop = lines.slice(p.block.callable.line - 1, p.lines[1]).some(l => /\b(loop|while|for)\b/.test(l)); // in a loop, everything may come round again
