@@ -67,7 +67,7 @@ summary { cursor: pointer; padding: 6px 0; font-weight: 560 }
 
 /* code. The colours are in palettes/ */
 .tok-punctuation { color: var(--code-sign) } .tok-operator { color: var(--code-operator) } .tok-keyword, .tok-operatorKeyword { color: var(--code-keyword) } .tok-string, .tok-string2 { color: var(--code-string) } .tok-number, .tok-bool, .tok-literal { color: var(--code-number) }
-.tok-function { color: var(--code-function) } .tok-typeName, .tok-className, .tok-namespace { color: var(--code-type) } .tok-macroName, .tok-meta { color: var(--code-macro) } .tok-comment { color: var(--code-comment) }
+.tok-escape { color: var(--code-sign) } .tok-function { color: var(--code-function) } .tok-typeName, .tok-className, .tok-namespace { color: var(--code-type) } .tok-macroName, .tok-meta { color: var(--code-macro) } .tok-comment { color: var(--code-comment) }
 
 /* moving between pages: the work slides, the rack stays */
 @view-transition { navigation: none }
