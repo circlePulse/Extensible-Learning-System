@@ -1,5 +1,5 @@
 // Small helpers for writing the answer sheet.
-import { caughtBy, misses, versionName, type Verdict } from "./code-task.ts";
+import { caughtBy, misses, unfit, versionName, type Verdict } from "./code-task.ts";
 import type { Question } from "./schema.ts";
 import type { CodeFile } from "./types.ts";
 
@@ -42,7 +42,7 @@ export function whatTheAppShows(v: Verdict): string {
   const failed = v.tests?.tests.filter(t => t.state !== "passed") ?? [], total = v.tests?.tests.length ?? 0;
   if (v.passed && v.own) return "every right version was accepted and every broken one was caught";
   if (v.passed) return total ? `all ${total} tests pass` : "“Correct”";
-  if (failed.length) return `${failed.length} of ${total} tests ${failed.length === 1 ? "fails" : "fail"}: ${failed.map(t => `“${testName(t.name)}”`).join(", ")}`;
+  if (failed.length && !unfit(v)) return `${failed.length} of ${total} tests ${failed.length === 1 ? "fails" : "fail"}: ${failed.map(t => `“${testName(t.name)}”`).join(", ")}`;
   if (v.own?.state === "no-tests") return "there are no tests yet";
   if (v.own?.state === "only-mine") return "the tests only fit the learner's own code";
   if (v.own?.state === "ok") return misses(v.own).map(i => `${versionName(v.own!, i)} was ${v.own!.versions[i].right ? "not accepted" : "not caught"}`).join(", ");

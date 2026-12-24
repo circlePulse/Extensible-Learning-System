@@ -37,6 +37,7 @@ Look in `engine/app/parts/` before you draw something new.
 | What the slow run found | `Watched`. The tool's message goes on the orange glass, whole. It says "Hidden mistake" and gives no number, because one mistake can show up in several tests |
 | Leaving out an optional unit | `Skip`, beside `Reset`. While a unit is skipped, the same button takes it up again and `Reset` is hidden. The line above the title says "skipped", and its cable is dotted wherever it is drawn |
 | A tool that is not installed | A `.slip` with `.alert`, with the command to install it in a block of its own. If only optional units need the tool, its lamp on the page Setup is grey and not red |
+| How the tests of a task did | `Tests`. If they check more than one function, there is a drawer for each one, open until it is finished, and `Score` lists the functions on the display. The runner finds the groups. The lights are left out on a narrow page, because the count says the same |
 | How the learner's own tests did | `Versions`, and `Broken` once the unit is finished. What is wrong with a version is never sent before that |
 | Code | `CodeView`, `Editor` |
 | Text from a course | `Markdown`. It gives code blocks their colours. Code inside a sentence stays plain, and breaks only at its spaces |

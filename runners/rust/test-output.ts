@@ -43,7 +43,7 @@ export function readTestOutput(name: string, done: Finished, own = false): Resul
   const text = body.slice(panic.index + heading.length).split("\nnote: run with `RUST_BACKTRACE")[0].trimEnd();
   if (own) return { state: "failed", message: start(text), at: { path, line: +line }, output };
   if (!path.startsWith("tests/")) return {
-    state: "failed", message: text.startsWith("not yet implemented") ? "This part still contains todo!()." : `Your code panicked: ${start(text)}`, at: { path, line: +line }, output,
+    state: "failed", ...text.startsWith("not yet implemented") ? { message: "This part still contains todo!().", unwritten: true } : { message: `Your code panicked: ${start(text)}` }, at: { path, line: +line }, output,
   };
   const compared = /^assertion `left == right` failed(?:: ([\s\S]*?))?\n {2}left: ([\s\S]*?)\n right: ([\s\S]*)$/.exec(text);
   return compared ? { state: "failed", called: compared[1], got: start(compared[2]), expected: start(compared[3]), output } : { state: "failed", message: start(text), output };

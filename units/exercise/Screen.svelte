@@ -15,6 +15,7 @@
   import Markdown from "../../engine/app/parts/Markdown.svelte";
   import Question from "../../engine/app/parts/Question.svelte";
   import Report from "../../engine/app/parts/Report.svelte";
+  import Score from "../../engine/app/parts/Score.svelte";
   import Solutions from "../../engine/app/parts/Solutions.svelte";
   import Tests from "../../engine/app/parts/Tests.svelte";
   import Versions from "../../engine/app/parts/Versions.svelte";
@@ -98,6 +99,7 @@
           {:else if !verdict && !help}<p>Your code is compiled and tested on this computer. The results appear here. Command and Enter also checks it.</p>
           {:else if stale}<p>You changed the code since this result.</p>
           {:else if unstyled}<p>It works. Only the style is not there yet.</p>{/if}
+          {#if !busy && verdict?.tests}<Score report={verdict.tests} />{/if}
         </Display>
       {/if}
       {#if verdict}

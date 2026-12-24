@@ -11,7 +11,9 @@ const play: Player = async (page, unit, t) => {
     await page.locator("[data-action=check]").click();
     await page.locator("[data-verdict=busy]").waitFor({ timeout: 5000 }).catch(() => {});
     await page.locator("[data-verdict=passed],[data-verdict=failed],[data-verdict=problem]").waitFor({ timeout: 60_000 });
-    return page.locator("[data-verdict]").getAttribute("data-verdict");
+    const verdict = await page.locator("[data-verdict]").getAttribute("data-verdict");
+    if (verdict !== "problem") await t.drawers(verdict === "passed");
+    return verdict;
   };
   for (const m of unit.milestones) for (const r of m.mustReject) {
     await put(r, m.ownTests ? unit.solutions[0].files : []);

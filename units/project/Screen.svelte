@@ -17,6 +17,7 @@
   import Hints from "../../engine/app/parts/Hints.svelte";
   import Markdown from "../../engine/app/parts/Markdown.svelte";
   import Report from "../../engine/app/parts/Report.svelte";
+  import Score from "../../engine/app/parts/Score.svelte";
   import RunButton from "../../engine/app/parts/RunButton.svelte";
   import Solutions from "../../engine/app/parts/Solutions.svelte";
   import Tests from "../../engine/app/parts/Tests.svelte";
@@ -135,6 +136,7 @@
             {#if busy}<p>{busy === "check" ? "Compiling and testing your code" : toolsSay[busy as Tool]}</p>
             {:else if !verdict && !ran && !help}<p>Checking a milestone also tests the ones before it.</p>
             {:else if stale}<p>You changed the code since this result.</p>{/if}
+            {#if !busy && verdict?.tests}<Score report={verdict.tests} />{/if}
           </Display>
         {/if}
         <div class="detail">

@@ -34,12 +34,23 @@ export type TestCase = {
   message?: string; // when the failure is not a simple comparison
   at?: { path: string; line: number };
   output?: string; // what the learner's code printed during the test
+  unwritten?: true; // it failed only because this part of the code is still to be written
+  group?: string; // the name of one of the report's groups
+};
+
+// Tests that check the same function, for showing them together. It has no say in the verdict.
+export type TestGroup = {
+  name: string;
+  code: boolean; // the name comes from the learner's code. Otherwise it is a few words
+  total: number; // also those that could not run
+  missing?: string; // why some of them could not run
 };
 
 export type TestReport = {
   state: "passed" | "failed" | "build-failed" | "tests-do-not-fit" | "problem";
   diagnostics: Diagnostic[];
-  tests: TestCase[];
+  tests: TestCase[]; // may hold results although the state is "tests-do-not-fit". Then the groups say what is missing
+  groups?: TestGroup[]; // only if there is more than one, in the order to show them
   problem?: Problem;
 };
 
