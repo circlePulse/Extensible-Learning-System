@@ -107,6 +107,8 @@ pub fn greet(name: String) -> String { format!("Hello, {name}") }
 pub fn greet(name: String) -> String { format!("Hello {name}") }
 ```
 
+If a task asks for several functions, the results are grouped by function, without anything to add to the course. A Rust test belongs to the function that its name begins with, or else to the one that it calls. The functions have to be named in the line that brings them in, such as `use exercise::{fare, seats_left};`. While one of them is not written yet, the tests of the others still run, but the answer does not pass.
+
 Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A Rust test that has to tell a value from a copy of it can say `mod track;` and then use `track::follow`, as [track.rs](runners/rust/track.rs) explains.
 
 | Unit | What the learner does |
