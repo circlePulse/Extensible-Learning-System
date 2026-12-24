@@ -62,6 +62,7 @@ A course can have any number of modules, units, variables or steps. Whatever rep
 - Pages and panels take at most 0.3 seconds. Cables, lamps, displays and diagrams may take up to a second, because following them is the point. Nothing has to be waited for: every control works while things still move.
 - Only two things may repeat without end: something that is really busy, and the ring around the unit that comes next.
 - `style.css` already switches animations and transitions off for people who ask for reduced motion. Motion made in script has to ask `still()` itself.
+- Nothing flickers. What leaves keeps the look and the words it had until it is gone. What changes in place never goes empty in between. One gradient can't fade into another, so lay one over the other and fade the upper one. The next step can come at any moment, so use a transition, which starts from where things are, and not an animation, which starts over.
 - Nothing jumps. Keep room for what appears later, such as the reply to an answer, and keep the controls of a stepper in one place.
 
 ## Diagrams

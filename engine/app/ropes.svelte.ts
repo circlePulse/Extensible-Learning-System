@@ -34,6 +34,7 @@ export class Ropes<T extends Wanted> {
   all = $state.raw<Rope<T>[]>([]);
   #frame = 0;
   #last = 0;
+  #out = 0;
 
   // glide: the ends travel to their new places. Without it they are there at once, as when a hand drags them.
   set(wanted: T[], glide: boolean) {
@@ -44,7 +45,8 @@ export class Ropes<T extends Wanted> {
       return { ...w, start, since: moves ? now : -1e9, leaving: false, fade: 1, goal: { a: w.a, b: w.b }, ...at, m: old && !calm ? old.m : rest({ ...w, ...at }), v: old && !calm ? old.v : [0, 0] } as Rope<T>;
     });
     const kept = new Set(wanted.map(w => w.key));
-    const gone = glide && !calm ? this.all.filter(r => r.leaving || !kept.has(r.key)).map(r => r.leaving ? r : { ...r, start: { a: r.a, b: r.b }, since: now, leaving: true }) : [];
+    // One that is pulled out gets a name of its own: the same cable can be back, and pulled out again, before it is gone.
+    const gone = glide && !calm ? this.all.filter(r => r.leaving || !kept.has(r.key)).map(r => r.leaving ? r : { ...r, key: `${r.key}-out${++this.#out}`, start: { a: r.a, b: r.b }, since: now, leaving: true }) : [];
     this.all = [...gone, ...next];
     if (!this.#frame) { this.#last = now; this.#frame = requestAnimationFrame(this.#step); }
   }

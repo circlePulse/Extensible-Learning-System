@@ -24,12 +24,12 @@ let clipboard = Promise.resolve();
 export function stage(page: Page, expect: Stage["expect"]): Stage {
   const article = page.locator("article.panel");
   const box = (q: Question) => page.locator(`[data-question="${q.id}"]`);
-  // everything that can be seen in a diagram, with cable ends in whole pixels
+  // Everything that can be seen in a diagram, with cable ends in whole pixels. What has left it keeps its words, but nobody sees them.
   const picture = (diagram: number) => page.evaluate(diagram => {
     const s = document.querySelectorAll(".stepper .drawing")[diagram]!, o = s.getBoundingClientRect(), n = (v: number) => Math.round(v);
     // class names in a fixed order, without the ones that only scope styles
     const names = (e: Element) => [...e.classList].filter(c => !c.startsWith("svelte-")).sort().join(" ");
-    const parts = [...s.querySelectorAll("[data-slot],[data-field],[data-block],[data-frame],[data-reading],[data-words]")].map(e => `${names(e)} ${getComputedStyle(e).opacity} ${(e as HTMLElement).innerText}`);
+    const parts = [...s.querySelectorAll("[data-slot],[data-field],[data-block],[data-frame],[data-reading],[data-words]")].map(e => `${e.closest(".none") ? "none" : names(e)} ${getComputedStyle(e).opacity} ${e.closest(".none") ? "" : (e as HTMLElement).innerText}`);
     const placed = [...s.querySelectorAll("[data-item],[data-pipe],[data-stop]")].map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-item") ?? e.getAttribute("data-pipe") ?? e.getAttribute("data-stop"), names(e), getComputedStyle(e).opacity, (e as HTMLElement).innerText, n(r.x - o.x), n(r.y - o.y), n(r.width)]; });
     const cables = [...s.querySelectorAll("[data-cable]")].map(g => {
       const target = g.getAttribute("data-cable")!.split(">")[1], from = g.getAttribute("data-cable")!.split(">")[0];
@@ -175,6 +175,22 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       const differs: string[] = [];
       for (let i = steps - 2; i >= 0; i--) { await back.click(); await settle(); const now = await picture(diagram); if (now.text !== seen[i].text) differs.push(`step ${i + 1}\n  was ${seen[i].text}\n  is  ${now.text}`); }
       expect(!differs.length, "stepping back gives the same pictures", differs.join("\n"));
+      // Faster than the picture can follow, and every step twice, there and back. What leaves must look the same until it is gone.
+      const drawn = stepper.locator(".drawing svg *"), parts = await drawn.count();
+      const changed = await stepper.evaluate(async (s, steps) => {
+        const press = (name: string) => [...s.querySelectorAll("button")].find(b => b.textContent.trim() === name)?.click(), changed: string[] = [];
+        const there = () => new Map([...s.querySelectorAll<HTMLElement>("[data-block]:not(.none), [data-slot]:not(.none)")].map(e => [e, e.textContent]));
+        for (const [on, off] of [["Next", "Back"], ["Back", "Next"]]) for (let i = 1; i < steps; i++) for (const name of [on, off, on]) {
+          const was = there();
+          press(name);
+          await new Promise(r => setTimeout(r, 90));
+          for (const [e, text] of was) if (e.classList.contains("none") && e.textContent !== text) changed.push(`${text} turned into ${e.textContent}`);
+        }
+        return changed;
+      }, steps);
+      await settle();
+      expect(!changed.length, "what leaves the picture keeps its look until it is gone", changed.join("\n"));
+      expect((await picture(diagram)).text === seen[0].text && await drawn.count() === parts, "stepping quickly ends at the same picture", `${parts} parts before, ${await drawn.count()} after`);
     },
   };
   return t;
