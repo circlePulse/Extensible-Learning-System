@@ -11,10 +11,10 @@
   const WIDE = 38, CLOSE = 30, ROW = 74;
   const rows = $derived(Math.ceil(units.length / Math.max(1, Math.floor(room / CLOSE)))), per = $derived(Math.ceil(units.length / rows)), gap = $derived(Math.min(WIDE, Math.floor(room / per)));
   const x = (i: number) => (i % per + .5) * gap, y = (i: number) => Math.floor(i / per) * ROW + 13;
-  // from the end of one row, the cable runs back between the rows to the start of the next one
-  const cable = (i: number) => (i + 1) % per ? `M${x(i)},${y(i)}C${x(i) + 3},${y(i) + 25} ${x(i + 1) - 3},${y(i) + 25} ${x(i + 1)},${y(i)}`
-    : `M${x(i)},${y(i)}c14,1 20,8 20,24v8c0,17 -7,22 -22,22H${gap / 2}c${-gap / 2 - 5},0 ${-gap / 2 - 5},18 0,20`;
-  const plugged = (i: number) => passed(units[i]) || passed(units[i - 1]);
+  // Every row is a chain of its own. No cable runs from the end of one to the start of the next.
+  const cabled = (i: number) => passed(units[i]) && (i + 1) % per > 0 && i < units.length - 1;
+  const cable = (i: number) => `M${x(i)},${y(i)}C${x(i) + 3},${y(i) + 25} ${x(i + 1) - 3},${y(i) + 25} ${x(i + 1)},${y(i)}`;
+  const plugged = (i: number) => passed(units[i]) || cabled(i - 1);
 </script>
 
 <div class="strip" aria-hidden="true" style:grid-template-columns="repeat({per}, {gap}px)">
@@ -24,7 +24,7 @@
   <svg width={per * gap} height={rows * ROW - 14}>
     {#each units as u, i (u.id)}{#if plugged(i)}<Socket cx={x(i)} cy={y(i)} r={12.3} />{/if}{/each}
     {#each units as u, i (u.id)}
-      {#if passed(u) && i < units.length - 1}<g class="patched" style:--i={i}><Cord d={cable(i)} core="var(--cord)" width={5} dash={u.status === "skipped" ? "1 8" : undefined} /></g>{/if}
+      {#if cabled(i)}<g class="patched" style:--i={i}><Cord d={cable(i)} core="var(--cord)" width={5} dash={u.status === "skipped" ? "1 8" : undefined} /></g>{/if}
     {/each}
     {#each units as u, i (u.id)}{#if plugged(i)}<circle cx={x(i)} cy={y(i)} r={u.status === "done" ? 8.5 : 4} />{/if}{#if u.status === "done"}<path class="tick" d="m{x(i) - 3.7},{y(i) + .2} 2.6,2.8 4.8,-5.6" />{/if}{/each}
   </svg>
