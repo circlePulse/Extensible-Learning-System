@@ -11,7 +11,7 @@ const trace: UnitType<Trace> = {
   shape: k => k.z.strictObject({ ...k.base, type: k.z.literal("trace"), intro: k.md.optional(), path: k.z.string().default("src/main.rs"), code: k.z.string(), ...k.traced, diagram: k.diagram })
     .refine(k.oneFate, "give outcome or notRun, not both")
     .refine(u => !(u.diagram as Diagram).program, "the diagram already has the code beside it, so it needs no program of its own"),
-  view: u => ({ intro: u.intro, ...viewProgram(u), diagram: viewDiagram(u.diagram) }),
+  view: (u, { runner }) => ({ intro: u.intro, ...viewProgram(u), diagram: viewDiagram(u.diagram, runner, u.code) }),
   actions: {
     reach: {
       input: z.strictObject({ step: z.number().int().min(0) }),

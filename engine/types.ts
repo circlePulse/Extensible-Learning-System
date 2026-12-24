@@ -139,11 +139,15 @@ export interface Runner {
   sceneRules?: Record<string, (scenes: any[]) => string[]>;
   // the same for a diagram as a whole, together with the program it describes
   diagramRules?: Record<string, (diagram: any, code?: string) => string[]>;
+  // For each step, the functions that wait for another one to return. Leave out what can't be told for sure
+  waiting?: Record<string, (diagram: any, code: string) => Waiting[][]>;
   // Asks the real tools whether a diagram tells the truth about its program. "compile" builds a changed copy without
   // running it, "run" runs one too. optional = a picture of this kind may stand on its own, without a program.
   // runs = this can only be found out by running the program.
   evidence?: Record<string, { ask(diagram: any, code: string, tools: { compile(code: string): Promise<RunReport>; run(code: string): Promise<RunReport> }): Promise<Evidence>; optional?: boolean; runs?: boolean }>;
 }
+// A function that waits for the one it called: the line it waits on, its name, and its place in the stack
+export type Waiting = { line: number; name: string; at: number };
 export type Evidence = { doubts: string[]; unsure?: string[]; prints?: string }; // prints = what the program printed while it was compared, together with the output of each step. A program that runs freely may print its lines in another order, or something else. unsure = what could not be compared, which is no reason to turn the diagram down
 
 // ---- diagrams and units plug in here
@@ -175,6 +179,7 @@ export type BoundRunner = {
   librariesMissing(): Promise<Problem | undefined>; // waits until they are ready, or says why they can't be
   projectFiles(name: string): CodeFile[];
   diagramProblems(diagram: Diagram, code?: string): string[];
+  waiting(diagram: Diagram, code: string): Waiting[][] | undefined;
   evidence(diagram: Diagram, program?: CodeFile & { fate?: "ends" | "never-ends" | "cannot-run" }): Promise<Evidence | undefined>; // nothing when this language can't confirm this kind of diagram
   testProblems(tests: CodeFile[]): string[];
 };

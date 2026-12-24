@@ -56,7 +56,7 @@ export async function checkDiagram(c: CheckContext, d: Diagram, label: string, s
 }
 
 // ---- shared by every unit that shows a program next to a diagram
-export const viewDiagram = (d: Diagram) => ({ kind: d.kind, chart: d.chart, steps: d.steps });
+export const viewDiagram = (d: Diagram, runner: BoundRunner, code?: string) => ({ kind: d.kind, chart: d.chart, steps: d.steps, waiting: code === undefined ? undefined : runner.waiting(d, code)?.map(s => s.map(({ line, name }) => ({ line, name }))) });
 export const viewProgram = (t: Traced) => ({ code: t.code, refused: t.outcome && !t.outcome.builds ? { code: t.outcome.errorCode } : undefined, crashes: t.outcome?.crashes || undefined, notRun: t.notRun });
 // what the compiler really says about a program that is refused
 export const refusal = (runner: BoundRunner, t: Traced) => runner.run({ files: [{ path: t.path, content: t.code }], buildOnly: true });
