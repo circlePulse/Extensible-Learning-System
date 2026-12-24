@@ -57,7 +57,7 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
     });
     // a cable never covers what is written in a variable or a block
     const written = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
-    const print = [...s.querySelectorAll<HTMLElement>("[data-slot] b,[data-slot] em,[data-slot] .reading,[data-field] small,[data-block] small,[data-cells] u,[data-cells] em")].filter(e => e.innerText.trim() && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(e => ({ text: e.innerText, r: written(e) }));
+    const print = [...s.querySelectorAll<HTMLElement>("[data-frame] .head b,[data-frame] .now,[data-slot] b,[data-slot] em,[data-slot] .reading,[data-field] small,[data-block] small,[data-cells] u,[data-cells] em")].filter(e => e.innerText.trim() && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(e => ({ text: e.innerText, r: written(e) }));
     const overprinted = [...s.querySelectorAll("[data-cord]")].flatMap(g => {
       const line = g.querySelector("path")!, o = line.ownerSVGElement!.getBoundingClientRect(), long = line.getTotalLength(), over = Array.from({ length: 90 }, (_, i) => line.getPointAtLength(long * i / 89));
       return print.filter(w => over.some(q => q.x + o.x > w.r.left - 3 && q.x + o.x < w.r.right + 3 && q.y + o.y > w.r.top + 2 && q.y + o.y < w.r.bottom - 2)).map(w => `the cable ${g.getAttribute("data-cord")} covers "${w.text}"`);
@@ -193,7 +193,7 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       const drawn = stepper.locator(".drawing svg *"), parts = await drawn.count();
       const changed = await stepper.evaluate(async (s, steps) => {
         const press = (name: string) => [...s.querySelectorAll("button")].find(b => b.textContent.trim() === name)?.click(), changed: string[] = [];
-        const there = () => new Map([...s.querySelectorAll<HTMLElement>("[data-block]:not(.none), [data-slot]:not(.none)")].map(e => [e, e.textContent]));
+        const there = () => new Map([...s.querySelectorAll<HTMLElement>("[data-block]:not(.none), [data-slot]:not(.none), [data-frame]:not(.none)")].map(e => [e, e.textContent]));
         for (const [on, off] of [["Next", "Back"], ["Back", "Next"]]) for (let i = 1; i < steps; i++) for (const name of [on, off, on]) {
           const was = there();
           press(name);
