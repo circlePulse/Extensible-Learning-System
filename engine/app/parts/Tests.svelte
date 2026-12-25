@@ -7,7 +7,7 @@
   const name = (s: string) => { const t = s.split("::").at(-1)!.replaceAll("_", " "); return t[0].toUpperCase() + t.slice(1); };
   const good = $derived(report.tests.filter(t => t.state === "passed").length);
   const word = { passed: "Passed", failed: "Failed", crashed: "Crashed", "timed-out": "Too slow" };
-  const groups = $derived(groupsOf(report)), most = $derived(Math.max(...groups.map(g => g.total)));
+  const groups = $derived(groupsOf(report)), most = $derived(Math.max(...groups.map(g => g.total))), longest = $derived(Math.max(...groups.map(g => count(g).length)));
   const lamp = { done: "Finished", wrong: "Not yet", waiting: "Still to be written" };
 </script>
 
@@ -34,10 +34,10 @@
   <p class="fit"><b>Your code compiles, but the tests cannot use it.</b> A function is probably missing, or has a different name, or takes or returns a different type than the task describes. The compiler explains where:</p>
 {/if}
 {#if groups.length}
-  <div class="drawers" style:--most={most}>
+  <div class="drawers" style:--most={most} style:--count="{longest}ch">
     {#each groups as g (g.name)}
       <details class={g.state} data-group={g.name} open={g.state !== "done"}>
-        <summary><i class="lamp"><span class="hidden">{lamp[g.state]}:</span></i><span class={{ code: g.code }}>{g.name}</span><Meter value={g.good} bad={g.bad} total={g.total} /><em>{count(g)}</em><svg width="12" height="8" aria-hidden="true"><path d="m1 1 5 5 5-5" /></svg></summary>
+        <summary><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.500 2.500 8 6 4.500 9.500" /></svg><i class="lamp"><span class="hidden">{lamp[g.state]}:</span></i><span class={{ code: g.code }}>{g.name}</span><Meter value={g.good} bad={g.bad} total={g.total} /><em>{count(g)}</em></summary>
         <div class="in">
           {#if g.todo}<p class="note">{@render message(g.todo)}</p>{:else if g.tests.length}{@render list(g.tests)}{/if}
           {#if g.missing}<p class="note">{g.missing}</p>{/if}
@@ -64,11 +64,12 @@
   .fit b { white-space: normal }
 
   .drawers { display: grid; gap: 10px } details { border-radius: 8px; background: light-dark(#fbfcfb, #15181a); box-shadow: inset 0 1px var(--shine), 0 0 0 1px light-dark(#0b10132b, #ffffff21) }
-  summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; border-radius: 8px; list-style: none } summary::-webkit-details-marker { display: none }
+  summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 18px 6px 12px; border-radius: 8px; list-style: none } summary::-webkit-details-marker { display: none }
   summary > span { flex: 1; font: 640 16px/1.2 var(--f); overflow-wrap: anywhere } summary > .code { font: 600 15px/1.2 var(--fm); font-stretch: 84% }
-  summary :global(.meter) { --each: 16px; flex: 0 1 auto; width: calc(var(--most) * 18px); max-width: 34% } em { font: 500 13px/1.2 var(--fm); font-stretch: 85%; color: var(--mut); white-space: nowrap }
-  svg { flex: none; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: rotate .2s } [open] svg { rotate: 180deg }
-  .in { padding: 0 16px 4px; border-top: 1px solid var(--line) } .in li:last-child { border: 0 } .note { font-size: 15px; padding: 12px 0 } .in ul + .note { border-top: 1px solid var(--line) }
+  /* The lights and the counts end where they end in Score, on the display above. */
+  summary :global(.meter) { --each: 20px; gap: 3px; justify-content: flex-end; flex: 0 1 auto; width: calc(var(--most) * 23px); max-width: 34% } em { min-width: var(--count); margin-left: 2px; text-align: right; font: 430 14px/1.2 var(--fm); font-stretch: 82%; color: var(--mut); white-space: nowrap }
+  svg { flex: none; width: 14px; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: rotate .2s } [open] svg { rotate: 90deg }
+  .in { padding: 0 18px 4px 16px; border-top: 1px solid var(--line) } .in li:last-child { border: 0 } .note { font-size: 15px; padding: 12px 0 } .in ul + .note { border-top: 1px solid var(--line) }
   .lamp { position: relative }
   @container (max-width: 520px) { summary :global(.meter) { display: none } }
 </style>
