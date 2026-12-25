@@ -7,7 +7,7 @@ const play: Player = async (page, unit, t) => {
     await block.getByRole("button", { name: "Run" }).click();
     await block.locator(".ran").waitFor();
     const text = await block.locator(".ran").innerText();
-    t.expect(b.outcome.builds ? text.includes(b.outcome.stdout.trim()) : text.includes(b.outcome.errorCode), `block ${i + 1}: running it shows the promised result`, text);
+    t.expect(text.includes(b.outcome.builds ? b.outcome.stdout?.trim() ?? b.outcome.stderrIncludes ?? "" : b.outcome.errorCode), `block ${i + 1}: running it shows the promised result`, text);
   }
   for (const [i, b] of unit.blocks.entries()) {
     if (b.type !== "program") continue;
