@@ -381,8 +381,10 @@
   .key { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; font-size: 13px; color: var(--mut) } .key li { display: flex; align-items: center; gap: 8px } .key svg { width: 30px }
   @media (max-width: 640px) { .stage { --beside-stack: max(38px, 28px + var(--left) * 12px); padding: 12px 10px 12px var(--beside-stack); gap: 0 26px } .heap { margin: -12px -10px -12px -14px; padding: 12px 10px 12px 14px } .head { padding-inline: 8px } .cells i { font-size: 15px; min-height: 36px } }
   /* in a narrow column, a heap with cables beside it gets more of the width */
+  /* a name is level with its value where that is one plain cell beside it */
+  @container drawing (min-width: 400.1px) { .plate:has(.part:only-child):not(.below, :has(.port)) { .about { padding-top: 14px } .holds { align-content: start } } }
   @container drawing (max-width: 540px) {
-    .about { padding-left: 9px; font-stretch: 76% } .about em { font-stretch: 90% }
+    .head { padding-left: 9px } .about { padding-left: 9px; font-stretch: 76% } .about em { font-stretch: 90% }
     .stage:has(.woven) { --lane: 10px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) } .woven { --beside: calc(12px + var(--lanes) * var(--lane)) } .woven .named { padding: 0 8px; gap: 4px; font-stretch: 75% }
     .block small { flex-wrap: wrap; gap: 4px 6px } .count { white-space: nowrap }
   }
