@@ -345,7 +345,7 @@
   /* Numbers stand two in a row, and one alone fills it, so that every row of cells ends at the same line. */
   .tally { grid-column: auto; flex-wrap: wrap; column-gap: 3px; padding: 3px 6px } .part:not(.tally) + .tally:last-child { grid-column: 1 / -1 }
   .part::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(#191e20, #0f1214); box-shadow: inset 0 0 0 1px var(--hair), inset 0 0 0 1px #000, inset 0 2px 4px #000, 0 1px light-dark(#fff, #ffffff14); transition: opacity .3s }
-  .part em { font: 430 13px/1.3 var(--fm); font-stretch: 80%; color: var(--com); text-decoration: line-through #0000; flex: none; max-width: 60%; overflow-wrap: break-word; transition: color .3s, text-decoration-color .3s } .part small { margin-left: auto; font: 13px/1 var(--f) } .reading { overflow-wrap: anywhere; text-shadow: 0 0 10px #dff2b080; transition: text-shadow .3s } .part em + .reading { margin-left: auto }
+  .part em { font: 430 13px/1.3 var(--fm); font-stretch: 80%; color: var(--com); text-decoration: line-through #0000; flex: none; max-width: 60%; overflow-wrap: break-word; transition: color .3s, text-decoration-color .3s } .part small { margin-left: auto; font: 13px/1 var(--f) } .reading { overflow-wrap: anywhere; text-wrap: balance; text-shadow: 0 0 10px #dff2b080; transition: text-shadow .3s } .part em + .reading { margin-left: auto; text-align: right }
   .part.moved em { text-decoration-color: currentColor }
   :is(.moved, .dropped) .part, .part.moved, .part.unused, :is(.moved, .dropped) .part em, .part.moved em { color: var(--mut) } :is(.moved, .dropped) .part::before, .part.moved::before, .part.unused::before { opacity: 0 } :is(.moved, .dropped) .reading { text-shadow: none }
   /* A cable to another variable runs out to the left behind the plate, and glows through it. Its cell is placed so that the glow passes between the name and the state. */
@@ -367,7 +367,7 @@
   .cells i { position: relative; isolation: isolate; font: 560 17px/1 var(--fm); min-height: 42px; display: grid; place-items: center; border-radius: 5px; background: light-dark(#0b10131a, #0000004d); color: var(--glow); box-shadow: inset 0 1px 3px light-dark(#0b101340, #000a) }
   .cells i::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(#191e20, #0f1214); box-shadow: inset 0 0 0 1px var(--hair), inset 0 0 0 1px #000, inset 0 2px 4px #000, 0 1px light-dark(#fff, #ffffff14); transition: opacity .3s calc(var(--i) * 40ms) } .freed i::before { opacity: 0 } /* the lit cell, over the dark one */
   .cells u { text-decoration: none; text-shadow: 0 0 10px #dff2b080; transition: opacity .22s calc(.12s + var(--i) * 45ms), scale .3s calc(.12s + var(--i) * 45ms) var(--snap) }
-  .cells .named { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; font-stretch: 82% } .named u { margin-left: auto } .cells em { font-style: normal; color: var(--com) } .named .port { margin: 0 -4px 0 0 } .named .port:first-child:not(:last-child) { margin: 0 0 0 -4px }
+  .cells .named { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 14px; font-stretch: 82% } .named u { margin-left: auto; line-height: 1.15; text-align: right; text-wrap: balance } .cells em { font-style: normal; color: var(--com) } .named .port { margin: 0 -4px 0 0 } .named .port:first-child:not(:last-child) { margin: 0 0 0 -4px }
   .crowded { row-gap: 22px; padding-top: 14px } /* room for name tags */
   .reach path, .reach rect { fill: none; stroke: var(--c); stroke-width: 2.6; stroke-linejoin: round; animation: found .3s .45s both } @keyframes found { from { opacity: 0 } }
   .reach .tag { fill: var(--c); stroke: none } .reach text { font: 640 12px/1 var(--fm); font-stretch: 80%; text-anchor: middle; fill: #0b1013 }
@@ -383,7 +383,7 @@
   /* in a narrow column, a heap with cables beside it gets more of the width */
   @container drawing (max-width: 540px) {
     .about { padding-left: 9px; font-stretch: 76% } .about em { font-stretch: 90% }
-    .stage:has(.woven) { --lane: 10px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) } .woven { --beside: calc(12px + var(--lanes) * var(--lane)) } .woven .named { padding: 0 9px; gap: 4px; font-stretch: 75% }
+    .stage:has(.woven) { --lane: 10px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) } .woven { --beside: calc(12px + var(--lanes) * var(--lane)) } .woven .named { padding: 0 8px; gap: 4px; font-stretch: 75% }
     .block small { flex-wrap: wrap; gap: 4px 6px } .count { white-space: nowrap }
   }
   @container drawing (max-width: 400px) {
