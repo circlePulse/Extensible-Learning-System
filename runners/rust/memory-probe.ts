@@ -9,7 +9,7 @@ import { namesAt, outline, type Gap, type Outline, type Shape } from "./outline.
 export type Holds =
   | { k: "n"; v: string }
   | { k: "?" }
-  | { k: "p"; how: "owns" | "shared" | "exclusive" | "weak" | "raw"; to: number; len: number; unit: number; cap?: number; text?: string; items?: Holds[]; counts?: { strong: number; weak: number } }
+  | { k: "p"; how: "owns" | "shared" | "exclusive" | "weak" | "raw"; to: number; len: number; unit: number; cap?: number; text?: string; items?: Holds[]; counts?: { strong: number; weak: number }; vtable?: number }
   | { k: "a"; unit: number; items: Holds[] }
   | { k: "s"; name: string; variant?: string; parts: Part[] };
 export type Part = { name: string; at: number; type: string; holds: Holds };

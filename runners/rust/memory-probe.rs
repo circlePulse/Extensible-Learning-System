@@ -215,6 +215,8 @@ mod __els {
         fn pointer(&mut self, how: &str, to: usize, len: usize, unit: usize) { let _ = write!(self.text, "{{\"k\":\"p\",\"how\":\"{how}\",\"to\":{to},\"len\":{len},\"unit\":{unit}"); }
         fn room(&mut self, cap: usize) { let _ = write!(self.text, ",\"cap\":{cap}"); }
         fn counts(&mut self, strong: usize, weak: usize) { let _ = write!(self.text, ",\"counts\":{{\"strong\":{strong},\"weak\":{weak}}}"); }
+        // a pointer to a trait object has a second part, which leads to the table with the methods of its type
+        fn table<T: ?Sized>(&mut self, to: &*const T) { if std::any::type_name::<T>().starts_with("dyn ") { let _ = write!(self.text, ",\"vtable\":{}", unsafe { (to as *const *const T as *const [usize; 2]).read() }[1]); } }
         fn letters(&mut self, bytes: &[u8]) { self.text.push_str(",\"text\":"); self.quote(&String::from_utf8_lossy(&bytes[..bytes.len().min(4096)])); }
         unsafe fn row<T: Look>(&mut self, p: *const T, len: usize) {
             self.text.push('[');
@@ -273,7 +275,7 @@ mod __els {
     macro_rules! tuples { ($($($t:ident $i:tt)*;)*) => { $(impl<$($t: Look),*> Look for ($($t,)*) { unsafe fn look(p: *const Self, pen: &mut Pen) { pen.open("", ""); $(pen.part(stringify!($i), unsafe { &raw const (*p).$i });)* pen.shut(); } })* } }
     tuples! { A 0; A 0 B 1; A 0 B 1 C 2; A 0 B 1 C 2 D 3; A 0 B 1 C 2 D 3 E 4; A 0 B 1 C 2 D 3 E 4 F 5; }
 
-    macro_rules! thin { ($($t:ty, $how:expr;)*) => { $(impl<T: ?Sized> Thin for $t { unsafe fn thin(p: *const Self, pen: &mut Pen) { let to: *const T = unsafe { &raw const **p }; pen.pointer($how, to as *const u8 as usize, 1, unsafe { size_of_val(&*to) }); pen.text.push('}'); } })* } }
+    macro_rules! thin { ($($t:ty, $how:expr;)*) => { $(impl<T: ?Sized> Thin for $t { unsafe fn thin(p: *const Self, pen: &mut Pen) { let to: *const T = unsafe { &raw const **p }; pen.pointer($how, to as *const u8 as usize, 1, unsafe { size_of_val(&*to) }); pen.table(&to); pen.text.push('}'); } })* } }
     thin! { &T, "shared"; &mut T, "exclusive"; Box<T>, "owns"; }
     impl<T: ?Sized> Thin for std::rc::Rc<T> { unsafe fn thin(p: *const Self, pen: &mut Pen) { let r = unsafe { &*p }; pen.pointer("owns", std::rc::Rc::as_ptr(r) as *const u8 as usize, 1, size_of_val(&**r)); pen.counts(std::rc::Rc::strong_count(r), std::rc::Rc::weak_count(r)); pen.text.push('}'); } }
     impl<T: ?Sized> Thin for std::sync::Arc<T> { unsafe fn thin(p: *const Self, pen: &mut Pen) { let r = unsafe { &*p }; pen.pointer("owns", std::sync::Arc::as_ptr(r) as *const u8 as usize, 1, size_of_val(&**r)); pen.counts(std::sync::Arc::strong_count(r), std::sync::Arc::weak_count(r)); pen.text.push('}'); } }

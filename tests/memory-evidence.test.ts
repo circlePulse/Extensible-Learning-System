@@ -239,3 +239,16 @@ test("the outline of a program knows its blocks and the names they can use", () 
   const seen = outline(code).gaps.map(g => `${g.block.callable.name} ${g.lines[1]}${g.tail ? " last" : ""}: ${namesAt(g)}`);
   assert.deepEqual(seen, ["f 1: b,a", "f 2: b,a", "f 2 last: b,a", "f 2: s,b,a", "f 3: c,s,b,a", "f 4: c,s,b,a", "f 4: d,c,s,b,a", "f 4 last: d,c,s,b,a", "f 4: c,s,b,a", "f 4 last: c,s,b,a", "f 4 last: c,s,b,a", "P::g 6: self", "closure 6: z", "closure 6 last: z", "P::g 6: self"]);
 });
+
+test("a reference to a trait object leads to its value and to the table of its type", async () => {
+  const code = "trait Weight { fn weight(&self) -> u32; }\nstruct Car { seats: u32 }\nstruct Parcel { kilos: u32 }\nimpl Weight for Car { fn weight(&self) -> u32 { self.seats * 90 } }\nimpl Weight for Parcel { fn weight(&self) -> u32 { self.kilos } }\nfn show(item: &dyn Weight) {\n    println!(\"{}\", item.weight());\n}\nfn main() {\n    let car = Car { seats: 4 };\n    let parcel = Parcel { kilos: 7 };\n    show(&car);\n    show(&parcel);\n    show(&car);\n}\n";
+  const things = ["main", { id: "car", name: "car", type: "Car", fields: [{ id: "s", name: "seats", value: "4" }] }, { id: "parcel", name: "parcel", type: "Parcel", fields: [{ id: "k", name: "kilos", value: "7" }] }] as [string, ...object[]];
+  const at = (value: string, table: string, output: string) => step(7, scene([things, ["show", { id: "item", name: "item", type: "&dyn Weight", fields: [{ id: "p", name: "ptr", pointsTo: { to: value, kind: "shared" } }, { id: "v", name: "vtable", pointsTo: { to: table, kind: "shared" } }] }]], [], [{ id: "tc", cells: [{ id: "tc0", name: "weight" }] }, { id: "tp", cells: [{ id: "tp0", name: "weight" }] }]), output);
+  const said = async (...steps: object[]) => (await memoryEvidence(parsed(steps) as any, code, tools)).doubts, outs = ["360\n", "360\n7\n", "360\n7\n360\n"];
+  assert.deepEqual(await said(at("car", "tc", outs[0]), at("parcel", "tp", outs[1]), at("car", "tc", outs[2])), []);
+  assert.match((await said(at("parcel", "tc", outs[0])))[0], /"item\.ptr" does not point to "parcel"/);
+  assert.match((await said(at("car", "tc", outs[0]), at("parcel", "tc", outs[1])))[0], /leads to the table of another type than "tc"/);
+  assert.match((await said(at("car", "tc", outs[0]), at("parcel", "tp", outs[1]), at("car", "tp", outs[2])))[0], /leads to the table of another type than "tp"/);
+  assert.match((await said(at("car", "tc", outs[0]), at("parcel", "tp", outs[1]), at("car", "tc", "wrong"))).join(), /printed/);
+  assert.match((await said(at("car", "s", outs[0])))[0], /part of the program itself/);
+});
