@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { run as start } from "../../engine/process.ts";
-import type { CodeFile, Job, Needs, Problem, Runner, RunReport, Setup, TestCase, TestReport, Tool } from "../../engine/types.ts";
+import type { CodeFile, Diagnostic, Job, Needs, Problem, Runner, RunReport, Setup, TestCase, TestReport, Tool } from "../../engine/types.ts";
 import { build, inTurn, manifest, outside, packageName, prepare, tryOut, writeChecks, type Built, type Slot } from "./cargo.ts";
 import { byChance, listTests, pool, runCase, testRuns, type Case } from "./cases.ts";
 import { environment, forRunning, megabytes, options, type Options } from "./environment.ts";
@@ -48,10 +48,13 @@ async function testJob(job: Job & { tests: CodeFile[] }, o: Options, workFolder:
   const slot = await prepare(job, o, workFolder);
   if ("problem" in slot) return { diagnostics: [], tests: [], state: "problem", problem: slot.problem };
   writeChecks(slot, job.tests, o);
+  const program = job.tests.some(t => t.content.includes(programVariable(slot.name))) ? await buildProgram(slot, o, workFolder, job) : undefined;
+  if (program && "report" in program) return program.report;
   const namesIn = (tests: CodeFile[]) => tests.flatMap(t => /^tests\/([^/]+)\.rs$/.exec(t.path)?.[1] ?? []);
-  const buildAll = (tests: CodeFile[]) => build(["test", "--no-run", ...namesIn(tests).flatMap(n => ["--test", n])], slot.root, slot, o, workFolder, job);
+  const buildAll = (tests: CodeFile[]) => build(["test", "--no-run", ...namesIn(tests).flatMap(n => ["--test", n])], slot.root, slot, o, workFolder, { ...job, env: program && { [programVariable(slot.name)]: program.path } });
   let built = await buildAll(job.tests), names = namesIn(job.tests);
-  const report: TestReport = { diagnostics: built.diagnostics, tests: [], state: "tests-do-not-fit" };
+  // the library is built for the program and again for the tests, so its warnings come twice
+  const said = new Set(built.diagnostics.map(d => d.rendered)), report: TestReport = { diagnostics: [...built.diagnostics, ...program?.warnings.filter(d => !said.has(d.rendered)) ?? []], tests: [], state: "tests-do-not-fit" };
   if (built.problem) return { ...report, state: "problem", problem: built.problem };
   const rest = built.brokenTests ? await withoutMissing(built, job.tests, slot, o, buildAll) : undefined;
   if (rest) { built = rest.built; names = namesIn(rest.files); report.diagnostics = rest.diagnostics; }
@@ -65,9 +68,21 @@ async function testJob(job: Job & { tests: CodeFile[] }, o: Options, workFolder:
     if (!found.cases.length) return { ...report, state: "problem", problem: outside(found.listed) ?? { title: "The tests could not be listed", detail: `tests/${n}.rs contains no tests, or could not be started.` } };
     cases.push(...found.cases);
   }
-  const done = await runAll(cases, testRuns, slot, job);
+  const done = await runAll(cases, testRuns, slot, job, !!program);
   if (done.problem) return { ...report, ...done };
   return { ...report, ...inGroups(job.tests, slot.name, done.tests, rest?.missing), state: rest ? "tests-do-not-fit" : done.state };
+}
+
+// The tests are a package of their own, so cargo does not tell them where the learner's program is. A test that wants to
+// start it says env!("CARGO_BIN_EXE_exercise"), as it would in the learner's package, and gets the path from here.
+const programVariable = (name: string) => `CARGO_BIN_EXE_${name}`;
+async function buildProgram(slot: Slot, o: Options, workFolder: string, job: Job): Promise<{ path: string; warnings: Diagnostic[] } | { report: TestReport }> {
+  const built = await build(["build"], slot.folder, slot, o, workFolder, job), report = { diagnostics: built.diagnostics, tests: [] };
+  if (built.problem) return { report: { ...report, state: "problem", problem: built.problem } };
+  if (!built.ok) return { report: { ...report, state: "build-failed" } };
+  const program = built.programs.find(p => p.source.replaceAll("\\", "/").endsWith("/package/src/main.rs")), message = "there is no program to start: `src/main.rs` is missing";
+  if (!program) return { report: { ...report, state: "build-failed", diagnostics: [...built.diagnostics, { level: "error", message, rendered: `error: ${message}`, spans: [] }] } };
+  return { path: program.path, warnings: built.diagnostics };
 }
 
 // A function that is not there yet stops the tests of all the others from building. So its tests are left out and the
@@ -87,13 +102,14 @@ async function withoutMissing(first: Built, tests: CodeFile[], slot: Slot, o: Op
   }
 }
 
-async function runAll(cases: Case[], times: number, slot: Slot, job: Job): Promise<Pick<TestReport, "state" | "tests" | "problem">> {
+// "family": the tests start the learner's program, so its work counts as theirs
+async function runAll(cases: Case[], times: number, slot: Slot, job: Job, family = false): Promise<Pick<TestReport, "state" | "tests" | "problem">> {
   const tests: TestCase[] = new Array(cases.length);
   let problem: Problem | undefined;
   await pool(cases, async (c, i) => {
     let result: Omit<TestCase, "file" | "name"> | undefined;
     for (let n = 0; n < times && !problem && (!result || result.state === "passed"); n++) {
-      const now = await runCase(c, slot, slot.folder, { ...job, own: times === 1 });
+      const now = await runCase(c, slot, slot.folder, { ...job, own: times === 1, family });
       problem ??= now.problem;
       result = !result || now.result.state === "passed" ? now.result : { ...now.result, message: `${now.result.message ? `${now.result.message}\n\n` : ""}${byChance("the answer")}` };
     }

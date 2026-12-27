@@ -111,6 +111,8 @@ If a task asks for several functions, the results are grouped by function, witho
 
 Name the file in the task as `"trials": { "from": "code/greet/trials.rs" }`. A Rust test that has to tell a value from a copy of it can say `mod track;` and then use `track::follow`, as [track.rs](runners/rust/track.rs) explains.
 
+A Rust test can also start the learner's program, with arguments and typed input: `env!("CARGO_BIN_EXE_exercise")` is the path of the program in `src/main.rs`. In a project, the last part is the id of the unit, with `_` in place of `-`. The tests that the learner writes can't do this, because they are tried on versions that have no program.
+
 | Unit | What the learner does |
 | --- | --- |
 | `lesson` | Reads, with code to run, programs to use, diagrams and short questions in between |
