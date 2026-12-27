@@ -16,6 +16,7 @@
   // a wide block scrolls sideways, so the keyboard has to reach it
   const fence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (...a) => fence(...a).replace("<pre>", `<pre tabindex="0">`);
+  md.renderer.rules.table_open = () => `<div class="table" tabindex="0"><table>`; md.renderer.rules.table_close = () => "</table></div>";
   // Code inside a sentence breaks at its spaces only, and short code not at all: "&[i32]" or "->" in two halves is hard to read.
   md.renderer.rules.code_inline = (t, i) => {
     const code = t[i].content, whole = (part: string) => part.length <= 24 ? `<span class="whole">${md.utils.escapeHtml(part)}</span>` : md.utils.escapeHtml(part);

@@ -1,9 +1,8 @@
 import type { Player } from "../../engine/play.ts";
 
 const play: Player = async (page, unit, t) => {
-  const editable = unit.files.filter((f: any) => f.editable), at = (files: any[], path: string) => files.find(f => f.path === path);
   // a wrong answer to a later milestone, about tests, comes with code that works
-  const put = (a: any, base: any[] = []) => t.put(editable.map((f: any) => at(a.files, f.path) ?? at(base, f.path) ?? f).map((f: any) => ({ path: f.path, content: f.content })));
+  const put = (a: any, base: any[] = []) => t.code(unit.files, a.files, base);
   await page.getByRole("button", { name: "Start project" }).click();
   await page.locator(".cm-content").waitFor();
   const check = async (id: string) => {
@@ -42,7 +41,8 @@ const play: Player = async (page, unit, t) => {
   }
   if (unit.run) {
     const screen = await t.use(page.locator("article .two"), { args: unit.run.args ?? [], typed: unit.run.stdin ?? "" });
-    t.expect(!!screen.trim() && !screen.includes("It printed nothing") && await page.locator("[data-verdict=ran] .console").count() === 1, "running it shows the output", screen);
+    // a program may have nothing to print yet, such as a list without entries
+    t.expect(!!screen.trim() && await page.locator("[data-verdict=ran] .console").count() === 1 && !await page.locator("[data-verdict=ran] .output.bad").count(), "running it shows the output", screen);
   }
 };
 export default play;

@@ -103,6 +103,7 @@ A course can have any number of modules, units, variables or steps. Whatever rep
 - Text has a contrast of at least 4.5 to 1, in both lights.
 - Controls are at least 44 pixels high, or 36 for quiet ones in a corner. One that looks smaller gets a larger area to press.
 - It works from 400 pixels wide, without scrolling sideways. Text in a `.screen` wraps with `.out`, unless its columns matter, as in code and compiler messages. Inside a unit use container queries, because the navigation beside it can be open or closed. A media query is fine below 1080 pixels, where that navigation never stands beside the work.
+- A table in a text stands on a panel (`.md .table`) and scrolls sideways inside it. The task column beside an editor has room for two short columns, so use a list for more.
 
 ## Before you call it done
 
