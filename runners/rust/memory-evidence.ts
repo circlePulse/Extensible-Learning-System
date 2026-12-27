@@ -181,8 +181,9 @@ function compare(scene: Scene, step: Step, v: View, was: Bound, r: Recording, af
   function inside(fields: Cell[], h: Holds, label: string, entry: Entry, dead: boolean) {
     h = bare(h);
     if (h.k === "?") { unsure.add(label); return; }
-    let real: { name: string; at?: number; holds?: Holds; text?: string }[], tag = false;
+    let real: { name: string; at?: number; holds?: Holds; text?: string; vtable?: number }[], tag = false;
     if (h.k === "s") { real = h.parts.map(p => ({ ...p, holds: p.holds })); if (h.variant) tag = true; } else if (h.k === "a") real = h.items.map((x, i) => ({ name: `[${i}]`, at: entry.at + i * h.unit, holds: x }));
+    else if (h.k === "p" && h.vtable !== undefined) real = [{ name: "ptr", holds: { ...h, vtable: undefined } }, { name: "vtable", vtable: h.vtable }];
     else if (h.k === "p") real = [{ name: "ptr", holds: h }, ...(h.cap !== undefined || h.unit ? [{ name: "len", text: String(h.len) }] : []), ...(h.cap !== undefined ? [{ name: "cap", text: String(h.cap) }] : [])]; else { say(`"${label}" has no fields`); return; }
     const alias = (n: string) => h.k === "p" ? ({ pointer: "ptr", address: "ptr", length: "len", capacity: "cap" } as Record<string, string>)[n] ?? n : n.replace(/^\.?(\d+)$/, h.k === "a" ? "[$1]" : "$1");
     const rest = [...real], variant = h.k === "s" ? h.variant : undefined;
@@ -197,10 +198,21 @@ function compare(scene: Scene, step: Step, v: View, was: Bound, r: Recording, af
       const gone = entry.parts.includes(x.name);
       if (f.state === "moved") { if (!gone && !dead) say(`"${its}" was not moved`); continue; }
       if (gone && !dead) { say(`"${its}" was moved, but the picture shows it as if it were still there`); continue; }
+      if (x.vtable !== undefined) { if (!dead) table(f, x.vtable, its); continue; }
       if (x.text !== undefined) { if (f.value === undefined || !same(f.value, x.text)) say(`"${its}" is ${x.text}, not ${f.value ?? "nothing"}`); } else cells.push({ cell: h.k === "p" && f.value === undefined ? { ...f, value: "pointer" } : f, holds: x.holds!, label: its, dead });
     }
     if (tag) say(`the picture does not say which kind "${label}" is`);
     for (const x of rest) if (!entry.parts.includes(x.name) && !skip.has(x.name)) say(`the picture leaves out the field "${x.name}" of "${label}"`);
+  }
+
+  // the table with the methods of a type is part of the program. Every type has its own
+  function table(f: Cell, real: number, label: string) {
+    const p = typeof f.pointsTo === "string" ? { to: f.pointsTo, kind: undefined } : f.pointsTo, b = fixed.find(b => b.id === p?.to);
+    if (!b || p?.kind !== "shared") return say(`"${label}" has to borrow a block that is part of the program itself`);
+    const old = bound.get(b.id), other = [...bound].find(([id, at]) => at === real && id !== b.id && fixed.some(x => x.id === id));
+    if (old !== undefined && old !== real) say(`"${label}" leads to the table of another type than "${b.id}"`);
+    else if (other) say(`"${b.id}" and "${other[0]}" are the same table`);
+    else bound.set(b.id, real);
   }
 
   // 4. values and pointers
