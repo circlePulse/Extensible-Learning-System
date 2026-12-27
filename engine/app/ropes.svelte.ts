@@ -32,7 +32,9 @@ export function path({ a, b, m, side, lane, flip, out }: { a: Point; b: Point; m
   }
   if (side) { const h = (b[1] - a[1]) * .28; return `M${a}C${m[0]},${a[1]} ${m[0]},${m[1] - h} ${m}C${m[0]},${m[1] + h} ${b[0] - 18},${b[1]} ${b}`; }
   if (out !== undefined) {
-    const x = a[0] + out - 2, e = b[0] - 6, w = Math.max(10, (e - x) * .5), sag = m[1] - (a[1] + b[1]) / 2;
+    const x = a[0] + out - 2, e = b[0] - 6, sag = m[1] - (a[1] + b[1]) / 2;
+    // the steeper it is, the rounder its corners, so that it runs in the middle between the two sides and not along the edge it came from
+    const steep = Math.abs(b[1] - a[1]) / Math.max(20, e - x), w = Math.max(10, (e - x) * (.5 + .8 * Math.min(1, Math.max(0, (steep - 3) / 6))));
     return `M${a}H${x}C${x + w + m[0] - (a[0] + out + b[0]) / 2},${a[1] + sag * .4} ${e - w},${b[1] + sag} ${b}`;
   }
   const tx = lane === undefined ? (b[0] - a[0]) * .24 : 0, ty = (b[1] - a[1]) * .24;
