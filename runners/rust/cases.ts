@@ -15,12 +15,12 @@ export type Case = { program: string; file: string; name: string };
 // Runs one test on its own, so that a crash or an endless loop in it says nothing about the others. It gets a fresh
 // folder and a fresh place for temporary files, so what one run leaves behind cannot change the next.
 let runs = 0;
-export async function runCase(c: Case, slot: Slot, from: string, o: { seconds?: number; signal?: AbortSignal; without?: string[]; own?: boolean } = {}): Promise<{ result: Omit<TestCase, "file" | "name">; problem?: Problem }> {
+export async function runCase(c: Case, slot: Slot, from: string, o: { seconds?: number; signal?: AbortSignal; without?: string[]; own?: boolean; family?: boolean } = {}): Promise<{ result: Omit<TestCase, "file" | "name">; problem?: Problem }> {
   const once = async () => {
     const at = join(slot.root, "runs", String(runs++)), cwd = join(at, "package"), temporary = join(at, "tmp");
     cpSync(from, cwd, { recursive: true, filter: path => !o.without?.some(w => path === join(from, w)) });
     mkdirSync(temporary);
-    const done = await start(c.program, ["--exact", c.name], { cwd, env: forRunning(slot.name, cwd, { TMPDIR: temporary }), seconds: o.seconds ?? testSeconds, megabytes, signal: o.signal });
+    const done = await start(c.program, ["--exact", c.name], { cwd, env: forRunning(slot.name, cwd, { TMPDIR: temporary }), seconds: o.seconds ?? testSeconds, megabytes, signal: o.signal, family: o.family });
     rmSync(at, { recursive: true, force: true });
     return done;
   };

@@ -219,3 +219,30 @@ test("tests that depend on addresses, spare room or the clock are reported", () 
   for (const bad of ["a.as_ptr() == b", "std::ptr::eq(&a, &b)", 'format!("{:p}", a)', 'println!("{a:p}")', "s.capacity()", "Instant::now()"]) assert.equal(found(bad), 1, bad);
   for (const fine of ['assert_eq!(f(), "a:b")', "track::follow(&a)", 'println!("{a:?}")']) assert.equal(found(fine), 0, fine);
 });
+
+// ---- tests that start the learner's program
+const starts = (body: string, name = "exercise") => `use std::process::{Command, Stdio};\nuse std::io::Write;\nfn go(args: &[&str], typed: &str) -> std::process::Output {\n    let mut p = Command::new(env!("CARGO_BIN_EXE_${name}")).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();\n    let _ = p.stdin.take().unwrap().write_all(typed.as_bytes());\n    p.wait_with_output().unwrap()\n}\n${body}`;
+const adds = 'fn main() {\n    let mut sum: i32 = std::env::args().skip(1).map(|a| a.parse::<i32>().unwrap()).sum();\n    for line in std::io::stdin().lines() {\n        match line.unwrap().parse::<i32>() {\n            Ok(n) => sum += n,\n            Err(e) => { eprintln!("{e}"); std::process::exit(3) }\n        }\n    }\n    println!("{sum}");\n    std::fs::write("seen.txt", sum.to_string()).unwrap();\n}\n';
+const program = (files: { path: string; content: string }[], body: string, more = {}) => rust.test({ files, tests: [{ path: "tests/t.rs", content: starts(body, (more as { name?: string }).name?.replaceAll("-", "_")) }], ...more }, o, work);
+
+test("a test can start the program, give it arguments, type into it and see how it ends", async () => {
+  const body = '#[test]\nfn sums() {\n    let r = go(&["1", "2"], "3\\n4\\n");\n    assert_eq!((r.stdout, r.status.code()), (b"10\\n".to_vec(), Some(0)));\n    assert_eq!(std::fs::read_to_string("seen.txt").unwrap(), "10");\n}\n#[test]\nfn fails() {\n    assert!(!std::path::Path::new("seen.txt").exists());\n    let r = go(&[], "x\\n");\n    assert_eq!((r.stdout.len(), r.status.code()), (0, Some(3)));\n    assert!(String::from_utf8(r.stderr).unwrap().contains("invalid digit"));\n}\n';
+  for (const files of [main(adds), [...main(`use exercise::two;\n${adds.replace("fn main() {", "fn main() {\n    assert_eq!(two(), 2);")}`), { path: "src/lib.rs", content: "pub fn two() -> i32 { 2 }" }]]) {
+    const r = await program(files, files.length > 1 ? `use exercise::two;\n#[test]\nfn lib() { assert_eq!(two(), 2); }\n${body}` : body);
+    assert.deepEqual([r.state, r.tests.length], ["passed", files.length > 1 ? 3 : 2], JSON.stringify(r));
+  }
+  const named = await program([{ path: "src/main.rs", content: adds }, { path: "src/bin/other.rs", content: "fn main() {}" }], body, { name: "my-sums" });
+  assert.equal(named.state, "passed", JSON.stringify(named));
+});
+
+test("a program that does not build, is missing or never ends is the learner's to fix", async () => {
+  const body = "#[test]\nfn ends() { go(&[], \"\"); }", lib = { path: "src/lib.rs", content: "pub fn two() -> i32 { 2 }" };
+  const broken = await program([...main("fn main() { let spare = 1; nothing(); }"), lib], body);
+  assert.deepEqual([broken.state, broken.diagnostics.find(d => d.level === "error")!.code, broken.diagnostics.find(d => d.level === "error")!.spans[0].path], ["build-failed", "E0425", "src/main.rs"]);
+  const absent = await program([lib], body);
+  assert.deepEqual([absent.state, /src\/main\.rs` is missing/.test(absent.diagnostics[0].message)], ["build-failed", true]);
+  const before = performance.now(), endless = await program([...main("fn main() { loop { std::hint::spin_loop() } }"), lib], body);
+  assert.deepEqual([endless.state, endless.tests[0].state, performance.now() - before < 25_000], ["failed", "timed-out", true], JSON.stringify(endless));
+  const warned = await program([...main("fn main() { let spare = 1; }"), lib], body);
+  assert.deepEqual([warned.state, warned.diagnostics.map(d => d.level)], ["passed", ["warning"]]);
+});
