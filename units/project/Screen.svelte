@@ -158,7 +158,8 @@
 
 <style>
   .intro, .prompt { margin-bottom: 20px }
-  .milestones { display: flex; flex-wrap: wrap; gap: 12px 0; margin-bottom: 24px } .milestones li { display: flex; align-items: center } .milestones li + li::before { content: ""; width: 26px; height: 5px; background: var(--line) } .milestones .done + li::before { background: #27b566 }
+  .milestones { display: flex; flex-wrap: wrap; gap: 12px 0; margin: 0 0 24px -26px; clip-path: inset(-9px -9px -9px 26px) } .milestones:has(:focus-visible) { clip-path: inset(-9px -9px -9px 20px) } .milestones:has(:focus-visible) li::before { clip-path: inset(0 0 0 6px) } /* every milestone has a cable before it, and the one that would start a row is cut off */
+  .milestones li { display: flex; align-items: center } .milestones li::before { content: ""; width: 26px; height: 5px; background: var(--line) } .milestones .done + li::before { background: #27b566 }
   .milestones button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 17px 0 10px; border: 1px solid var(--edge); border-radius: 8px; background: linear-gradient(var(--key), var(--key2)); box-shadow: 0 3px 0 var(--edge); font-weight: 620; transition: transform .09s, box-shadow .09s }
   .milestones [aria-pressed=true] { background: light-dark(#1c2022, #edf0ef); color: light-dark(#fff, #14181a); transform: translateY(3px); box-shadow: none }
   .milestones i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: light-dark(#dbe0e1, #14181a); color: light-dark(#14181a, #edf0ef); font: 560 13px/1 var(--fm) } .milestones .done i { background: #27b566; color: #04200f }

@@ -2,13 +2,15 @@
 import type { Locator, Page } from "playwright-core";
 import { join } from "./app/arguments.ts";
 import type { Question } from "./schema.ts";
+import type { CodeFile, SourceFile } from "./types.ts";
 
 export type Player = (page: Page, unit: any, t: Stage) => Promise<void>;
 export type Stage = {
   expect(ok: boolean, what: string, detail?: string): void;
   status(): Promise<string>; // "new", "started", "review" or "done"
   paste(text: string): Promise<void>; // replaces everything in the open editor, the way a person would
-  put(files: { path: string; content: string }[], where?: Locator): Promise<void>; // opens each file and replaces what is in it. where: when the page has more than one set of files
+  code(starting: SourceFile[], answer: CodeFile[], base?: CodeFile[]): Promise<void>; // puts an answer into the editor: what it leaves out comes from base, or goes back to how it was. Adds the files that are new
+  put(files: { path: string; content: string }[], where?: Locator): Promise<void>; // opens each file, or adds it, and replaces what is in it. where: when the page has more than one set of files
   written(where?: Locator): Promise<string>; // the whole text of the open file
   use(program: Locator, given: { args?: string[]; typed?: string }): Promise<string>; // starts a program, types into it and waits for its end. Returns everything on its screen
   answer(question: Question, right: boolean): Promise<void>;
@@ -95,6 +97,7 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
     else for (const o of q.options) if ((await named("option", o.text).getAttribute("aria-pressed") === "true") !== answer.includes(o.text)) await named("option", o.text).click();
     await b.getByRole("button", { name: "Check answer" }).click();
   }
+  const added = new Set<string>();
   const t: Stage = {
     expect,
     failing: false,
@@ -118,10 +121,23 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
     },
     status: async () => await article.getAttribute("data-status") ?? "",
     paste: text => t.put([{ path: "", content: text }]),
+    async code(starting, answer, base = []) {
+      const theirs = starting.filter(f => f.editable), given = new Set(starting.map(f => f.path));
+      for (const f of [...answer, ...base]) if (!given.has(f.path)) added.add(f.path);
+      const from = (path: string) => (answer.find(f => f.path === path) ?? base.find(f => f.path === path))?.content;
+      // a file that an earlier answer added cannot be removed, so it is emptied
+      await t.put([...theirs.map(f => ({ path: f.path, content: from(f.path) ?? f.content })), ...[...added].map(path => ({ path, content: from(path) ?? "\n" }))]);
+    },
     put(files, where = page.locator("body")) {
       return clipboard = clipboard.catch(() => {}).then(async () => {
         for (const f of files) {
-          if (f.path && await where.getByRole("tab").count()) await where.locator('[role="tab"]').filter({ hasText: new RegExp(`^${f.path.replace(/[.]/g, "\\.")}`) }).first().click();
+          const tab = where.locator('[role="tab"]').filter({ hasText: new RegExp(`^${f.path.replace(/[.]/g, "\\.")}`) }).first(), add = where.getByRole("button", { name: "Add file" });
+          if (f.path && !await tab.count() && await add.count()) {
+            await add.click();
+            await where.getByRole("textbox", { name: "Path of the new file" }).fill(f.path);
+            await where.getByRole("button", { name: "Add", exact: true }).click();
+          }
+          if (f.path && await where.getByRole("tab").count()) await tab.click();
           await page.evaluate(x => navigator.clipboard.writeText(x), f.content);
           await where.locator(".cm-content").first().click();
           await page.keyboard.press("ControlOrMeta+a");
@@ -145,7 +161,7 @@ export function stage(page: Page, expect: Stage["expect"]): Stage {
       const button = program.locator("[data-action=run]"), screen = program.locator(".console .output pre");
       if (args) await program.getByRole("textbox", { name: "Arguments" }).fill(join(args));
       await button.click();
-      expect(await button.innerText() === "Stop", "a program that was started can be stopped");
+      expect(await button.innerText() === "Stop" || await program.locator(".console").count() > 0, "a program that was started can be stopped"); // unless it is over at once, as when it does not build
       if (typed !== undefined) {
         // a program that reads nothing can be over before there is anything to type into
         const line = program.getByRole("textbox", { name: "Type into the program" }).and(page.locator(":not([readonly])")), ended = button.filter({ hasText: "Run" });

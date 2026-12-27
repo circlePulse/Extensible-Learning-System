@@ -2,8 +2,8 @@ import type { Player } from "../../engine/play.ts";
 
 const play: Player = async (page, unit, t) => {
   // an answer only changes some of the files, so every other one goes back to how it was. Tests are tried with code that works
-  const editable = unit.files.filter((f: any) => f.editable), base = unit.ownTests ? unit.solutions[0].files : [], at = (files: any[], path: string) => files.find(f => f.path === path);
-  const put = (a: any) => t.put(editable.map((f: any) => at(a.files, f.path) ?? at(base, f.path) ?? f).map((f: any) => ({ path: f.path, content: f.content })));
+  const own = unit.files.find((f: any) => f.editable), base = unit.ownTests ? unit.solutions[0].files : [];
+  const put = (a: any) => t.code(unit.files, a.files, base);
   const check = async () => {
     await page.locator("[data-action=check]").click();
     await page.locator("[data-verdict=passed],[data-verdict=failed],[data-verdict=problem]").waitFor({ timeout: 60_000 });
@@ -25,7 +25,7 @@ const play: Player = async (page, unit, t) => {
   await page.waitForTimeout(900);
   await page.reload();
   await page.locator(".cm-content").waitFor();
-  t.expect(await t.written() === (at(first.files, editable[0].path) ?? editable[0]).content, "unfinished code survives a reload");
+  t.expect(await t.written() === (first.files.find((f: any) => f.path === own.path) ?? own).content, "unfinished code survives a reload");
   for (const tool of unit.tools ?? []) {
     await page.locator(`[data-action=${tool}]`).click();
     await page.locator("[data-verdict=helped]").waitFor({ timeout: 60_000 });
