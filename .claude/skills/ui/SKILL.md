@@ -76,6 +76,7 @@ A course can have any number of modules, units, variables or steps. Whatever rep
 - A pointer is a cell of its own, and its cable begins in it. A cable to a block leaves the plate sideways to the right, clear of the cells below. A cable to another variable runs down the left side, in a lane of its own, so borrows between variables never meet the cables to the heap. From its cell to the edge it runs behind the plate and glows through it, between the name and the state. Writing that the glow touches still needs its contrast.
 - Plugs in the same block are put one below the other, in the order of their jacks. None of them hides another.
 - In a memory diagram, a cable that begins in a heap block runs beside the heap, each in a lane of its own, and is plugged in from the right. So it never crosses the text of another block.
+- A memory picture below a borrow diagram moves with the same steps. When the compiler refuses the program, it stays as it was before that line and says "Refused at line 4". It never shows what would have happened, because Omar found that confusing.
 - When a picture doesn't fit, time scrolls inside it and follows the present. The page itself never scrolls sideways.
 - The key explains only what is somewhere in this picture.
 - In the code beside a memory diagram, the line that runs is orange. A line where a call waits has the same mark in grey, with the name, "waiting" and the grey lamp from the plates at its end. The runner finds that line. When it can't tell, nothing is marked. On a line without room for the words, only the lamp stays.

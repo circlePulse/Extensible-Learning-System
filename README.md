@@ -76,6 +76,7 @@ Each course is also checked against itself before you see it:
 - The code in lessons has to do what the text says, and predictions have to match the real compiler.
 - Every step of a memory diagram has to follow the rules of the language. Two loans of the same part, a length that does not fit or a value that changes while it is only lent to look at is a mistake.
 - **A memory diagram is compared with its program while it runs.** The check runs a copy of the program that writes down, after every statement, which variables there are, what is in them, where every pointer leads and which blocks were freed. Each step of the picture has to be a moment of that run, in the right order. So a mistyped number, an arrow to the wrong place or a block that is freed one line too early is found, and so is a variable that the picture leaves out. The table behind a `&dyn Trait` can be drawn too, as a field `vtable` that points to a block of the program data. The check notices when two types share a table in the picture, or when one type has two. But it doesn't compare the label or the content of a table, so look at those yourself.
+- The memory picture below a borrow timeline is compared in the same way. When the compiler refuses the program, it never runs, so that picture has to stop at the refused line. Up to there the check only knows the rules of the language, so compare it by hand.
 - Every borrow in a borrow timeline is confirmed by the compiler. The check adds small probes between the lines of the program and compares what the compiler refuses with what the picture says.
 - **A timeline and a flow are compared with their program too.** Threads of a copy of the program are held to the order that the picture shows. Each one has to do what is shown next, or wait where the picture says that it waits. Tasks are watched while they take turns, and so is every item that passes through a chain or a channel. Nobody really sleeps meanwhile. Every thread has a clock of its own instead, which says what would come first and when. What the picture leaves out and what the program does not do are both mistakes. So is a step that points at a line where nothing of it happens.
 - A program that is shown as refused, crashing or never ending has to do exactly that.
@@ -184,7 +185,7 @@ A memory diagram in a lesson often has no code beside it. Give it a `"program": 
 | Diagram | What it shows |
 | --- | --- |
 | `memory` | Variables, what they own and what they borrow, step by step. A variable can have `fields`, and a pointer can aim at a field, at a cell or at a `range` of cells. |
-| `loans` | How long each value and each borrow lasts, next to the lines of the program, and where two of them clash |
+| `loans` | How long each value and each borrow lasts, next to the lines of the program, and where two of them clash. With `memory` in the `scene` of a step, a memory picture stands below it, and `memoryNote` is a sentence above that. Every step needs one, except from a clash on: there the picture stays as it was |
 | `timeline` | Threads or tasks side by side over time: who works, waits, holds a lock, sends, wakes or is dropped. With a `clock`, distances are real time. |
 | `flow` | Items on their way through a chain or a channel. With `pulled`, nothing moves until the place after it asks. |
 

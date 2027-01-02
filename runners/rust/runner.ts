@@ -6,8 +6,7 @@ import { build, inTurn, manifest, outside, packageName, prepare, tryOut, writeCh
 import { byChance, listTests, pool, runCase, testRuns, type Case } from "./cases.ts";
 import { environment, forRunning, megabytes, options, type Options } from "./environment.ts";
 import { entry, lock, makeReady, stateOf } from "./libraries.ts";
-import { loanEvidence } from "./loan-probe.ts";
-import { loanRules } from "./loan-rules.ts";
+import { loansEvidence, loansRules } from "./loan-memory.ts";
 import { memoryEvidence } from "./memory-evidence.ts";
 import { memoryRules } from "./memory-rules.ts";
 import { format, style } from "./tools.ts";
@@ -200,10 +199,10 @@ const runner: Runner = {
   testProblems,
   offers,
   sceneRules: { memory: memoryRules },
-  diagramRules: { loans: loanRules, timeline: timelineLines, flow: flowLines },
+  diagramRules: { loans: loansRules, timeline: timelineLines, flow: flowLines },
   waiting: { memory: waiting },
   evidence: {
-    loans: { ask: async (d, code, tools) => ({ doubts: await loanEvidence(d, code, tools.compile) }) },
+    loans: { ask: loansEvidence },
     memory: { ask: memoryEvidence, optional: true, runs: true },
     timeline: { ask: timelineEvidence, optional: true, runs: true },
     flow: { ask: flowEvidence, optional: true, runs: true },

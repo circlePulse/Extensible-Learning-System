@@ -4,8 +4,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import kind, { chart, type Chart } from "../diagrams/loans/diagram.ts";
+import { memories, refusedAt } from "../diagrams/loans/memory.ts";
 import { standing } from "../diagrams/loans/standing.ts";
+import { scene as memory } from "../diagrams/memory/diagram.ts";
 import type { Diagnostic } from "../engine/types.ts";
+import { loansRules } from "../runners/rust/loan-memory.ts";
 import { loanEvidence } from "../runners/rust/loan-probe.ts";
 import { loanRules } from "../runners/rust/loan-rules.ts";
 import { mentions } from "../runners/rust/names.ts";
@@ -121,3 +124,30 @@ test("refused on load: a loan from nowhere, an event without a step, a step with
   assert.match(errors(c => { delete loans(c).steps[0].line; }).join(), /step 1 needs a line/);
 });
 test("the kind is found by its folder name", () => assert.equal(kind.kind, "loans"));
+
+// a picture of memory below the one of the loans
+const below = (c: any) => {
+  const u = loans(c), heap = [{ id: "h", label: "2 numbers", cells: [{ id: "h0", value: "1" }, { id: "h1", value: "2" }] }], v = { id: "v", name: "v", type: "Vec<i32>", value: "len 2, cap 2", pointsTo: "h" };
+  for (const s of u.steps) s.scene = { memory: { stack: [{ frame: "main", slots: [v, { id: "first", name: "first", type: "&i32", pointsTo: { to: "h0", kind: "shared" } }] }], heap }, memoryNote: "`first` points into the list." };
+  return u;
+};
+const refuse = (u: any) => { u.chart = { ...u.chart, clashes: [{ line: 4, lanes: ["v", "f"] }] }; };
+test("memory below the loans: every step has it, up to the line that the compiler refuses", () => {
+  assert.deepEqual(errors(c => { below(c); }), []);
+  assert.match(errors(c => { delete below(c).steps[1].scene.memory; }).join(), /step 2 needs a memory too/);
+  assert.match(errors(c => { refuse(below(c)); }).join(), /step 2 can't have a memory of its own/);
+  assert.deepEqual(errors(c => { const u = below(c); refuse(u); delete u.steps[1].scene.memory; }), []);
+  assert.match(errors(c => { delete loans(c).steps[0].scene; }).join(), /^$/);
+  assert.match(errors(c => { loans(c).steps[0].scene = { memoryNote: "alone" }; }).join(), /no step shows any/);
+});
+test("memory below the loans: nothing changes from the refused line on", () => {
+  const c = chart.parse(programs["a change while lent"].chart), lines = [2, 3, 4, 5], scenes = [{ memory: "a" }, { memory: "b" }, {}, {}] as any[];
+  assert.equal(refusedAt(c, lines), 2);
+  assert.deepEqual(memories(scenes, 2), ["a", "b", "b", "b"]);
+  assert.equal(refusedAt(chart.parse(programs["a loan that ends before its name does"].chart), lines), 4);
+});
+test("memory below the loans has to follow the rules of memory", () => {
+  const p = programs["a loan that ends before its name does"], block = (state: string) => ({ id: "h", cells: [{ id: "h0", value: "1" }, { id: "h1", value: "2" }], state });
+  const steps = [{ line: 3, scene: { memory: memory.parse({ stack: [{ frame: "main", slots: [{ id: "v", name: "v", state: "dropped" }, { id: "first", name: "first", pointsTo: { to: "h", kind: "shared" } }] }], heap: [block("freed")] }) } }];
+  assert.match(loansRules({ chart: chart.parse(p.chart), steps }, p.code).join(), /memory, step 1: "h" is freed, but something still points to it/);
+});
