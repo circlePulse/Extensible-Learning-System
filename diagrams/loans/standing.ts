@@ -16,3 +16,16 @@ export function standing(c: Chart, lane: Lane, line: number): { state: Standing;
     : lane.borrows.length && lane.borrows.every(b => b.to <= line || b.from > line) ? "spent" : "free";
   return { state, loans: state === "locked" || state === "read-only" ? loans : [] };
 }
+
+// The same in words, for the list beside the lanes and for screen readers
+export const names = (c: Chart, ids: string[]) => [...new Set(ids)].map(id => c.lanes.find(l => l.id === id)!.name).join(" and ");
+function reading(c: Chart, lane: Lane, line: number) {
+  const { state, loans } = standing(c, lane, line), to = (kind: "shared" | "exclusive") => names(c, loans.filter(b => b.kind === kind).map(b => b.by.id));
+  const text = {
+    "none": "not there yet", "free": lane.borrows.length ? `borrows ${names(c, lane.borrows.filter(b => b.from <= line && line < b.to).map(b => b.of))}` : "free to use",
+    "read-only": `borrowed by ${to("shared")}: can be read, not changed`, "locked": `mutably borrowed by ${to("exclusive")}${loans.some(b => b.kind === "shared") ? ` and borrowed by ${to("shared")}` : ""}: can't be used`,
+    "spent": "not used again, so the borrow is over", "moved": "moved", "ended": "ended",
+  }[state];
+  return { lane, state, text };
+}
+export const readingsAt = (c: Chart, line: number) => c.lanes.map(l => reading(c, l, line));

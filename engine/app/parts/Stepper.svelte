@@ -7,13 +7,16 @@
   import type { Diagram } from "../../schema.ts";
 
   // Each diagram folder brings its own drawing. One that shows the program itself says so with "export const showsCode = true".
-  type Drawing = { default: Component<{ chart?: any; scenes: any[]; at: number; code?: string; language: string; line?: number }>; showsCode?: boolean };
-  const drawings = import.meta.glob<Drawing>("../../../diagrams/*/Drawing.svelte", { eager: true });
+  type Drawing = { default: Component<{ chart?: any; scenes: any[]; at: number; lines: (number | undefined)[]; code?: string; language: string; line?: number; apart?: boolean }>; showsCode?: boolean };
+  // What it says in words can move into the panel, below the note, when the panel stands beside the picture: "Beside.svelte" says when it is wanted
+  type Words = { default: Component<{ chart?: any; scenes: any[]; code?: string; line?: number }>; wanted(scenes: any[]): boolean };
+  const drawings = import.meta.glob<Drawing>("../../../diagrams/*/Drawing.svelte", { eager: true }), besides = import.meta.glob<Words>("../../../diagrams/*/Beside.svelte", { eager: true });
   let { diagram, code, language, onstep }: { diagram: Pick<Diagram, "kind" | "chart" | "steps"> & { waiting?: { line: number; name: string }[][] }; code?: string; language: string; onstep?: (step: number) => void } = $props();
 
   const { default: Picture, showsCode } = $derived(drawings[`../../../diagrams/${diagram.kind}/Drawing.svelte`]);
   const scenes = $derived(diagram.steps.map(s => s.scene));
-  let box = $state<HTMLElement>();
+  let box = $state<HTMLElement>(), width = $state(0);
+  const words = $derived(besides[`../../../diagrams/${diagram.kind}/Beside.svelte`]), Words = $derived(width > 860 && words?.wanted(scenes) ? words.default : undefined);
   let at = $state(0), timer = $state<ReturnType<typeof setTimeout>>();
   const step = $derived(diagram.steps[at]), last = $derived(diagram.steps.length - 1);
   const prints = $derived(Math.max(...diagram.steps.map(s => s.output?.trimEnd().split("\n").length ?? 0))); // the most lines it ever shows
@@ -48,13 +51,16 @@
 </script>
 
 <svelte:window onkeydown={keys} />
-<section bind:this={box} class={["stepper", { alone: !code || showsCode }]} aria-label={["Step through the diagram", diagram.steps[0].title?.replaceAll("`", "")].filter(Boolean).join(": ")}>
+<section bind:this={box} bind:clientWidth={width} class={["stepper", { alone: !code || showsCode }]} aria-label={["Step through the diagram", diagram.steps[0].title?.replaceAll("`", "")].filter(Boolean).join(": ")}>
   <div class="side">
     {#if code && !showsCode}<div class="code"><CodeView {code} {language} line={step.line} waiting={diagram.waiting?.[at]} label="Program" /></div>{/if}
     <div class={["desk", { still: last === 0 }]}>
+      <div class="top">
       <div class="say">
         <!-- every note is laid out, so the panel is as tall as the longest and nothing moves between steps -->
         {#each diagram.steps as s, i}<div class={{ on: i === at }} aria-live={i === at ? "polite" : undefined}>{#if s.title}<p class="title"><Markdown inline text={s.title} /></p>{/if}<Markdown text={s.note} /></div>{/each}
+      </div>
+      {#if Words}<div class="words"><Words chart={diagram.chart} {scenes} {code} line={step.line} /></div>{/if}
       </div>
       {#if last > 0}
         <div class="controls">
@@ -71,7 +77,7 @@
     </div>
     {#if prints}<div class="out"><Output title="Program output" lines={prints}>{step.output ?? ""}</Output></div>{/if}
   </div>
-  <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} {code} {language} line={step.line} /></div>
+  <div class="drawing"><Picture chart={diagram.chart} {scenes} {at} lines={diagram.steps.map(s => s.line)} {code} {language} line={step.line} apart={!!Words} /></div>
 </section>
 
 <style>
@@ -92,7 +98,7 @@
       display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(276px, 1fr); gap: 20px;
       .side { order: 2; display: flex; flex-direction: column; gap: 18px }
       /* the panel is as tall as the picture. When the page scrolls, the note keeps to its top and the buttons stay where they are. */
-      .desk { position: static; flex: 1; grid-template-rows: 1fr auto } .say > div { align-self: start; position: sticky; top: calc(var(--top) + 32px) }
+      .desk { position: static; flex: 1; grid-template-rows: 1fr auto } .top { align-self: start; position: sticky; top: calc(var(--top) + 32px) } .words { padding: 2px 8px 8px; border-top: 1px solid var(--line) }
       .controls { position: sticky; bottom: 80px; margin: -10px; padding: 10px; border-radius: 12px; background: var(--key) } .button { flex: 1 1 auto; padding: 0 13px } .steps { flex-basis: 150px }
     }
   }
